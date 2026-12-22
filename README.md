@@ -70,4 +70,10 @@ npx cap add android
 - `npm run dev` — local server
 - `npm run typecheck` — TypeScript
 - `npm run build` — production build and Postgres migrations
-- `npm start` — serve the production build
+- `npm start` — serve the production build on `0.0.0.0` and `PORT` (default `3000`)
+
+### Render
+
+Create a Web Service from this repository and choose the Docker runtime. Render builds the root `Dockerfile` and injects `PORT`. The container listens on `0.0.0.0` and creates the SQLite schema and demo seed on first boot.
+
+No database URL is required for the free tier. SQLite lives at `/data/bookdrift.db` and is recreated when the ephemeral disk resets. Optionally set `APP_URL` to the Render URL, and `RESEND_API_KEY` or `SMTP_URL` if you want digest mail. Point the health check at `/api/health`.

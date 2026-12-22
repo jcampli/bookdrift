@@ -4,8 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev --port 3000",
-    "build": "next build && node scripts/migrate.mjs",
-    "start": "next start --port 3000",
+    "build": "next build && node scripts/migrate.mjs && node scripts/prepare-standalone.mjs",
+    "start": "node .next/standalone/server.js",
     "typecheck": "tsc --noEmit",
     "seed": "tsx scripts/seed.ts"
   },

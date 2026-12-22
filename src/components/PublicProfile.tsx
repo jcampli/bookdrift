@@ -54,18 +54,20 @@ export function PublicProfile({ username }: { username: string }) {
               ))}
             </div>
             {room && (
-              <RoomScene
-                room={room}
-                books={data.books}
-                onBookTap={async (book) => {
-                  try {
-                    await api("/api/library", { method: "POST", body: JSON.stringify({ workId: book.workId, editionId: book.editionId, status: "want_to_read" }) });
-                    setMessage(`Added ${book.title} to your TBR.`);
-                  } catch {
-                    setMessage("Sign in to add this book to your shelf.");
-                  }
-                }}
-              />
+              <div className="room-preview">
+                <RoomScene
+                  room={room}
+                  books={data.books}
+                  onBookTap={async (book) => {
+                    try {
+                      await api("/api/library", { method: "POST", body: JSON.stringify({ workId: book.workId, editionId: book.editionId, status: "want_to_read" }) });
+                      setMessage(`Added ${book.title} to your TBR.`);
+                    } catch {
+                      setMessage("Sign in to add this book to your shelf.");
+                    }
+                  }}
+                />
+              </div>
             )}
             {room && data.social && (
               <div style={{ display: "flex", gap: 8, marginTop: 8 }}>

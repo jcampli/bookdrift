@@ -1,12 +1,25 @@
 "use client";
 
-import { useMemo, useRef, useState, type MutableRefObject } from "react";
+import { useMemo, useRef, useState, type MutableRefObject, type PointerEvent as ReactPointerEvent } from "react";
 import type { BookView } from "@/lib/library";
+import {
+  ART_DEFAULT,
+  PLANT_DEFAULT,
+  RUG_DEFAULT,
+  defaultTrinketPos,
+  isShelfTrinket,
+  lampDefault,
+  lampGlowCenter,
+  placeDecor,
+  resolvePos,
+  type DecorLayout,
+  type DecorPos,
+} from "@/lib/decor-layout";
 import { EDGE_COLORS, TAB_COLORS } from "@/lib/flair";
 import { hashString, readableInk, spineWidth } from "@/lib/palette";
 import { lightingMode, shelfTone, wallColor } from "@/lib/room-types";
 import type { RoomView } from "@/lib/shelves";
-import { CandleArt, FramedArt, LampArt, LightingWash, MugArt, PlantArt, RoomDefs, ShelfBoard, ShelfCase, TrinketArt, WindowArt } from "./room-art";
+import { CandleArt, FramedArt, LampArt, LightingWash, MugArt, PlantArt, RoomDefs, RugArt, ShelfBoard, ShelfCase, TrinketArt, WindowArt } from "./room-art";
 
 type Props = {
   room: RoomView;
@@ -14,7 +27,10 @@ type Props = {
   interactive?: boolean;
   moveMode?: boolean;
   selectedId?: string | null;
+  selectedDecorId?: string | null;
   onSelectBook?: (book: BookView) => void;
+  onSelectDecor?: (id: string | null) => void;
+  onMoveDecor?: (id: string, pos: DecorPos) => void;
   onDropSlot?: (shelfId: string, slotIndex: number) => void;
   onBookTap?: (book: BookView) => void;
 };
@@ -39,17 +55,57 @@ function edgeFill(kind: string): string {
   return EDGE_COLORS[kind]?.[0] ?? "#f3ead8";
 }
 
-export function RoomScene({ room, books, interactive, moveMode, selectedId, onSelectBook, onDropSlot, onBookTap }: Props) {
+function svgPoint(svg: SVGSVGElement, clientX: number, clientY: number) {
+  const point = svg.createSVGPoint();
+  point.x = clientX;
+  point.y = clientY;
+  const matrix = svg.getScreenCTM();
+  if (!matrix) return null;
+  const local = point.matrixTransform(matrix.inverse());
+  return { x: local.x, y: local.y };
+}
+
+function candleGlow(pos: DecorPos, shelf: boolean) {
+  if (!shelf) return { x: pos.x + 8.5, y: pos.y - 20 };
+  return { x: pos.x + 1.45 * 8.5, y: pos.y - 1.45 * 20 };
+}
+
+export function RoomScene({
+  room,
+  books,
+  interactive,
+  moveMode,
+  selectedId,
+  selectedDecorId,
+  onSelectBook,
+  onSelectDecor,
+  onMoveDecor,
+  onDropSlot,
+  onBookTap,
+}: Props) {
   const wall = wallColor(room.wall);
   const shelf = shelfTone(room.shelfStyle);
   const ink = room.wall === "ink" ? "#f4efe6" : "#1f1a17";
   const uid = room.id.replace(/[^a-zA-Z0-9]/g, "").slice(0, 12) || "room";
   const mode = lightingMode(room.lighting);
+  const svgRef = useRef<SVGSVGElement | null>(null);
   const drag = useRef<{ id: string; x: number; y: number; shelfId: string; slot: number } | null>(null);
+  const decorDrag = useRef<{ id: string; x: number; y: number; moved: boolean } | null>(null);
+  const suppressPlaceUntil = useRef(0);
   const [ghost, setGhost] = useState<{ x: number; y: number } | null>(null);
+  const [draft, setDraft] = useState<DecorLayout | null>(null);
+  const [dragging, setDragging] = useState(false);
   const byId = useMemo(() => new Map(books.map((book) => [book.itemId, book])), [books]);
   const placed = useMemo(() => books.filter((book) => book.placement?.roomId === room.id), [books, room.id]);
   const rows = room.shelves.filter((item) => item.kind === "row");
+  const layout = draft ?? room.decorLayout ?? {};
+  const plantPos = resolvePos(layout, "plant", PLANT_DEFAULT);
+  const lampPos = resolvePos(layout, "lamp", lampDefault(room.lamp));
+  const rugPos = resolvePos(layout, "rug", RUG_DEFAULT);
+  const artPos = resolvePos(layout, "art", ART_DEFAULT);
+  const glow = lampGlowCenter(room.lamp, lampPos);
+  const candleId = room.trinkets.includes("candle") ? "candle" : room.trinkets.includes("black-tapers") ? "black-tapers" : null;
+  const candlePos = candleId ? resolvePos(layout, candleId, defaultTrinketPos(candleId, room.trinkets)) : null;
 
   function bookAt(shelfId: string, slot: number) {
     return placed.find((book) => book.placement?.shelfId === shelfId && book.placement.slotIndex === slot);
@@ -57,6 +113,7 @@ export function RoomScene({ room, books, interactive, moveMode, selectedId, onSe
 
   function activate(book: BookView | undefined, shelfId: string, slot: number) {
     if (moveMode) {
+      if (selectedDecorId) return;
       if (selectedId) onDropSlot?.(shelfId, slot);
       else if (book) onSelectBook?.(book);
       return;
@@ -64,20 +121,63 @@ export function RoomScene({ room, books, interactive, moveMode, selectedId, onSe
     if (book) onBookTap?.(book);
   }
 
+  function beginDecor(id: string, event: ReactPointerEvent<SVGGElement>) {
+    if (!interactive || !moveMode) return;
+    if (selectedDecorId && selectedDecorId !== id) return;
+    event.stopPropagation();
+    svgRef.current?.setPointerCapture(event.pointerId);
+    decorDrag.current = { id, x: event.clientX, y: event.clientY, moved: false };
+    suppressPlaceUntil.current = Date.now() + 80;
+    setDragging(true);
+    onSelectDecor?.(id);
+  }
+
+  function commitDecor(id: string, clientX: number, clientY: number) {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const point = svgPoint(svg, clientX, clientY);
+    if (!point) return;
+    const next = placeDecor(id, point.x, point.y, room);
+    setDraft(null);
+    onMoveDecor?.(id, next);
+  }
+
   return (
-    <div className={`room-stage light-${mode}`} style={{ background: wall }}>
+    <div className={`room-stage light-${mode}${moveMode ? " moving" : ""}${dragging ? " dragging" : ""}`} style={{ background: wall }}>
       <svg
+        ref={svgRef}
         viewBox="0 0 390 640"
         width="100%"
         height="100%"
         role="img"
         aria-label={`${room.name} bookshelf`}
         onPointerMove={(event) => {
+          if (decorDrag.current) {
+            const dist = Math.hypot(event.clientX - decorDrag.current.x, event.clientY - decorDrag.current.y);
+            if (dist > 6) decorDrag.current.moved = true;
+            if (decorDrag.current.moved) {
+              const point = svgRef.current ? svgPoint(svgRef.current, event.clientX, event.clientY) : null;
+              if (point) {
+                const id = decorDrag.current.id;
+                const next = placeDecor(id, point.x, point.y, room);
+                setDraft((current) => ({ ...(room.decorLayout ?? {}), ...(current ?? {}), [id]: next }));
+              }
+            }
+            return;
+          }
           if (!drag.current) return;
           const dist = Math.hypot(event.clientX - drag.current.x, event.clientY - drag.current.y);
           if (dist > 8) setGhost({ x: event.clientX, y: event.clientY });
         }}
         onPointerUp={(event) => {
+          if (decorDrag.current) {
+            const current = decorDrag.current;
+            decorDrag.current = null;
+            setDragging(false);
+            if (current.moved) commitDecor(current.id, event.clientX, event.clientY);
+            else setDraft(null);
+            return;
+          }
           if (!drag.current) return;
           if (ghost) {
             const node = document.elementFromPoint(event.clientX, event.clientY);
@@ -86,15 +186,50 @@ export function RoomScene({ room, books, interactive, moveMode, selectedId, onSe
           }
           drag.current = null;
           setGhost(null);
+          setDragging(false);
+        }}
+        onPointerCancel={() => {
+          decorDrag.current = null;
+          drag.current = null;
+          setDraft(null);
+          setGhost(null);
+          setDragging(false);
+        }}
+        onClick={(event) => {
+          if (!moveMode || !interactive) return;
+          if (Date.now() < suppressPlaceUntil.current) return;
+          if (!selectedDecorId) return;
+          const point = svgRef.current ? svgPoint(svgRef.current, event.clientX, event.clientY) : null;
+          if (!point) return;
+          onMoveDecor?.(selectedDecorId, placeDecor(selectedDecorId, point.x, point.y, room));
+          onSelectDecor?.(null);
         }}
       >
         <RoomDefs uid={uid} shelf={shelf} />
         <rect width="390" height="640" fill={wall} />
         <rect width="390" height="640" fill={`url(#${uid}-wall-wash)`} />
         <WindowArt uid={uid} view={room.windowView} lighting={room.lighting} ink={ink} />
-        <FramedArt uid={uid} art={room.art} ink={ink} />
+        {room.art !== "none" && (
+          <g
+            data-decor="art"
+            data-decor-x={artPos.x}
+            data-decor-y={artPos.y}
+            onPointerDown={(event) => beginDecor("art", event)}
+            style={{ cursor: moveMode ? "grab" : undefined }}
+          >
+            <FramedArt uid={uid} art={room.art} ink={ink} x={artPos.x} y={artPos.y} />
+            {moveMode && (
+              <rect x={artPos.x - 4} y={artPos.y - 4} width={86} height={104} rx="4" fill={selectedDecorId === "art" ? "rgba(255,214,140,0.16)" : "transparent"} stroke={selectedDecorId === "art" ? "#c47a3a" : "rgba(140,74,50,0.55)"} strokeDasharray="3 2" />
+            )}
+          </g>
+        )}
         <ShelfCase uid={uid} shelf={shelf} />
-        {room.lamp === "fairy" && <LampArt uid={uid} kind="fairy" lighting={room.lighting} />}
+        {room.lamp === "fairy" && (
+          <g data-decor="lamp" data-decor-x={lampPos.x} data-decor-y={lampPos.y} onPointerDown={(event) => beginDecor("lamp", event)} style={{ cursor: moveMode ? "grab" : undefined }}>
+            <LampArt uid={uid} kind="fairy" lighting={room.lighting} x={lampPos.x} y={lampPos.y} />
+            {moveMode && <rect x={lampPos.x - 170} y={lampPos.y - 18} width={340} height={42} rx="6" fill={selectedDecorId === "lamp" ? "rgba(255,214,140,0.12)" : "transparent"} stroke={selectedDecorId === "lamp" ? "#c47a3a" : "rgba(140,74,50,0.45)"} strokeDasharray="3 2" />}
+          </g>
+        )}
 
         {rows.map((row, rowIndex) => {
           const base = shelfBase(row.kind, rowIndex);
@@ -148,6 +283,9 @@ export function RoomScene({ room, books, interactive, moveMode, selectedId, onSe
                         slot={slot}
                       />
                     ) : null}
+                    {moveMode && book && (
+                      <rect x={x} y={base - 92} width={38} height={92} fill="none" stroke={selectedId === book.itemId ? "#c47a3a" : "rgba(140,74,50,0.4)"} strokeDasharray="3 2" pointerEvents="none" />
+                    )}
                   </g>
                 );
               })}
@@ -186,6 +324,9 @@ export function RoomScene({ room, books, interactive, moveMode, selectedId, onSe
                       slot={slot}
                     />
                   )}
+                  {moveMode && book && (
+                    <rect x={x} y={y} width={74} height={98} fill="none" stroke={selectedId === book.itemId ? "#c47a3a" : "rgba(140,74,50,0.4)"} strokeDasharray="3 2" pointerEvents="none" />
+                  )}
                 </g>
               );
             })}
@@ -195,19 +336,57 @@ export function RoomScene({ room, books, interactive, moveMode, selectedId, onSe
         <rect x="0" y="556" width="390" height="84" fill={room.wall === "ink" ? "#1c2126" : "#d9cbb3"} />
         <rect x="0" y="556" width="390" height="12" fill="rgba(80,50,20,0.12)" />
         {room.rug !== "none" && (
-          <ellipse cx="195" cy="598" rx="118" ry="24" fill={room.rug === "kilim" ? "#8c4a32" : room.rug === "linen" ? "#d9cbb3" : "#cbb79a"} opacity="0.92" />
+          <g data-decor="rug" data-decor-x={rugPos.x} data-decor-y={rugPos.y} onPointerDown={(event) => beginDecor("rug", event)} style={{ cursor: moveMode ? "grab" : undefined }}>
+            <RugArt uid={uid} kind={room.rug} x={rugPos.x} y={rugPos.y} />
+            {moveMode && <ellipse cx={rugPos.x} cy={rugPos.y} rx="122" ry="28" fill={selectedDecorId === "rug" ? "rgba(255,214,140,0.12)" : "transparent"} stroke={selectedDecorId === "rug" ? "#c47a3a" : "rgba(140,74,50,0.45)"} strokeDasharray="4 3" />}
+          </g>
         )}
         <g>
-          {room.lamp !== "fairy" && <LampArt uid={uid} kind={room.lamp} lighting={room.lighting} />}
-          <PlantArt kind={room.plants} />
+          {room.lamp !== "fairy" && room.lamp !== "none" && (
+            <g data-decor="lamp" data-decor-x={lampPos.x} data-decor-y={lampPos.y} onPointerDown={(event) => beginDecor("lamp", event)} style={{ cursor: moveMode ? "grab" : undefined }}>
+              <LampArt uid={uid} kind={room.lamp} lighting={room.lighting} x={lampPos.x} y={lampPos.y} />
+              {moveMode && <rect x={lampPos.x - (room.lamp === "brass" ? 78 : 28)} y={lampPos.y - 108} width={room.lamp === "brass" ? 96 : 56} height={116} rx="6" fill={selectedDecorId === "lamp" ? "rgba(255,214,140,0.12)" : "transparent"} stroke={selectedDecorId === "lamp" ? "#c47a3a" : "rgba(140,74,50,0.5)"} strokeDasharray="3 2" />}
+            </g>
+          )}
+          {room.plants !== "none" && (
+            <g data-decor="plant" data-decor-x={plantPos.x} data-decor-y={plantPos.y} onPointerDown={(event) => beginDecor("plant", event)} style={{ cursor: moveMode ? "grab" : undefined }}>
+              <PlantArt uid={uid} kind={room.plants} x={plantPos.x} y={plantPos.y} />
+              {moveMode && <rect x={plantPos.x - 28} y={plantPos.y - 120} width={64} height={128} rx="8" fill={selectedDecorId === "plant" ? "rgba(255,214,140,0.12)" : "transparent"} stroke={selectedDecorId === "plant" ? "#c47a3a" : "rgba(140,74,50,0.5)"} strokeDasharray="3 2" />}
+            </g>
+          )}
         </g>
-        <TrinketArt uid={uid} ids={room.trinkets} lighting={room.lighting} />
+        <TrinketArt
+          uid={uid}
+          ids={room.trinkets}
+          lighting={room.lighting}
+          layout={layout}
+          moveMode={Boolean(moveMode && interactive)}
+          selectedId={selectedDecorId}
+          onItemPointerDown={beginDecor}
+        />
         <LightingWash uid={uid} lighting={room.lighting} />
         {mode === "night" && room.lamp !== "none" && (
-          <ellipse cx={room.lamp === "brass" ? 300 : 332} cy="470" rx="120" ry="70" fill={`url(#${uid}-lamp-glow)`} opacity="0.7" pointerEvents="none" />
+          <ellipse data-lamp-glow="true" cx={glow.x} cy={glow.y} rx="120" ry="70" fill={`url(#${uid}-lamp-glow)`} opacity="0.7" pointerEvents="none" />
         )}
-        {mode === "night" && room.trinkets.includes("candle") && (
-          <circle cx="318" cy="268" r="36" fill={`url(#${uid}-candle-glow)`} opacity="0.4" pointerEvents="none" />
+        {mode === "night" && candlePos && candleId && (
+          <circle
+            data-candle-glow="true"
+            cx={candleGlow(candlePos, isShelfTrinket(candleId)).x}
+            cy={candleGlow(candlePos, isShelfTrinket(candleId)).y}
+            r="36"
+            fill={`url(#${uid}-candle-glow)`}
+            opacity="0.4"
+            pointerEvents="none"
+          />
+        )}
+        {moveMode && (
+          <g pointerEvents="none" opacity="0.7">
+            <rect x="10" y="14" width="370" height="150" rx="8" fill="none" stroke="#f4e2b8" strokeDasharray="5 4" opacity="0.55" />
+            {[180, 292, 404, 528].map((y) => (
+              <line key={y} x1="28" y1={y} x2="362" y2={y} stroke="#f6e2b0" strokeDasharray="4 4" strokeWidth="1.2" />
+            ))}
+            <rect x="12" y="556" width="366" height="72" rx="8" fill="rgba(244,226,184,0.08)" stroke="#f4e2b8" strokeDasharray="5 4" />
+          </g>
         )}
       </svg>
       {ghost && <div className="drag-ghost" style={{ left: ghost.x - 14, top: ghost.y - 36 }} />}
@@ -240,6 +419,7 @@ function SpineBook({
       filter={`url(#${uid}-ao)`}
       onPointerDown={(event) => {
         if (!interactive || moveMode) return;
+        event.stopPropagation();
         drag.current = { id: book.itemId, x: event.clientX, y: event.clientY, shelfId, slot };
         onSelect();
       }}
@@ -307,6 +487,7 @@ function FaceBook({
       filter={`url(#${uid}-ao)`}
       onPointerDown={(event) => {
         if (!interactive || moveMode) return;
+        event.stopPropagation();
         drag.current = { id: book.itemId, x: event.clientX, y: event.clientY, shelfId, slot };
         onSelect();
       }}
@@ -363,6 +544,7 @@ function BookStack({
       filter={`url(#${uid}-ao)`}
       onPointerDown={(event) => {
         if (!interactive || moveMode) return;
+        event.stopPropagation();
         drag.current = { id: book.itemId, x: event.clientX, y: event.clientY, shelfId, slot };
         onSelect();
       }}

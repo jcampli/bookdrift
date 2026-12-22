@@ -9,7 +9,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     await ensureReady();
     const user = await requireUser();
     const { id } = await context.params;
-    const body = await readJson<Record<string, string | string[]>>(request);
+    const body = await readJson<Record<string, unknown>>(request);
     await updateRoom(user.id, id, body);
     return json({ rooms: await listRooms(user.id) });
   } catch (error) {

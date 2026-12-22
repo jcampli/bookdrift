@@ -140,6 +140,10 @@ const PLACEMENT_COLUMNS: { name: string; sqlite: string; postgres: string }[] = 
   { name: "stack_ids", sqlite: "TEXT NOT NULL DEFAULT '[]'", postgres: "TEXT NOT NULL DEFAULT '[]'" },
 ];
 
+const ROOM_COLUMNS: { name: string; sqlite: string; postgres: string }[] = [
+  { name: "decor_layout", sqlite: "TEXT NOT NULL DEFAULT '{}'", postgres: "TEXT NOT NULL DEFAULT '{}'" },
+];
+
 const EXTRA_TABLES = `
 CREATE TABLE IF NOT EXISTS quotes (
   id TEXT PRIMARY KEY,
@@ -231,6 +235,7 @@ function ensureSqliteLibraryColumns(db: Database.Database): void {
     WHERE current_page IS NULL AND total_pages IS NOT NULL AND progress > 0`);
   addSqliteColumns(db, "users", USER_COLUMNS);
   addSqliteColumns(db, "placements", PLACEMENT_COLUMNS);
+  addSqliteColumns(db, "rooms", ROOM_COLUMNS);
   db.exec(EXTRA_TABLES);
   db.exec(`UPDATE library_items SET stars = rating WHERE stars IS NULL AND rating IS NOT NULL`);
 }
@@ -265,6 +270,9 @@ async function ensurePostgresLibraryColumns(): Promise<void> {
   }
   for (const column of PLACEMENT_COLUMNS) {
     await pool.query(`ALTER TABLE placements ADD COLUMN IF NOT EXISTS ${column.name} ${column.postgres}`);
+  }
+  for (const column of ROOM_COLUMNS) {
+    await pool.query(`ALTER TABLE rooms ADD COLUMN IF NOT EXISTS ${column.name} ${column.postgres}`);
   }
   await pool.query(EXTRA_TABLES);
   await pool.query(`UPDATE library_items SET stars = rating WHERE stars IS NULL AND rating IS NOT NULL`);

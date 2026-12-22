@@ -30,11 +30,11 @@ export function ReadingPage() {
 
   return (
     <AppChrome>
-      <h1 className="serif" style={{ fontWeight: 500 }}>Currently Reading</h1>
-      <p className="muted">Live progress for the books open on your table.</p>
-      <div className="chip-row">
-        <button className="chip" onClick={() => setShare(true)}>Share Card</button>
-        {reading[0] && <button className="chip" onClick={() => setCozy(reading[0])}>Cozy Read</button>}
+      <h1 className="serif page-title">Now</h1>
+      <p className="muted page-lead">The books open on your table.</p>
+      <div className="toolbar-row" style={{ marginBottom: 14 }}>
+        <button className="quiet-btn" onClick={() => setShare(true)}>Share card</button>
+        {reading[0] && <button className="btn" onClick={() => setCozy(reading[0])}>Cozy Read</button>}
       </div>
       {message && <p>{message}</p>}
       <div className="reading-list">

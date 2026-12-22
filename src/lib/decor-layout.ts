@@ -1,0 +1,176 @@
+export type DecorSurface = "top" | "row0" | "row1" | "ledge" | "floor" | "wall" | "hang";
+
+export type DecorPos = {
+  x: number;
+  y: number;
+  surface?: DecorSurface;
+};
+
+export type DecorLayout = Record<string, DecorPos>;
+
+export const SHELF_TRINKET_IDS = new Set([
+  "mug", "candle", "globe", "snowglobe", "bookends", "stack", "garland",
+  "glow-snowglobe", "hearth-wreath", "cocoa-mug", "velvet-pumpkins", "black-tapers",
+  "raven-bookends", "cobweb-lantern", "cider-mug", "knit-throw", "acorn-lamp",
+  "pastel-vase", "botanical-press", "hourglass", "clock", "first-spine",
+]);
+
+export const HANGING_TRINKET_IDS = new Set([
+  "garland", "pine-garland", "twinkle-lights", "maple-garland", "blossom-branch",
+]);
+
+export const WINDOW_TRINKET_IDS = new Set(["harvest-moon", "garden-window"]);
+
+export const SHELF_SURFACES: { id: DecorSurface; y: number }[] = [
+  { id: "top", y: 180 },
+  { id: "row0", y: 286 },
+  { id: "row1", y: 398 },
+  { id: "ledge", y: 522 },
+];
+
+export const PLANT_DEFAULT: DecorPos = { x: 34, y: 556, surface: "floor" };
+export const RUG_DEFAULT: DecorPos = { x: 195, y: 598, surface: "floor" };
+export const ART_DEFAULT: DecorPos = { x: 22, y: 36, surface: "wall" };
+export const HANG_DEFAULT: DecorPos = { x: 195, y: 190, surface: "hang" };
+
+const FLOOR_TRINKET_X = [52, 92, 132, 172, 212, 252, 292, 332];
+const SURFACES = new Set<DecorSurface>(["top", "row0", "row1", "ledge", "floor", "wall", "hang"]);
+const ROOM_KEYS = new Set(["plant", "lamp", "rug", "art"]);
+
+export function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+export function lampDefault(kind: string): DecorPos {
+  if (kind === "fairy") return { x: 196, y: 172, surface: "hang" };
+  if (kind === "brass") return { x: 348, y: 548, surface: "floor" };
+  return { x: 332, y: 548, surface: "floor" };
+}
+
+export function lampGlowCenter(kind: string, pos: DecorPos): { x: number; y: number } {
+  if (kind === "brass") return { x: pos.x - 56, y: pos.y - 80 };
+  if (kind === "paper") return { x: pos.x, y: pos.y - 62 };
+  if (kind === "fairy") return { x: pos.x, y: pos.y + 4 };
+  if (kind === "none") return { x: pos.x, y: pos.y };
+  return { x: pos.x, y: pos.y - 70 };
+}
+
+export function isShelfTrinket(id: string): boolean {
+  return SHELF_TRINKET_IDS.has(id) && !HANGING_TRINKET_IDS.has(id);
+}
+
+export function isFloorTrinket(id: string): boolean {
+  return !isShelfTrinket(id) && !HANGING_TRINKET_IDS.has(id) && !WINDOW_TRINKET_IDS.has(id);
+}
+
+export function defaultTrinketPos(id: string, ids: string[]): DecorPos {
+  if (HANGING_TRINKET_IDS.has(id)) return { ...HANG_DEFAULT };
+  if (id === "harvest-moon") return { x: 318, y: 78, surface: "wall" };
+  if (id === "garden-window") return { x: 292, y: 70, surface: "wall" };
+  if (isShelfTrinket(id)) {
+    const shelfIds = ids.filter((item) => isShelfTrinket(item));
+    const index = Math.max(0, shelfIds.indexOf(id));
+    const x = index < 6 ? 198 + index * 28 : 46 + (index - 6) * 30;
+    return { x, y: 286, surface: "row0" };
+  }
+  const floorIds = ids.filter((item) => isFloorTrinket(item));
+  const index = Math.max(0, floorIds.indexOf(id));
+  const x = FLOOR_TRINKET_X[index] ?? 52 + index * 36;
+  return { x, y: 612, surface: "floor" };
+}
+
+export function resolvePos(layout: DecorLayout | undefined, id: string, fallback: DecorPos): DecorPos {
+  const saved = layout?.[id];
+  if (!saved || !Number.isFinite(saved.x) || !Number.isFinite(saved.y)) return fallback;
+  return {
+    x: saved.x,
+    y: saved.y,
+    surface: saved.surface ?? fallback.surface,
+  };
+}
+
+export function sanitizeDecorLayout(value: unknown): DecorLayout {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const entries = Object.entries(value as Record<string, unknown>).slice(0, 48);
+  const layout: DecorLayout = {};
+  for (const [key, raw] of entries) {
+    if (!ROOM_KEYS.has(key) && !/^[a-z0-9-]{1,40}$/.test(key)) continue;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+    const record = raw as Record<string, unknown>;
+    const x = Number(record.x);
+    const y = Number(record.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    const surface = typeof record.surface === "string" && SURFACES.has(record.surface as DecorSurface)
+      ? record.surface as DecorSurface
+      : undefined;
+    layout[key] = {
+      x: Math.round(clamp(x, 0, 390) * 10) / 10,
+      y: Math.round(clamp(y, 0, 640) * 10) / 10,
+      ...(surface ? { surface } : {}),
+    };
+  }
+  return layout;
+}
+
+function nearestShelf(y: number): { id: DecorSurface; y: number } {
+  return SHELF_SURFACES.reduce((best, surface) => (
+    Math.abs(surface.y - y) < Math.abs(best.y - y) ? surface : best
+  ));
+}
+
+function snapSlotX(x: number): number {
+  const slots = [48, 90, 132, 174, 216, 258, 300, 342];
+  const nearest = slots.reduce((best, slot) => (Math.abs(slot - x) < Math.abs(best - x) ? slot : best));
+  return Math.abs(nearest - x) <= 10 ? nearest : x;
+}
+
+export function clampFloor(x: number, y: number, minY = 548, maxY = 626): DecorPos {
+  return {
+    x: clamp(x, 24, 366),
+    y: clamp(y, minY, maxY),
+    surface: "floor",
+  };
+}
+
+export function clampWall(x: number, y: number): DecorPos {
+  return {
+    x: clamp(x, 10, 312),
+    y: clamp(y, 10, 156),
+    surface: "wall",
+  };
+}
+
+export function snapShelf(x: number, y: number): DecorPos {
+  const surface = nearestShelf(y);
+  return {
+    x: clamp(snapSlotX(x), 32, 348),
+    y: surface.y,
+    surface: surface.id,
+  };
+}
+
+export function placeDecor(
+  id: string,
+  x: number,
+  y: number,
+  room: { lamp: string },
+): DecorPos {
+  if (id === "art") return clampWall(x, y);
+  if (id === "plant" || id === "rug") return clampFloor(x, y);
+  if (id === "lamp") {
+    if (room.lamp === "fairy") {
+      return { x: clamp(x, 40, 350), y: clamp(y, 150, 214), surface: "hang" };
+    }
+    return clampFloor(x, y, 540, 620);
+  }
+  if (HANGING_TRINKET_IDS.has(id)) {
+    return { x: clamp(x, 36, 354), y: clamp(y, 158, 220), surface: "hang" };
+  }
+  if (WINDOW_TRINKET_IDS.has(id)) return clampWall(x, y);
+  if (isShelfTrinket(id)) {
+    if (y >= 545) return clampFloor(x, y);
+    return snapShelf(x, y);
+  }
+  if (y < 545) return snapShelf(x, y);
+  return clampFloor(x, y);
+}

@@ -62,10 +62,12 @@ export function YouPage() {
 
   return (
     <AppChrome>
-      <h1 className="serif" style={{ fontWeight: 500 }}>{user.displayName}</h1>
-      <p className="muted">@{user.username}</p>
-      {user.profilePublic && <Link href={`/u/${user.username}`}>Open public room</Link>}
-      <div style={{ marginTop: 8 }}><Link href="/releases">Release calendar</Link></div>
+      <h1 className="serif page-title">{user.displayName}</h1>
+      <p className="muted page-lead">@{user.username}</p>
+      <div className="you-links">
+        {user.profilePublic && <Link href={`/u/${user.username}`} className="more-row"><span>Open public room</span></Link>}
+        <Link href="/releases" className="more-row"><span>Release calendar</span></Link>
+      </div>
 
       <div className="goal-card card">
         <svg viewBox="0 0 100 100" width="108" height="108" aria-hidden="true">
@@ -80,17 +82,17 @@ export function YouPage() {
           <input className="field" inputMode="numeric" value={goal} onChange={(event) => setGoal(Number(event.target.value) || 1)} />
         </div>
       </div>
-      <button className="chip" style={{ marginTop: 10 }} onClick={() => setShare(true)}>Share Card</button>
+      <button className="quiet-btn" style={{ marginTop: 12 }} onClick={() => setShare(true)}>Share card</button>
       <div className="card" style={{ padding: 12, marginTop: 14 }}>
         <ReadingPlaylists />
       </div>
       <div className="card" style={{ padding: 12, marginTop: 14 }}>
         <strong className="serif">{billing?.plus ? "Bookdrift+" : "Free plan"}</strong>
         <p className="muted">{billing?.plus ? "Unlimited books and every decor pack." : `${billing?.bookCount ?? books.length} / ${billing?.bookLimit ?? 25} free books`}</p>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div className="toolbar-row">
           <button className="btn" onClick={() => setPlus(true)}>Bookdrift+</button>
-          <button className="chip" onClick={() => setShop(true)}>Decor Shop</button>
-          <Link href="/series" className="chip" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Series Progress</Link>
+          <button className="quiet-btn" onClick={() => setShop(true)}>Decor Shop</button>
+          <Link href="/series" className="quiet-btn" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Series</Link>
           {billing?.previewMode && (
             <button className="chip" onClick={async () => {
               const data = await api<{ billing: BillingState }>("/api/billing", { method: "POST", body: JSON.stringify({ action: "reset" }) });

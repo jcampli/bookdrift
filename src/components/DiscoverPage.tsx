@@ -41,12 +41,13 @@ export function DiscoverPage() {
 
   return (
     <AppChrome>
-      <h1 className="serif" style={{ fontWeight: 500 }}>Explore</h1>
+      <h1 className="serif page-title">Explore</h1>
+      <p className="muted page-lead">Rooms from readers you can wander through.</p>
       {message && <div className="toast" role="status">{message}</div>}
-      <div className="chip-row">
-        <button className={`chip ${filter === "all" ? "on" : ""}`} onClick={() => setFilter("all")}>All rooms</button>
-        <button className={`chip ${filter === "following" ? "on" : ""}`} onClick={() => setFilter("following")}>Following</button>
-        <button className={`chip ${filter === "saved" ? "on" : ""}`} onClick={() => setFilter("saved")}>Saved Rooms</button>
+      <div className="segmented" role="group" aria-label="Room filter" style={{ marginBottom: 16 }}>
+        <button className={filter === "all" ? "on" : ""} onClick={() => setFilter("all")}>All</button>
+        <button className={filter === "following" ? "on" : ""} onClick={() => setFilter("following")}>Following</button>
+        <button className={filter === "saved" ? "on" : ""} onClick={() => setFilter("saved")}>Saved</button>
       </div>
       <section>
         <h2 className="serif">Rooms to wander</h2>
@@ -60,9 +61,8 @@ export function DiscoverPage() {
                 await reload();
               }}>{reader.following ? "Unfollow" : "Follow"}</button>
             )}
-            {reader.room && <RoomScene room={reader.room} books={reader.books} onBookTap={(book) => add(book.workId, book.title)} />}
             {reader.room && (
-              <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+              <div className="room-actions">
                 <button className="chip" onClick={async () => {
                   await api("/api/social", { method: "POST", body: JSON.stringify({ action: "like", roomId: reader.room?.id }) });
                   await reload();
@@ -71,6 +71,11 @@ export function DiscoverPage() {
                   await api("/api/social", { method: "POST", body: JSON.stringify({ action: "bookmark", roomId: reader.room?.id }) });
                   await reload();
                 }}>{reader.bookmarked ? "Saved" : "Bookmark"}</button>
+              </div>
+            )}
+            {reader.room && (
+              <div className="room-preview">
+                <RoomScene room={reader.room} books={reader.books} onBookTap={(book) => add(book.workId, book.title)} />
               </div>
             )}
             {reader.quotes?.[0] && <p className="muted">“{reader.quotes[0].body}”</p>}

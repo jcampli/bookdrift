@@ -1,8 +1,117 @@
 "use client";
 
+import type { PointerEvent as ReactPointerEvent } from "react";
+import {
+  ART_DEFAULT,
+  HANG_DEFAULT,
+  HANGING_TRINKET_IDS,
+  PLANT_DEFAULT,
+  RUG_DEFAULT,
+  WINDOW_TRINKET_IDS,
+  defaultTrinketPos,
+  isShelfTrinket,
+  lampDefault,
+  resolvePos,
+  type DecorLayout,
+} from "@/lib/decor-layout";
 import { lightingMode } from "@/lib/room-types";
 
 type Ink = string;
+
+function MaterialDefs({ uid }: { uid: string }) {
+  return (
+    <>
+      <linearGradient id={`${uid}-brass`} x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stopColor="#f6e7b4" />
+        <stop offset="0.28" stopColor="#d4b06a" />
+        <stop offset="0.62" stopColor="#8d6a32" />
+        <stop offset="1" stopColor="#efd79a" />
+      </linearGradient>
+      <linearGradient id={`${uid}-brass-v`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#f3e0a8" />
+        <stop offset="0.45" stopColor="#c4a15a" />
+        <stop offset="1" stopColor="#7a5a28" />
+      </linearGradient>
+      <linearGradient id={`${uid}-ceramic`} x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stopColor="#fffaf2" />
+        <stop offset="0.35" stopColor="#f3eadc" />
+        <stop offset="0.78" stopColor="#d9cbb8" />
+        <stop offset="1" stopColor="#f7f1e6" />
+      </linearGradient>
+      <linearGradient id={`${uid}-cocoa`} x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stopColor="#8a5340" />
+        <stop offset="0.4" stopColor="#6d3b2a" />
+        <stop offset="1" stopColor="#3f241c" />
+      </linearGradient>
+      <linearGradient id={`${uid}-cider`} x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stopColor="#e08a48" />
+        <stop offset="0.45" stopColor="#c46a32" />
+        <stop offset="1" stopColor="#8c4a22" />
+      </linearGradient>
+      <radialGradient id={`${uid}-glass`} cx="32%" cy="28%" r="70%">
+        <stop offset="0" stopColor="#ffffff" stopOpacity="0.72" />
+        <stop offset="0.35" stopColor="#e7f3fa" stopOpacity="0.28" />
+        <stop offset="1" stopColor="#9eb7c9" stopOpacity="0.18" />
+      </radialGradient>
+      <linearGradient id={`${uid}-terracotta`} x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stopColor="#d4845c" />
+        <stop offset="0.45" stopColor="#b56845" />
+        <stop offset="1" stopColor="#7a3d28" />
+      </linearGradient>
+      <linearGradient id={`${uid}-leaf`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#6f9a62" />
+        <stop offset="0.55" stopColor="#3f6b45" />
+        <stop offset="1" stopColor="#24462c" />
+      </linearGradient>
+      <linearGradient id={`${uid}-leaf-back`} x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stopColor="#3d6844" />
+        <stop offset="1" stopColor="#1d3a26" />
+      </linearGradient>
+      <linearGradient id={`${uid}-wax`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#fff6de" />
+        <stop offset="0.55" stopColor="#f0ddb4" />
+        <stop offset="1" stopColor="#d7bc88" />
+      </linearGradient>
+      <linearGradient id={`${uid}-frame`} x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stopColor="#c4a06a" />
+        <stop offset="0.4" stopColor="#8a623c" />
+        <stop offset="1" stopColor="#5c3d28" />
+      </linearGradient>
+      <linearGradient id={`${uid}-gold-frame`} x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stopColor="#f0d78c" />
+        <stop offset="0.45" stopColor="#c4a15a" />
+        <stop offset="1" stopColor="#8d6a32" />
+      </linearGradient>
+      <linearGradient id={`${uid}-shade`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#fff6de" />
+        <stop offset="0.55" stopColor="#f0d7a0" />
+        <stop offset="1" stopColor="#d4b06a" />
+      </linearGradient>
+      <radialGradient id={`${uid}-bulb`} cx="50%" cy="40%" r="60%">
+        <stop offset="0" stopColor="#fff8e4" />
+        <stop offset="0.45" stopColor="#ffe7b0" />
+        <stop offset="1" stopColor="#e7a23a" stopOpacity="0.2" />
+      </radialGradient>
+      <linearGradient id={`${uid}-ocean`} x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stopColor="#d7e8f2" />
+        <stop offset="0.5" stopColor="#8fb4c8" />
+        <stop offset="1" stopColor="#5d849c" />
+      </linearGradient>
+      <linearGradient id={`${uid}-pumpkin`} x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stopColor="#e08a48" />
+        <stop offset="0.45" stopColor="#c46a32" />
+        <stop offset="1" stopColor="#8c3e1c" />
+      </linearGradient>
+      <linearGradient id={`${uid}-rug-wool`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#e4d3b4" />
+        <stop offset="1" stopColor="#c4ae8c" />
+      </linearGradient>
+      <pattern id={`${uid}-weave`} width="6" height="6" patternUnits="userSpaceOnUse">
+        <path d="M0 3 H6 M3 0 V6" stroke="rgba(80,50,20,0.16)" strokeWidth="0.6" />
+      </pattern>
+    </>
+  );
+}
 
 export function RoomDefs({ uid, shelf }: { uid: string; shelf: { color: string; edge: string; grain: string; recess: string } }) {
   return (
@@ -64,21 +173,21 @@ export function RoomDefs({ uid, shelf }: { uid: string; shelf: { color: string; 
       <clipPath id={`${uid}-window-clip`}>
         <rect x="130" y="30" width="146" height="110" rx="2" />
       </clipPath>
-      <clipPath id={`${uid}-art-clip`}>
-        <rect x="28" y="42" width="66" height="84" />
-      </clipPath>
+      <MaterialDefs uid={uid} />
     </defs>
   );
 }
 
-function frame(x: number, y: number, w: number, h: number, ink: Ink) {
+function frame(uid: string, x: number, y: number, w: number, h: number, ink: Ink) {
   return (
     <g>
-      <rect x={x + 4} y={y + 6} width={w} height={h} rx="2" fill="rgba(40,28,18,0.22)" />
-      <rect x={x} y={y} width={w} height={h} rx="2" fill="#5c3d28" />
-      <rect x={x + 2} y={y + 2} width={w - 4} height={h - 4} fill="#8a623c" />
-      <rect x={x + 5} y={y + 5} width={w - 10} height={h - 10} fill="#d7c09a" />
+      <rect x={x + 5} y={y + 7} width={w} height={h} rx="2" fill="rgba(40,28,18,0.28)" />
+      <rect x={x} y={y} width={w} height={h} rx="2.5" fill={`url(#${uid}-frame)`} />
+      <rect x={x + 2} y={y + 2} width={w - 4} height={h - 4} rx="1.5" fill={`url(#${uid}-gold-frame)`} />
+      <rect x={x + 5} y={y + 5} width={w - 10} height={h - 10} fill="#efe2c8" />
       <rect x={x + 8} y={y + 8} width={w - 16} height={h - 16} fill="#f7f1e6" stroke={ink} strokeOpacity="0.12" />
+      <path d={`M${x + 3} ${y + 4} H${x + w - 8}`} stroke="#fff6de" strokeOpacity="0.45" strokeWidth="1.1" />
+      <path d={`M${x + 4} ${y + 5} V${y + h - 10}`} stroke="#fff6de" strokeOpacity="0.22" strokeWidth="1" />
     </g>
   );
 }
@@ -156,52 +265,71 @@ export function WindowArt({ uid, view, lighting, ink }: { uid: string; view: str
   );
 }
 
-export function FramedArt({ uid, art, ink }: { uid: string; art: string; ink: Ink }) {
+export function FramedArt({ uid, art, ink, x = ART_DEFAULT.x, y = ART_DEFAULT.y }: { uid: string; art: string; ink: Ink; x?: number; y?: number }) {
   const kind = art === "portrait" ? "literary" : art;
   if (kind === "none") return null;
+  const dx = x - ART_DEFAULT.x;
+  const dy = y - ART_DEFAULT.y;
+  const clip = `${uid}-art-clip`;
   return (
-    <g>
-      {frame(22, 36, 78, 96, ink)}
-      <g clipPath={`url(#${uid}-art-clip)`}>
+    <g transform={`translate(${dx} ${dy})`}>
+      <defs>
+        <clipPath id={clip}>
+          <rect x="28" y="42" width="66" height="84" />
+        </clipPath>
+      </defs>
+      {frame(uid, 22, 36, 78, 96, ink)}
+      <g clipPath={`url(#${clip})`}>
         {kind === "botanical" && (
           <g>
-            <rect x="28" y="42" width="66" height="84" fill="#f4efe4" />
-            <path d="M61 116 C60 92, 48 78, 40 62" stroke="#5d6f52" strokeWidth="1.6" fill="none" />
-            <path d="M61 108 C70 90, 78 78, 84 64" stroke="#5d6f52" strokeWidth="1.6" fill="none" />
-            <ellipse cx="46" cy="70" rx="8" ry="14" fill="#7d9470" transform="rotate(-28 46 70)" />
-            <ellipse cx="76" cy="72" rx="8" ry="14" fill="#6d8664" transform="rotate(26 76 72)" />
-            <ellipse cx="58" cy="58" rx="7" ry="12" fill="#8aa37a" />
-            <circle cx="61" cy="50" r="5" fill="#c76b62" />
-            <circle cx="54" cy="46" r="3.5" fill="#e0b15a" />
+            <rect x="28" y="42" width="66" height="84" fill="#f6f0e4" />
+            <path d="M61 118 C59 96, 46 82, 38 64" stroke="#4f6848" strokeWidth="1.5" fill="none" />
+            <path d="M61 110 C72 92, 80 78, 86 62" stroke="#4f6848" strokeWidth="1.5" fill="none" />
+            <ellipse cx="44" cy="72" rx="9" ry="15" fill="#6f8a64" transform="rotate(-28 44 72)" />
+            <ellipse cx="44" cy="72" rx="4" ry="10" fill="#8eaa7c" transform="rotate(-28 44 72)" opacity="0.55" />
+            <ellipse cx="78" cy="74" rx="9" ry="15" fill="#5d7a56" transform="rotate(26 78 74)" />
+            <path d="M78 62 C80 72, 76 82, 74 88" stroke="#d7e6c8" strokeWidth="0.7" fill="none" />
+            <ellipse cx="58" cy="58" rx="8" ry="13" fill="#7d9a70" />
+            <path d="M58 48 V70" stroke="#d7e6c8" strokeWidth="0.7" />
+            <circle cx="61" cy="50" r="5.2" fill="#c76b62" />
+            <circle cx="59" cy="48" r="1.6" fill="#f0c2b8" />
+            <circle cx="53" cy="45" r="3.4" fill="#e0b15a" />
             <text x="61" y="122" textAnchor="middle" fontSize="5" fill="#6f675e" fontFamily="Georgia, serif">HERBARIUM</text>
           </g>
         )}
         {kind === "abstract" && (
           <g>
-            <rect x="28" y="42" width="66" height="84" fill="#efe6d6" />
+            <rect x="28" y="42" width="66" height="84" fill="#f3eadc" />
             <rect x="34" y="50" width="28" height="36" fill="#8c4a32" />
+            <rect x="36" y="52" width="10" height="32" fill="#a85a3c" opacity="0.45" />
             <circle cx="74" cy="68" r="14" fill="#2f4a45" />
+            <circle cx="70" cy="64" r="5" fill="#4d6d66" opacity="0.55" />
             <path d="M36 108 C52 88, 70 112, 88 92" stroke="#c4a574" strokeWidth="4" fill="none" />
             <rect x="58" y="96" width="28" height="18" fill="#d9c2a3" />
+            <path d="M60 100 H82" stroke="#b79b72" strokeWidth="0.8" />
           </g>
         )}
         {kind === "coastal" && (
           <g>
             <rect x="28" y="42" width="66" height="40" fill="#9eb7c9" />
+            <rect x="28" y="42" width="66" height="18" fill="#c5d6e2" opacity="0.55" />
             <circle cx="78" cy="56" r="7" fill="#f4e2b8" />
+            <circle cx="76" cy="54" r="3" fill="#fff6de" opacity="0.7" />
             <path d="M28 78 C42 70, 54 82, 68 74 C80 68, 88 76, 94 72 L94 126 L28 126 Z" fill="#6f8ea3" />
             <path d="M28 96 L48 84 L62 98 L78 80 L94 94 L94 126 L28 126 Z" fill="#5c6d62" />
             <path d="M28 112 C48 106, 70 116, 94 108 L94 126 L28 126 Z" fill="#d9c7a4" />
+            <path d="M34 118 H70" stroke="#efe2c8" strokeWidth="0.8" opacity="0.7" />
           </g>
         )}
         {kind === "starry" && (
           <g>
             <rect x="28" y="42" width="66" height="84" fill="#1c2744" />
             <circle cx="72" cy="60" r="8" fill="#f0e2b8" />
+            <circle cx="70" cy="58" r="3" fill="#fff6de" opacity="0.7" />
             {[
               [38, 52], [48, 70], [58, 48], [84, 78], [42, 96], [66, 88], [80, 104], [52, 110],
-            ].map(([x, y]) => (
-              <circle key={`${x}-${y}`} cx={x} cy={y} r="1.1" fill="#f7f1e6" />
+            ].map(([sx, sy]) => (
+              <circle key={`${sx}-${sy}`} cx={sx} cy={sy} r="1.1" fill="#f7f1e6" />
             ))}
             <path d="M28 108 C46 96, 62 112, 94 98 L94 126 L28 126 Z" fill="#243044" />
             <path d="M54 108 L58 92 L62 108" fill="#1a2233" />
@@ -219,114 +347,155 @@ export function FramedArt({ uid, art, ink }: { uid: string; art: string; ink: In
           </g>
         )}
       </g>
-      <path d="M30 44 L52 44 L34 78 Z" fill="#ffffff" opacity="0.18" />
-      <rect x="28" y="42" width="66" height="84" fill="none" stroke="#ffffff" strokeOpacity="0.22" />
+      <path d="M30 44 L58 44 L34 86 Z" fill="#ffffff" opacity="0.22" />
+      <path d="M78 48 L90 48 L90 70 Z" fill="#ffffff" opacity="0.1" />
+      <rect x="28" y="42" width="66" height="84" fill="none" stroke="#ffffff" strokeOpacity="0.28" />
     </g>
   );
 }
 
-export function PlantArt({ kind }: { kind: string }) {
-  const plant = kind === "olive" ? "monstera" : kind === "fern" ? "pothos" : kind === "snake" ? "succulent" : kind;
-  if (plant === "none") return null;
-  if (plant === "monstera") {
-    return (
-      <g>
-        <ellipse cx="34" cy="556" rx="20" ry="5" fill="rgba(40,28,18,0.22)" />
-        <path d="M20 550 L25 518 L45 518 L50 550 Z" fill="#b56845" />
-        <path d="M22 522 L48 522 L46 518 L24 518 Z" fill="#8c4a32" />
-        <ellipse cx="35" cy="518" rx="12" ry="3.5" fill="#6d3a28" />
-        <path d="M35 516 C18 492, 14 462, 32 448 C52 462, 54 492, 35 516" fill="#2f5a38" />
-        <path d="M35 516 C22 498, 20 474, 34 462" stroke="#d7e6c8" strokeWidth="1.1" fill="none" />
-        <path d="M36 492 C44 484, 48 470, 40 462" stroke="#d7e6c8" strokeWidth="1.1" fill="none" />
-        <ellipse cx="18" cy="492" rx="12" ry="18" fill="#3f6b45" transform="rotate(-28 18 492)" />
-        <path d="M16 486 C12 480, 14 474, 20 476" stroke="#d7e6c8" strokeWidth="1" fill="none" />
-        <ellipse cx="54" cy="488" rx="12" ry="18" fill="#355e3c" transform="rotate(26 54 488)" />
-        <path d="M52 482 C58 476, 56 470, 50 472" stroke="#cfe0bc" strokeWidth="1" fill="none" />
-        <ellipse cx="28" cy="468" rx="9" ry="14" fill="#4f7d52" transform="rotate(-12 28 468)" />
-        <ellipse cx="44" cy="466" rx="9" ry="14" fill="#3a6840" transform="rotate(14 44 466)" />
-      </g>
-    );
-  }
-  if (plant === "pothos") {
-    return (
-      <g>
-        <ellipse cx="36" cy="556" rx="16" ry="4.5" fill="rgba(40,28,18,0.2)" />
-        <path d="M24 550 L28 526 L44 526 L48 550 Z" fill="#c4a574" />
-        <ellipse cx="36" cy="526" rx="11" ry="3" fill="#8d7048" />
-        <path d="M36 524 C18 508, 12 486, 28 472" stroke="#3f6b45" strokeWidth="2.2" fill="none" />
-        <path d="M36 524 C56 506, 62 484, 46 468" stroke="#2f5a38" strokeWidth="2.2" fill="none" />
-        <ellipse cx="22" cy="486" rx="9" ry="5" fill="#6d9464" transform="rotate(-34 22 486)" />
-        <ellipse cx="52" cy="482" rx="9" ry="5" fill="#5d8658" transform="rotate(32 52 482)" />
-        <path d="M30 472 C18 448, 36 430, 28 412" stroke="#4f7d52" strokeWidth="1.8" fill="none" />
-        <path d="M46 468 C60 444, 42 428, 50 408" stroke="#3f6b45" strokeWidth="1.8" fill="none" />
-        <ellipse cx="24" cy="444" rx="8" ry="4.5" fill="#7aa36e" transform="rotate(-22 24 444)" />
-        <ellipse cx="34" cy="422" rx="7" ry="4" fill="#5d8658" transform="rotate(16 34 422)" />
-        <ellipse cx="54" cy="438" rx="8" ry="4.5" fill="#6d9464" transform="rotate(24 54 438)" />
-        <ellipse cx="46" cy="416" rx="7" ry="4" fill="#4f7d52" transform="rotate(-18 46 416)" />
-        <path d="M28 412 C22 392, 34 378, 30 362" stroke="#4f7d52" strokeWidth="1.5" fill="none" />
-        <ellipse cx="26" cy="378" rx="6.5" ry="3.6" fill="#7aa36e" transform="rotate(-16 26 378)" />
-        <ellipse cx="34" cy="364" rx="6" ry="3.4" fill="#5d8658" transform="rotate(18 34 364)" />
-      </g>
-    );
-  }
-  if (plant === "succulent") {
-    return (
-      <g>
-        <ellipse cx="32" cy="556" rx="14" ry="4" fill="rgba(40,28,18,0.2)" />
-        <path d="M20 550 L24 530 L40 530 L44 550 Z" fill="#c46a45" />
-        <ellipse cx="32" cy="530" rx="11" ry="3.2" fill="#8c4a32" />
-        <ellipse cx="32" cy="520" rx="5.5" ry="9" fill="#7d9a72" />
-        <ellipse cx="24" cy="522" rx="4.5" ry="8" fill="#6d8a64" transform="rotate(-26 24 522)" />
-        <ellipse cx="40" cy="522" rx="4.5" ry="8" fill="#8aaa78" transform="rotate(26 40 522)" />
-        <ellipse cx="32" cy="512" rx="4" ry="7" fill="#9bb888" />
-      </g>
-    );
-  }
+function Pot({ uid, x, y, kind }: { uid: string; x: number; y: number; kind: "terracotta" | "cream" | "clay" }) {
+  const fill = kind === "cream" ? `url(#${uid}-ceramic)` : kind === "clay" ? "#c4a574" : `url(#${uid}-terracotta)`;
   return (
     <g>
-      <ellipse cx="34" cy="556" rx="13" ry="4" fill="rgba(40,28,18,0.18)" />
-      <path d="M24 550 C24 532, 44 532, 44 550 Z" fill="#d7cfc2" />
-      <rect x="26" y="526" width="16" height="8" rx="2" fill="#cfc6b8" />
-      <path d="M34 526 C30 496, 24 478, 22 458" stroke="#a89070" strokeWidth="1.5" fill="none" />
-      <path d="M34 526 C40 498, 48 480, 52 460" stroke="#8d7358" strokeWidth="1.5" fill="none" />
-      <path d="M34 526 C34 500, 36 482, 35 464" stroke="#b79b72" strokeWidth="1.3" fill="none" />
-      <ellipse cx="22" cy="456" rx="4.5" ry="8" fill="#c4a882" />
-      <ellipse cx="52" cy="458" rx="4.5" ry="8" fill="#b79b72" />
-      <circle cx="35" cy="460" r="3.4" fill="#d9c2a3" />
+      <ellipse cx={x} cy={y + 6} rx="20" ry="5" fill="rgba(40,28,18,0.28)" />
+      <path d={`M${x - 15} ${y} L${x - 11} ${y - 30} L${x + 11} ${y - 30} L${x + 15} ${y} Z`} fill={fill} />
+      <path d={`M${x - 13} ${y - 4} L${x - 10} ${y - 26}`} stroke="#fff6de" strokeOpacity="0.28" strokeWidth="1.4" />
+      <path d={`M${x + 8} ${y - 26} L${x + 12} ${y - 2}`} stroke="#3a2014" strokeOpacity="0.18" strokeWidth="1.6" />
+      <ellipse cx={x} cy={y - 30} rx="13" ry="4" fill={kind === "terracotta" ? "#8c4a32" : "#8d7048"} />
+      <ellipse cx={x} cy={y - 31} rx="10" ry="2.6" fill="#3d2a1c" />
+      <ellipse cx={x - 3} cy={y - 31.4} rx="4" ry="1.2" fill="#5a4030" opacity="0.7" />
+      <path d={`M${x - 14} ${y - 28} Q${x} ${y - 24} ${x + 14} ${y - 28}`} stroke="#f0d2b0" strokeOpacity="0.35" fill="none" />
     </g>
   );
 }
 
-export function LampArt({ uid, kind, lighting }: { uid: string; kind: string; lighting: string }) {
+function Leaf({ x, y, rx, ry, rot, fill, vein }: { x: number; y: number; rx: number; ry: number; rot: number; fill: string; vein?: string }) {
+  return (
+    <g transform={`rotate(${rot} ${x} ${y})`}>
+      <ellipse cx={x} cy={y} rx={rx} ry={ry} fill={fill} />
+      <path d={`M${x} ${y - ry + 2} Q${x + 1} ${y} ${x} ${y + ry - 2}`} stroke={vein ?? "#d7e6c8"} strokeWidth="0.8" fill="none" opacity="0.8" />
+      <path d={`M${x} ${y - 2} Q${x + rx * 0.45} ${y - 4} ${x + rx * 0.7} ${y - ry * 0.2}`} stroke={vein ?? "#d7e6c8"} strokeWidth="0.6" fill="none" opacity="0.55" />
+      <path d={`M${x} ${y + 2} Q${x - rx * 0.4} ${y + 1} ${x - rx * 0.65} ${y + ry * 0.25}`} stroke={vein ?? "#cfe0bc"} strokeWidth="0.6" fill="none" opacity="0.45" />
+    </g>
+  );
+}
+
+export function PlantArt({ uid = "plant", kind, x = PLANT_DEFAULT.x, y = PLANT_DEFAULT.y }: { uid?: string; kind: string; x?: number; y?: number }) {
+  const plant = kind === "olive" ? "monstera" : kind === "fern" ? "pothos" : kind === "snake" ? "succulent" : kind;
+  if (plant === "none") return null;
+  const dx = x - PLANT_DEFAULT.x;
+  const dy = y - PLANT_DEFAULT.y;
+  return (
+    <g transform={`translate(${dx} ${dy})`}>
+      {plant === "monstera" && (
+        <g>
+          <Leaf x={18} y={478} rx={13} ry={20} rot={-32} fill={`url(#${uid}-leaf-back)`} />
+          <Leaf x={56} y={474} rx={13} ry={20} rot={30} fill={`url(#${uid}-leaf-back)`} />
+          <path d="M35 516 C16 490, 12 458, 34 442 C56 458, 58 490, 35 516" fill={`url(#${uid}-leaf)`} />
+          <path d="M35 508 C24 492, 22 470, 34 456" stroke="#d7e6c8" strokeWidth="1.1" fill="none" />
+          <path d="M36 486 C46 478, 50 466, 42 456" stroke="#d7e6c8" strokeWidth="1" fill="none" />
+          <ellipse cx="28" cy="468" rx="3.2" ry="7" fill="#2a4a30" opacity="0.35" />
+          <ellipse cx="44" cy="466" rx="3" ry="6.5" fill="#2a4a30" opacity="0.3" />
+          <Leaf x={16} y={492} rx={12} ry={18} rot={-28} fill="#3f6b45" />
+          <path d="M12 486 C10 478, 14 472, 20 476" stroke="#1d3a26" strokeWidth="1.4" fill="none" />
+          <Leaf x={54} y={488} rx={12} ry={18} rot={26} fill="#355e3c" />
+          <path d="M58 480 C62 474, 58 468, 52 472" stroke="#1d3a26" strokeWidth="1.3" fill="none" />
+          <Leaf x={27} y={466} rx={9} ry={15} rot={-12} fill="#4f7d52" />
+          <Leaf x={45} y={464} rx={9} ry={15} rot={14} fill="#3a6840" />
+          <path d="M34 500 C28 470, 22 448, 18 430" stroke="#2f5a38" strokeWidth="1.2" fill="none" />
+          <Leaf x={20} y={438} rx={8} ry={16} rot={-18} fill="#5d8a58" />
+          <path d="M36 498 C42 468, 50 446, 54 428" stroke="#2f5a38" strokeWidth="1.2" fill="none" />
+          <Leaf x={56} y={436} rx={8} ry={16} rot={16} fill="#4a7848" />
+          <Pot uid={uid} x={34} y={550} kind="terracotta" />
+        </g>
+      )}
+      {plant === "pothos" && (
+        <g>
+          <path d="M36 524 C16 506, 10 482, 28 468" stroke="#2f5a38" strokeWidth="2.2" fill="none" />
+          <path d="M36 524 C58 504, 64 480, 46 464" stroke="#24462c" strokeWidth="2.2" fill="none" />
+          <Leaf x={20} y={486} rx={10} ry={6} rot={-34} fill="#5d8658" />
+          <Leaf x={54} y={480} rx={10} ry={6} rot={32} fill="#4f7d52" />
+          <path d="M30 472 C16 446, 38 428, 28 408" stroke="#3f6b45" strokeWidth="1.8" fill="none" />
+          <path d="M46 468 C62 442, 40 426, 52 404" stroke="#2f5a38" strokeWidth="1.8" fill="none" />
+          <Leaf x={22} y={444} rx={9} ry={5} rot={-22} fill="#6d9464" />
+          <Leaf x={34} y={420} rx={8} ry={4.5} rot={16} fill="#4f7d52" />
+          <Leaf x={56} y={436} rx={9} ry={5} rot={24} fill="#5d8658" />
+          <Leaf x={46} y={414} rx={8} ry={4.5} rot={-18} fill="#3f6b45" />
+          <path d="M28 412 C20 390, 36 374, 30 356" stroke="#3f6b45" strokeWidth="1.5" fill="none" />
+          <Leaf x={24} y={376} rx={7} ry={4} rot={-16} fill="#7aa36e" />
+          <Leaf x={34} y={360} rx={6.5} ry={3.6} rot={18} fill="#4f7d52" />
+          <path d="M48 408 C58 386, 44 368, 52 350" stroke="#2f5a38" strokeWidth="1.4" fill="none" />
+          <Leaf x={54} y={368} rx={7} ry={4} rot={20} fill="#6d9464" />
+          <Pot uid={uid} x={36} y={550} kind="clay" />
+        </g>
+      )}
+      {plant === "succulent" && (
+        <g>
+          <ellipse cx="24" cy="522" rx="5" ry="9" fill="#5d7a56" transform="rotate(-28 24 522)" />
+          <ellipse cx="40" cy="522" rx="5" ry="9" fill="#6f8f62" transform="rotate(28 40 522)" />
+          <ellipse cx="32" cy="518" rx="6" ry="10" fill="#7d9a72" />
+          <ellipse cx="32" cy="510" rx="4.4" ry="8" fill="#9bb888" />
+          <ellipse cx="26" cy="514" rx="3.6" ry="7" fill="#8aaa78" transform="rotate(-18 26 514)" />
+          <ellipse cx="38" cy="514" rx="3.6" ry="7" fill="#6d8a64" transform="rotate(18 38 514)" />
+          <path d="M32 504 V516" stroke="#d7e6c8" strokeWidth="0.7" />
+          <Pot uid={uid} x={32} y={550} kind="terracotta" />
+        </g>
+      )}
+      {plant !== "monstera" && plant !== "pothos" && plant !== "succulent" && (
+        <g>
+          <path d="M34 526 C28 494, 22 474, 20 452" stroke="#a89070" strokeWidth="1.6" fill="none" />
+          <path d="M34 526 C42 496, 50 476, 54 454" stroke="#8d7358" strokeWidth="1.6" fill="none" />
+          <path d="M34 526 C34 498, 37 478, 35 458" stroke="#b79b72" strokeWidth="1.4" fill="none" />
+          <ellipse cx="20" cy="450" rx="5" ry="9" fill="#c4a882" />
+          <ellipse cx="54" cy="452" rx="5" ry="9" fill="#b79b72" />
+          <circle cx="35" cy="454" r="3.6" fill="#d9c2a3" />
+          <path d="M20 444 Q22 450 18 456" stroke="#8d7358" strokeWidth="0.6" fill="none" />
+          <Pot uid={uid} x={34} y={550} kind="cream" />
+        </g>
+      )}
+    </g>
+  );
+}
+
+export function LampArt({ uid, kind, lighting, x, y }: { uid: string; kind: string; lighting: string; x?: number; y?: number }) {
   const mode = lightingMode(lighting);
   const glow = mode === "night" ? 1 : mode === "golden" ? 0.55 : 0.28;
   if (kind === "none") return null;
+  const fallback = lampDefault(kind);
+  const px = x ?? fallback.x;
+  const py = y ?? fallback.y;
+  const dx = px - fallback.x;
+  const dy = py - fallback.y;
   if (kind === "brass") {
     return (
-      <g>
+      <g transform={`translate(${dx} ${dy})`}>
         <circle cx="292" cy="468" r={mode === "night" ? 62 : 38} fill={`url(#${uid}-lamp-glow)`} opacity={glow} />
-        <ellipse cx="348" cy="548" rx="14" ry="3.5" fill="rgba(40,28,18,0.22)" />
-        <rect x="343" y="498" width="8" height="48" rx="2" fill="#8d6a32" />
-        <rect x="344" y="498" width="3" height="48" fill="#e0c27a" opacity="0.45" />
-        <path d="M347 500 C347 466, 316 450, 298 470" stroke="#c4a15a" strokeWidth="5" fill="none" />
-        <path d="M347 500 C347 468, 318 454, 300 472" stroke="#f0d7a0" strokeWidth="1.4" fill="none" />
-        <path d="M282 466 L308 466 L316 486 L274 486 Z" fill="#d4b06a" />
-        <path d="M286 468 L304 468 L308 478 L282 478 Z" fill="#f0d7a0" opacity="0.45" />
-        <ellipse cx="295" cy="486" rx="18" ry="3.5" fill="#f6e2b0" />
+        <ellipse cx="348" cy="550" rx="16" ry="3.6" fill="rgba(40,28,18,0.28)" />
+        <ellipse cx="348" cy="546" rx="13" ry="3.2" fill={`url(#${uid}-brass)`} />
+        <rect x="343" y="498" width="9" height="48" rx="2" fill={`url(#${uid}-brass-v)`} />
+        <rect x="344.5" y="500" width="2.4" height="44" fill="#f6e7b4" opacity="0.45" />
+        <path d="M347 500 C347 464, 314 448, 296 470" stroke={`url(#${uid}-brass)`} strokeWidth="5.2" fill="none" />
+        <path d="M347 500 C347 468, 318 454, 300 472" stroke="#f6e7b4" strokeWidth="1.3" fill="none" opacity="0.8" />
+        <path d="M280 464 L310 464 L318 488 L272 488 Z" fill={`url(#${uid}-shade)`} />
+        <path d="M284 468 L306 468 L310 478 L280 478 Z" fill="#fff6de" opacity="0.4" />
+        <ellipse cx="295" cy="488" rx="20" ry="3.6" fill="#f6e2b0" />
+        <ellipse cx="295" cy="486" rx="8" ry="5" fill={`url(#${uid}-bulb)`} opacity={mode === "night" ? 0.95 : 0.55} />
+        <path d="M276 466 L314 466" stroke="#8d6a32" strokeWidth="1.2" />
       </g>
     );
   }
   if (kind === "fairy") {
     return (
-      <g>
-        <path d="M24 166 C80 190, 140 152, 200 176 C260 200, 320 156, 368 178" stroke="#b08958" strokeWidth="1.4" fill="none" />
-        {[40, 78, 116, 154, 192, 230, 268, 306, 344].map((x, index) => {
-          const y = 176 + (index % 2 === 0 ? 7 : -5);
+      <g transform={`translate(${dx} ${dy})`}>
+        <path d="M24 166 C80 190, 140 152, 200 176 C260 200, 320 156, 368 178" stroke="#8d6a32" strokeWidth="1.5" fill="none" />
+        {[40, 78, 116, 154, 192, 230, 268, 306, 344].map((bx, index) => {
+          const by = 176 + (index % 2 === 0 ? 7 : -5);
           return (
-            <g key={x} className="fairy-bulb" style={{ animationDelay: `${index * 0.18}s` }}>
-              <circle cx={x} cy={y} r={mode === "night" ? 14 : 9} fill={`url(#${uid}-lamp-glow)`} opacity={mode === "night" ? 0.95 : 0.55} />
-              <circle cx={x} cy={y} r="2.4" fill="#ffe7b0" />
-              <circle cx={x} cy={y} r="1.1" fill="#fff8e4" />
+            <g key={bx} className="fairy-bulb" style={{ animationDelay: `${index * 0.18}s` }}>
+              <circle cx={bx} cy={by} r={mode === "night" ? 14 : 9} fill={`url(#${uid}-lamp-glow)`} opacity={mode === "night" ? 0.95 : 0.55} />
+              <circle cx={bx} cy={by} r="3" fill={`url(#${uid}-bulb)`} />
+              <circle cx={bx - 0.6} cy={by - 0.7} r="0.8" fill="#fff8e4" />
             </g>
           );
         })}
@@ -335,85 +504,143 @@ export function LampArt({ uid, kind, lighting }: { uid: string; kind: string; li
   }
   if (kind === "paper") {
     return (
-      <g>
-        <circle cx="332" cy="486" r={mode === "night" ? 40 : 24} fill={`url(#${uid}-lamp-glow)`} opacity={glow} />
-        <ellipse cx="332" cy="548" rx="11" ry="3" fill="rgba(40,28,18,0.18)" />
-        <rect x="329" y="508" width="6" height="38" fill="#c4a574" />
-        <ellipse cx="332" cy="492" rx="15" ry="19" fill="#f3e6c8" stroke="#c4a574" />
-        <path d="M320 492 H344" stroke="#e0d0b0" />
-        <ellipse cx="332" cy="478" rx="8" ry="4" fill="#fff6de" opacity="0.5" />
+      <g transform={`translate(${dx} ${dy})`}>
+        <circle cx="332" cy="486" r={mode === "night" ? 42 : 24} fill={`url(#${uid}-lamp-glow)`} opacity={glow} />
+        <ellipse cx="332" cy="550" rx="12" ry="3" fill="rgba(40,28,18,0.24)" />
+        <rect x="329" y="508" width="6" height="40" rx="1" fill={`url(#${uid}-brass-v)`} />
+        <ellipse cx="332" cy="492" rx="16" ry="20" fill="#f6ead0" stroke="#c4a574" />
+        <ellipse cx="332" cy="492" rx="12" ry="16" fill={`url(#${uid}-bulb)`} opacity={mode === "night" ? 0.7 : 0.35} />
+        <path d="M318 486 H346" stroke="#e0d0b0" />
+        <path d="M320 498 H344" stroke="#e0d0b0" opacity="0.7" />
+        <ellipse cx="326" cy="482" rx="5" ry="8" fill="#fff" opacity="0.28" />
       </g>
     );
   }
   return (
-    <g>
-      <circle cx="332" cy="478" r={mode === "night" ? 48 : 30} fill={`url(#${uid}-lamp-glow)`} opacity={glow} />
-      <ellipse cx="332" cy="548" rx="13" ry="3.2" fill="rgba(40,28,18,0.18)" />
-      <path d="M320 546 L325 510 L339 510 L344 546 Z" fill="#d9c2a3" />
-      <rect x="323" y="506" width="18" height="6" rx="2" fill="#c4a484" />
-      <path d="M316 506 L323 482 L341 482 L348 506 Z" fill="#f3e6c8" stroke="#c4a574" />
-      <ellipse cx="332" cy="490" rx="8" ry="3" fill="#fff6de" opacity="0.45" />
+    <g transform={`translate(${dx} ${dy})`}>
+      <circle cx="332" cy="478" r={mode === "night" ? 50 : 30} fill={`url(#${uid}-lamp-glow)`} opacity={glow} />
+      <ellipse cx="332" cy="550" rx="14" ry="3.2" fill="rgba(40,28,18,0.24)" />
+      <path d="M319 546 L324 510 L340 510 L345 546 Z" fill={`url(#${uid}-ceramic)`} />
+      <path d="M323 514 L326 542" stroke="#fff" strokeOpacity="0.35" strokeWidth="1.3" />
+      <rect x="322" y="504" width="20" height="7" rx="2" fill="#c4a484" />
+      <path d="M314 506 L322 480 L342 480 L350 506 Z" fill={`url(#${uid}-shade)`} stroke="#c4a574" />
+      <ellipse cx="332" cy="492" rx="9" ry="4" fill={`url(#${uid}-bulb)`} opacity={mode === "night" ? 0.9 : 0.45} />
+      <path d="M318 484 L346 484" stroke="#fff6de" strokeOpacity="0.45" />
     </g>
   );
 }
 
-const TRINKET_X = [52, 92, 132, 172, 212, 252, 292, 332];
+export function RugArt({ uid, kind, x = RUG_DEFAULT.x, y = RUG_DEFAULT.y }: { uid: string; kind: string; x?: number; y?: number }) {
+  if (kind === "none") return null;
+  const fill = kind === "kilim" ? "#8c4a32" : kind === "linen" ? "#d9cbb3" : "#cbb79a";
+  const dx = x - RUG_DEFAULT.x;
+  const dy = y - RUG_DEFAULT.y;
+  return (
+    <g transform={`translate(${dx} ${dy})`}>
+      <ellipse cx="195" cy="602" rx="122" ry="22" fill="rgba(40,28,18,0.16)" />
+      <ellipse cx="195" cy="598" rx="118" ry="24" fill={kind === "wool" ? `url(#${uid}-rug-wool)` : fill} opacity="0.96" />
+      <ellipse cx="195" cy="598" rx="118" ry="24" fill={`url(#${uid}-weave)`} />
+      <ellipse cx="195" cy="598" rx="96" ry="16" fill="none" stroke={kind === "kilim" ? "#e0b15a" : "#efe2c8"} strokeOpacity="0.45" strokeWidth="1.4" />
+      <ellipse cx="195" cy="598" rx="70" ry="10" fill="none" stroke={kind === "kilim" ? "#f0d2b0" : "#8d7048"} strokeOpacity="0.28" />
+      {kind === "kilim" && (
+        <g opacity="0.55">
+          <path d="M150 598 L165 590 L180 598 L165 606 Z" fill="#e0b15a" />
+          <path d="M210 598 L225 590 L240 598 L225 606 Z" fill="#e0b15a" />
+        </g>
+      )}
+      {Array.from({ length: 11 }).map((_, index) => (
+        <path key={index} d={`M${92 + index * 20} 616 q3 8 0 12`} stroke={fill} strokeWidth="1.3" fill="none" opacity="0.8" />
+      ))}
+    </g>
+  );
+}
 
-const SHELF_TRINKETS = new Set([
-  "mug", "candle", "globe", "snowglobe", "bookends", "stack", "garland",
-  "glow-snowglobe", "hearth-wreath", "cocoa-mug", "velvet-pumpkins", "black-tapers",
-  "raven-bookends", "cobweb-lantern", "cider-mug", "knit-throw", "acorn-lamp",
-  "pastel-vase", "botanical-press",
-]);
-const HANGING_TRINKETS = new Set(["garland", "pine-garland", "twinkle-lights", "maple-garland", "blossom-branch"]);
-
-export function TrinketArt({ uid, ids, lighting }: { uid: string; ids: string[]; lighting: string }) {
-  const shelfIds = ids.filter((id) => SHELF_TRINKETS.has(id) && !HANGING_TRINKETS.has(id));
-  const floorIds = ids.filter((id) => !SHELF_TRINKETS.has(id) && !HANGING_TRINKETS.has(id) && id !== "harvest-moon" && id !== "garden-window");
+export function CandleArt({ uid, x, y, lighting }: { uid: string; x: number; y: number; lighting: string }) {
+  const mode = lightingMode(lighting);
   return (
     <g>
-      {ids.includes("garland") && <Garland />}
-      {ids.includes("pine-garland") && <PineGarland />}
-      {ids.includes("maple-garland") && <MapleGarland />}
-      {ids.includes("twinkle-lights") && <TwinkleLights lighting={lighting} />}
-      {ids.includes("blossom-branch") && <BlossomBranch />}
-      {ids.includes("harvest-moon") && <HarvestMoon lighting={lighting} />}
-      {ids.includes("garden-window") && <GardenWindowGlow lighting={lighting} />}
-      {shelfIds.slice(0, 6).map((id, index) => (
-        <g key={`shelf-${id}-${index}`} transform={`translate(${232 + index * 36} 286) scale(1.45) translate(${-(232 + index * 36)} -286)`}>
-          {trinketShape(uid, id, 232 + index * 36, 286, lighting)}
+      <ellipse cx={x + 8} cy={y + 1} rx="9" ry="2.2" fill="rgba(40,28,18,0.26)" />
+      <circle cx={x + 8} cy={y - 18} r={mode === "night" ? 28 : 16} fill={`url(#${uid}-candle-glow)`} opacity={mode === "night" ? 0.9 : 0.45} />
+      <rect x={x + 1.5} y={y - 17} width="14" height="17" rx="2.2" fill="#d5e4ec" opacity="0.42" stroke="#c5d4de" />
+      <rect x={x + 3} y={y - 13} width="11" height="12" rx="1.2" fill={`url(#${uid}-wax)`} />
+      <ellipse cx={x + 8.5} cy={y - 13} rx="5.2" ry="1.6" fill="#f7edd4" />
+      <ellipse cx={x + 8.5} cy={y - 12.4} rx="3.4" ry="1" fill="#e7d3a4" />
+      <path d={`M${x + 8.5} ${y - 13.2} v-3.2`} stroke="#3a2a1c" strokeWidth="0.7" />
+      <path className="candle-flame" d={`M${x + 8.5} ${y - 16} q2.6 -6.4 0 -11 q-2.6 4.2 0 11`} fill="#e7a23a" />
+      <path d={`M${x + 8.5} ${y - 17} q1.3 -3.6 0 -6.2 q-1.3 2.4 0 6.2`} fill="#ffe7a3" />
+      <ellipse cx={x + 8.5} cy={y - 21.5} rx="1.1" ry="2" fill="#fff8e4" />
+      <path d={`M${x + 3.2} ${y - 15} v12`} stroke="#ffffff" strokeOpacity="0.45" strokeWidth="1" />
+    </g>
+  );
+}
+
+export function MugArt({ x, y, tone = "cream" }: { x: number; y: number; tone?: "cream" | "cocoa" | "cider" }) {
+  const body = tone === "cocoa" ? "#6d3b2a" : tone === "cider" ? "#c46a32" : "#f4efe6";
+  const rim = tone === "cocoa" ? "#3b2218" : tone === "cider" ? "#8c4a22" : "#6d4c32";
+  const handle = tone === "cream" ? "#c4b6a4" : rim;
+  return (
+    <g>
+      <ellipse cx={x + 11} cy={y + 1} rx="11" ry="2.4" fill="rgba(40,28,18,0.24)" />
+      <path className="steam" d={`M${x + 7} ${y - 20} q3 -8 -1 -14`} stroke="#f7f1e6" strokeWidth="1.2" fill="none" opacity="0.8" />
+      <path className="steam" d={`M${x + 12} ${y - 20} q-2 -9 2 -15`} stroke="#efe8dc" strokeWidth="1.1" fill="none" style={{ animationDelay: "0.6s" }} />
+      <path className="steam" d={`M${x + 16} ${y - 19} q2 -7 0 -12`} stroke="#fff" strokeWidth="0.8" fill="none" opacity="0.55" style={{ animationDelay: "1.1s" }} />
+      <path d={`M${x + 3} ${y - 16} h16 v11 q0 6 -8 6 q-8 0 -8 -6 z`} fill={body} stroke={handle} />
+      <path d={`M${x + 5} ${y - 14} v10`} stroke="#ffffff" strokeOpacity={tone === "cream" ? 0.55 : 0.22} strokeWidth="1.3" />
+      <ellipse cx={x + 11} cy={y - 16} rx="8" ry="2.5" fill={rim} />
+      <ellipse cx={x + 11} cy={y - 16.2} rx="6.2" ry="1.6" fill={tone === "cider" ? "#a85a28" : "#4a3020"} />
+      <ellipse cx={x + 9} cy={y - 16.4} rx="2.2" ry="0.7" fill="#fff6de" opacity="0.35" />
+      <path d={`M${x + 19} ${y - 12} q7 2 0 9`} stroke={handle} strokeWidth="1.8" fill="none" />
+      {tone === "cocoa" && (
+        <>
+          <circle cx={x + 9} cy={y - 12} r="1.4" fill="#f4efe6" />
+          <circle cx={x + 13} cy={y - 11} r="1.1" fill="#f4efe6" />
+        </>
+      )}
+    </g>
+  );
+}
+
+function PineNeedles({ x, y, flip }: { x: number; y: number; flip?: boolean }) {
+  const dir = flip ? -1 : 1;
+  return (
+    <g>
+      <path d={`M${x} ${y} l${-7 * dir} 11 l${7 * dir} -3 l${7 * dir} 3 z`} fill="#1f4a32" />
+      <path d={`M${x} ${y + 1} l${-4 * dir} 7`} stroke="#3f7a4c" strokeWidth="0.7" />
+      <path d={`M${x} ${y + 1} l${4 * dir} 7`} stroke="#2f6a40" strokeWidth="0.7" />
+    </g>
+  );
+}
+
+function Garland({ lights }: { lights?: boolean }) {
+  return (
+    <g>
+      <path d="M28 188 C90 214, 150 176, 210 204 C270 230, 320 184, 366 206" stroke="#1f4a32" strokeWidth="6" fill="none" />
+      <path d="M28 188 C90 214, 150 176, 210 204 C270 230, 320 184, 366 206" stroke="#3f7a4c" strokeWidth="2" fill="none" />
+      {[40, 68, 96, 124, 152, 180, 208, 236, 264, 292, 320, 348].map((x, index) => (
+        <g key={x}>
+          <PineNeedles x={x} y={194 + (index % 2) * 10} flip={index % 2 === 1} />
+          {index % 2 === 0 && <circle cx={x + 3} cy={210 + (index % 2) * 6} r="2.3" fill="#a33b36" />}
+          {index % 2 === 0 && <circle cx={x + 2.2} cy={209 + (index % 2) * 6} r="0.7" fill="#f0c2b8" />}
+          {lights && <circle className="fairy-bulb" cx={x} cy={190 + (index % 2) * 8} r="2.2" fill="#ffe7a3" />}
         </g>
       ))}
-      {floorIds.slice(0, 8).map((id, index) => {
-        const x = TRINKET_X[index] ?? 52 + index * 36;
-        return <g key={`${id}-${index}`}>{trinketShape(uid, id, x, 612, lighting)}</g>;
-      })}
     </g>
   );
 }
 
 function PineGarland() {
-  return (
-    <g>
-      <path d="M24 186 C88 220, 148 172, 214 206 C276 236, 326 180, 368 208" stroke="#1f4a32" strokeWidth="7" fill="none" />
-      <path d="M24 186 C88 220, 148 172, 214 206 C276 236, 326 180, 368 208" stroke="#3f7a4c" strokeWidth="2.4" fill="none" />
-      {[40, 72, 108, 144, 180, 216, 252, 288, 324, 352].map((x, index) => (
-        <g key={x}>
-          <path d={`M${x} ${196 + (index % 2) * 10} l-7 12 l7 -3 l7 3 z`} fill={index % 2 ? "#2f6a40" : "#1f4a32"} />
-          {index % 2 === 0 && <circle cx={x + 2} cy={210 + (index % 2) * 6} r="2.4" fill="#c4453c" />}
-          {index % 3 === 0 && <circle cx={x - 3} cy={204} r="1.6" fill="#e0c27a" />}
-        </g>
-      ))}
-    </g>
-  );
+  return <Garland lights />;
 }
 
 function MapleGarland() {
   return (
     <g>
-      <path d="M26 190 C92 218, 154 178, 216 208 C278 234, 328 184, 366 206" stroke="#8c4a22" strokeWidth="3" fill="none" />
+      <path d="M26 190 C92 218, 154 178, 216 208 C278 234, 328 184, 366 206" stroke="#8c4a22" strokeWidth="2.4" fill="none" />
       {[46, 82, 118, 154, 190, 226, 262, 298, 334].map((x, index) => (
-        <path key={x} d={`M${x} ${198 + (index % 2) * 8} l6 -8 l4 6 l8 -2 l-4 8 l6 4 l-8 2 l-2 8 l-6 -6 l-8 2 l4 -8 z`} fill={index % 2 ? "#d4843a" : "#c45c28"} />
+        <g key={x}>
+          <path d={`M${x} ${198 + (index % 2) * 8} l6 -8 l4 6 l8 -2 l-4 8 l6 4 l-8 2 l-2 8 l-6 -6 l-8 2 l4 -8 z`} fill={index % 2 ? "#d4843a" : "#c45c28"} />
+          <path d={`M${x + 4} ${196 + (index % 2) * 8} l2 10`} stroke="#8c4a22" strokeWidth="0.6" />
+        </g>
       ))}
     </g>
   );
@@ -428,6 +655,7 @@ function TwinkleLights({ lighting }: { lighting: string }) {
         <g key={x}>
           <circle className="fairy-bulb" cx={x} cy={190 + (index % 2) * 10} r={night ? 3.4 : 2.6} fill={index % 2 ? "#ffe7a3" : "#ffd27a"} />
           <circle cx={x} cy={190 + (index % 2) * 10} r={night ? 8 : 5} fill="#ffe7a3" opacity={night ? 0.28 : 0.16} />
+          <circle cx={x - 0.6} cy={188 + (index % 2) * 10} r="0.7" fill="#fff8e4" />
         </g>
       ))}
     </g>
@@ -437,12 +665,13 @@ function TwinkleLights({ lighting }: { lighting: string }) {
 function BlossomBranch() {
   return (
     <g>
-      <path d="M42 214 C90 168, 150 176, 198 150" stroke="#6d4c3d" strokeWidth="2.4" fill="none" />
+      <path d="M42 214 C90 168, 150 176, 198 150" stroke="#6d4c3d" strokeWidth="2.6" fill="none" />
       <path d="M118 176 C140 160, 168 168, 186 154" stroke="#6d4c3d" strokeWidth="1.6" fill="none" />
       {[70, 92, 114, 136, 158, 176].map((x, index) => (
         <g key={x}>
-          <circle cx={x} cy={188 - index * 5} r="5.5" fill="#f4c6d4" />
-          <circle cx={x + 3} cy={186 - index * 5} r="3.2" fill="#f7dce4" />
+          <circle cx={x} cy={188 - index * 5} r="5.6" fill="#f4c6d4" />
+          <circle cx={x + 3.2} cy={186 - index * 5} r="3.4" fill="#f7dce4" />
+          <circle cx={x - 2.4} cy={190 - index * 5} r="2.6" fill="#efb4c6" />
           <circle cx={x} cy={188 - index * 5} r="1.3" fill="#e0b15a" />
         </g>
       ))}
@@ -450,21 +679,23 @@ function BlossomBranch() {
   );
 }
 
-function HarvestMoon({ lighting }: { lighting: string }) {
+function HarvestMoon({ lighting, x, y }: { lighting: string; x: number; y: number }) {
   const night = lightingMode(lighting) === "night";
   return (
-    <g>
+    <g transform={`translate(${x - 318} ${y - 78})`}>
       <circle cx="318" cy="78" r={night ? 28 : 22} fill="#f0c27a" opacity={night ? 0.95 : 0.8} />
       <circle cx="326" cy="72" r="16" fill="#f7e2b0" opacity="0.55" />
+      <circle cx="312" cy="74" r="4" fill="#e0b15a" opacity="0.35" />
+      <circle cx="324" cy="84" r="3" fill="#d4a05a" opacity="0.3" />
       <circle cx="318" cy="78" r="34" fill="#f0c27a" opacity={night ? 0.18 : 0.1} />
     </g>
   );
 }
 
-function GardenWindowGlow({ lighting }: { lighting: string }) {
+function GardenWindowGlow({ lighting, x, y }: { lighting: string; x: number; y: number }) {
   const night = lightingMode(lighting) === "night";
   return (
-    <g opacity={night ? 0.55 : 0.85}>
+    <g transform={`translate(${x - 292} ${y - 70})`} opacity={night ? 0.55 : 0.85}>
       <rect x="248" y="36" width="86" height="70" rx="4" fill="#d7efc8" opacity="0.35" />
       <circle cx="292" cy="58" r="10" fill="#ffe7a3" opacity="0.7" />
       <path d="M256 92 C270 70, 286 78, 300 64 C314 78, 326 70, 328 92" fill="#7d9a62" />
@@ -472,44 +703,37 @@ function GardenWindowGlow({ lighting }: { lighting: string }) {
   );
 }
 
-function Garland() {
+function hangingArt(id: string, lighting: string) {
+  if (id === "garland") return <Garland lights />;
+  if (id === "pine-garland") return <PineGarland />;
+  if (id === "maple-garland") return <MapleGarland />;
+  if (id === "twinkle-lights") return <TwinkleLights lighting={lighting} />;
+  if (id === "blossom-branch") return <BlossomBranch />;
+  return null;
+}
+
+function SnowGlobe({ uid, x, y, glow, lighting }: { uid: string; x: number; y: number; glow?: boolean; lighting: string }) {
+  const night = lightingMode(lighting) === "night";
+  const cx = x + 14;
+  const cy = y - 18;
   return (
     <g>
-      <path d="M28 188 C90 214, 150 176, 210 204 C270 230, 320 184, 366 206" stroke="#2f5a38" strokeWidth="5" fill="none" />
-      <path d="M28 188 C90 214, 150 176, 210 204 C270 230, 320 184, 366 206" stroke="#4f7d52" strokeWidth="2" fill="none" />
-      {[48, 86, 124, 162, 200, 238, 276, 314, 348].map((x, index) => (
-        <g key={x}>
-          <ellipse cx={x} cy={198 + (index % 2) * 8} rx="7" ry="3.5" fill={index % 2 ? "#3f6b45" : "#2f5a38"} transform={`rotate(${index % 2 ? 24 : -20} ${x} ${198 + (index % 2) * 8})`} />
-          {index % 3 === 0 && <circle cx={x + 4} cy={204 + (index % 2) * 6} r="2.2" fill="#8c2f3a" />}
-        </g>
+      {glow && <circle cx={cx} cy={cy} r={night ? 24 : 18} fill="#d7eef8" opacity={night ? 0.5 : 0.32} />}
+      <ellipse cx={cx} cy={y} rx="13" ry="2.6" fill="rgba(40,28,18,0.26)" />
+      <circle cx={cx} cy={cy} r="15" fill={`url(#${uid}-glass)`} stroke="#8fb4c6" strokeWidth="1.3" />
+      <circle cx={cx} cy={cy} r="12.4" fill="#e7f4fb" opacity="0.55" />
+      <ellipse cx={cx} cy={y - 8} rx="10" ry="3" fill="#f7fbfe" />
+      <path d={`M${cx - 8} ${y - 11} l4 -8 l4 8 z`} fill="#2f5a38" />
+      <path d={`M${cx - 3} ${y - 11} l3.4 -7 l3.4 7 z`} fill="#3f6b45" />
+      <path d={`M${cx + 2} ${y - 10} h8 l-1.5 -7 h-5 z`} fill="#8c4a32" />
+      <rect x={cx + 4.5} y={y - 16} width="3" height="5" fill="#f3e6c8" />
+      <rect x={cx + 5.4} y={y - 14.5} width="1.3" height="3.2" fill="#6d4c3d" />
+      {[[-6, -8], [-2, -12], [3, -7], [6, -11], [0, -4], [-4, -3], [5, -2]].map(([ox, oy], index) => (
+        <circle key={index} cx={cx + ox} cy={cy + oy} r={index % 2 ? 0.8 : 1.1} fill="#fff" />
       ))}
-    </g>
-  );
-}
-
-export function CandleArt({ uid, x, y, lighting }: { uid: string; x: number; y: number; lighting: string }) {
-  const mode = lightingMode(lighting);
-  return (
-    <g>
-      <circle cx={x + 8} cy={y - 18} r={mode === "night" ? 28 : 16} fill={`url(#${uid}-candle-glow)`} opacity={mode === "night" ? 0.9 : 0.45} />
-      <rect x={x + 2} y={y - 16} width="13" height="16" rx="2" fill="#d7e4ea" opacity="0.55" stroke="#b7c6ce" />
-      <rect x={x + 4} y={y - 12} width="9" height="11" rx="1" fill="#f3e6c8" />
-      <path className="candle-flame" d={`M${x + 8.5} ${y - 16} q2.4 -6 0 -10 q-2.4 4 0 10`} fill="#e7a23a" />
-      <ellipse cx={x + 8.5} cy={y - 20} rx="1.4" ry="2.4" fill="#fff4cc" />
-    </g>
-  );
-}
-
-export function MugArt({ x, y }: { x: number; y: number }) {
-  return (
-    <g>
-      <path className="steam" d={`M${x + 8} ${y - 20} q2 -7 0 -12`} stroke="#efe8dc" strokeWidth="1.3" fill="none" />
-      <path className="steam" d={`M${x + 13} ${y - 20} q2 -8 0 -13`} stroke="#efe8dc" strokeWidth="1.3" fill="none" style={{ animationDelay: "0.6s" }} />
-      <ellipse cx={x + 11} cy={y - 1} rx="10" ry="2.4" fill="rgba(40,28,18,0.2)" />
-      <path d={`M${x + 3} ${y - 16} h16 v12 q0 5 -8 5 q-8 0 -8 -5 z`} fill="#f4efe6" stroke="#c4b6a4" />
-      <ellipse cx={x + 11} cy={y - 16} rx="8" ry="2.4" fill="#6d4c32" />
-      <path d={`M${x + 19} ${y - 12} q7 2 0 9`} stroke="#c4b6a4" strokeWidth="1.8" fill="none" />
-      <path d={`M${x + 5} ${y - 14} h4`} stroke="#ffffff" strokeOpacity="0.45" />
+      <ellipse cx={cx - 5} cy={cy - 6} rx="3.4" ry="2.2" fill="#fff" opacity="0.72" />
+      <rect x={x + 6} y={y - 5} width="16" height="5" rx="1.2" fill="#6d4c3d" />
+      <rect x={x + 8} y={y - 6.5} width="12" height="2" rx="1" fill={`url(#${uid}-brass)`} />
     </g>
   );
 }
@@ -518,12 +742,14 @@ function trinketShape(uid: string, id: string, x: number, y: number, lighting: s
   if (id === "stack" || id === "first-spine") {
     return (
       <g>
-        <ellipse cx={x + 12} cy={y} rx="13" ry="2.5" fill="rgba(40,28,18,0.2)" />
+        <ellipse cx={x + 12} cy={y + 1} rx="13" ry="2.5" fill="rgba(40,28,18,0.24)" />
         <rect x={x} y={y - 8} width="24" height="7" rx="1" fill="#8c4a32" />
+        <rect x={x + 1} y={y - 7} width="22" height="1.4" fill="#c47a62" opacity="0.45" />
         <rect x={x + 1} y={y - 15} width="22" height="7" rx="1" fill="#2f4a45" />
         <rect x={x + 2} y={y - 22} width="20" height="7" rx="1" fill="#c4a574" />
-        <rect x={x + 20} y={y - 22} width="2" height="7" fill="#f3ead8" />
-        <path d={`M${x + 16} ${y - 22} v-8`} stroke="#8c4a32" strokeWidth="1.4" />
+        <rect x={x + 20} y={y - 22} width="2.2" height="7" fill="#f3ead8" />
+        <path d={`M${x + 16} ${y - 22} v-9`} stroke="#8c4a32" strokeWidth="1.4" />
+        <path d={`M${x + 16} ${y - 31} q3 2 0 5`} fill="#8c4a32" />
       </g>
     );
   }
@@ -531,55 +757,56 @@ function trinketShape(uid: string, id: string, x: number, y: number, lighting: s
   if (id === "hourglass" || id === "clock") {
     return (
       <g>
-        <rect x={x + 6} y={y - 24} width="12" height="2" fill="#b08948" />
-        <path d={`M${x + 7} ${y - 22} L${x + 17} ${y - 22} L${x + 12} ${y - 13} Z`} fill="#f0e2c4" stroke="#b08948" />
-        <path d={`M${x + 7} ${y - 4} L${x + 17} ${y - 4} L${x + 12} ${y - 13} Z`} fill="#e7d3a4" stroke="#b08948" />
-        <rect x={x + 6} y={y - 4} width="12" height="2" fill="#b08948" />
+        <ellipse cx={x + 12} cy={y + 1} rx="9" ry="2" fill="rgba(40,28,18,0.22)" />
+        <rect x={x + 5} y={y - 25} width="14" height="2.4" rx="0.6" fill={`url(#${uid}-brass)`} />
+        <path d={`M${x + 7} ${y - 22} L${x + 17} ${y - 22} L${x + 12} ${y - 13} Z`} fill="#f7edd4" stroke="#b08948" />
+        <path d={`M${x + 8} ${y - 21} L${x + 16} ${y - 21} L${x + 12} ${y - 15} Z`} fill="#e7d3a4" opacity="0.7" />
+        <path d={`M${x + 7} ${y - 4} L${x + 17} ${y - 4} L${x + 12} ${y - 13} Z`} fill="#f0e2c4" stroke="#b08948" />
+        <path d={`M${x + 11} ${y - 16} h2 v5`} stroke="#c4a574" strokeWidth="0.8" />
+        <rect x={x + 5} y={y - 4} width="14" height="2.4" rx="0.6" fill={`url(#${uid}-brass)`} />
+        <path d={`M${x + 8} ${y - 20} l2 6`} stroke="#fff" strokeOpacity="0.45" />
       </g>
     );
   }
   if (id === "bookends") {
     return (
       <g>
-        <path d={`M${x + 2} ${y} v-18 h5 v18`} fill="#8d6a32" />
-        <path d={`M${x + 3} ${y - 18} h3 v18`} fill="#e0c27a" opacity="0.4" />
-        <path d={`M${x + 18} ${y} v-18 h5 v18`} fill="#8d6a32" />
-        <rect x={x + 7} y={y - 16} width="11" height="16" fill="#6d4c3d" />
+        <ellipse cx={x + 12} cy={y + 1} rx="14" ry="2.2" fill="rgba(40,28,18,0.22)" />
+        <path d={`M${x + 2} ${y} v-18 h6 v18`} fill={`url(#${uid}-brass)`} />
+        <path d={`M${x + 3.2} ${y - 17} h2.2 v16`} fill="#f6e7b4" opacity="0.45" />
+        <path d={`M${x + 18} ${y} v-18 h6 v18`} fill={`url(#${uid}-brass)`} />
+        <rect x={x + 8} y={y - 16} width="10" height="16" fill="#6d4c3d" />
+        <rect x={x + 9} y={y - 15} width="2" height="14" fill="#8c6248" opacity="0.5" />
       </g>
     );
   }
   if (id === "globe") {
     return (
       <g>
-        <ellipse cx={x + 12} cy={y} rx="11" ry="2.4" fill="rgba(40,28,18,0.2)" />
-        <circle cx={x + 12} cy={y - 16} r="12" fill="#d5e4ee" stroke="#9eb7c9" />
-        <path d={`M${x + 4} ${y - 16} q8 -8 16 0`} stroke="#7d9a72" fill="none" />
-        <path d={`M${x + 6} ${y - 12} q6 6 12 0`} stroke="#6f8ea3" fill="none" />
-        <circle cx={x + 8} cy={y - 20} r="2.4" fill="#fff" opacity="0.75" />
-        <rect x={x + 5} y={y - 5} width="14" height="4" rx="1" fill="#8d6a32" />
+        <ellipse cx={x + 12} cy={y + 1} rx="11" ry="2.4" fill="rgba(40,28,18,0.24)" />
+        <circle cx={x + 12} cy={y - 16} r="12" fill={`url(#${uid}-ocean)`} stroke="#7d9aab" />
+        <path d={`M${x + 6} ${y - 20} q4 -2 7 1 q3 4 1 7 q-5 1 -8 -2 z`} fill="#6f8f62" />
+        <path d={`M${x + 14} ${y - 14} q4 1 5 4 q-3 3 -6 1 z`} fill="#7d9a72" />
+        <path d={`M${x + 4} ${y - 16} q8 -9 16 0`} stroke="#d7e6c8" strokeOpacity="0.35" fill="none" />
+        <ellipse cx={x + 12} cy={y - 16} rx="12" ry="4.5" fill="none" stroke={`url(#${uid}-brass)`} strokeWidth="1.1" transform={`rotate(-18 ${x + 12} ${y - 16})`} />
+        <path d={`M${x + 12} ${y - 28} v24`} stroke={`url(#${uid}-brass)`} strokeWidth="1" />
+        <circle cx={x + 8} cy={y - 21} r="2.3" fill="#fff" opacity="0.7" />
+        <rect x={x + 5} y={y - 5} width="14" height="4" rx="1" fill={`url(#${uid}-brass)`} />
+        <path d={`M${x + 12} ${y - 5} v-3`} stroke="#8d6a32" strokeWidth="1.4" />
       </g>
     );
   }
-  if (id === "snowglobe") {
-    return (
-      <g>
-        <ellipse cx={x + 12} cy={y} rx="11" ry="2.4" fill="rgba(40,28,18,0.2)" />
-        <circle cx={x + 12} cy={y - 16} r="12" fill="#e7f0f6" stroke="#c5d4de" />
-        <path d={`M${x + 6} ${y - 10} h12 l-2 -8 h-8 z`} fill="#8c4a32" />
-        <circle cx={x + 9} cy={y - 20} r="1.1" fill="#fff" />
-        <circle cx={x + 14} cy={y - 18} r="0.9" fill="#fff" />
-        <circle cx={x + 12} cy={y - 22} r="0.8" fill="#fff" />
-        <circle cx={x + 8} cy={y - 20} r="2" fill="#fff" opacity="0.55" />
-        <rect x={x + 5} y={y - 5} width="14" height="4" rx="1" fill="#6d4c3d" />
-      </g>
-    );
-  }
+  if (id === "snowglobe") return <SnowGlobe uid={uid} x={x} y={y} lighting={lighting} />;
   if (id === "vinyl") {
     return (
       <g>
-        <rect x={x + 2} y={y - 22} width="18" height="20" rx="1" fill="#2a3036" />
-        <circle cx={x + 11} cy={y - 12} r="6" fill="#1f1a17" />
+        <ellipse cx={x + 11} cy={y + 1} rx="11" ry="2.2" fill="rgba(40,28,18,0.22)" />
+        <rect x={x + 2} y={y - 22} width="18" height="21" rx="1" fill="#2a3036" />
+        <rect x={x + 3} y={y - 21} width="4" height="19" fill="#3a4148" opacity="0.6" />
+        <circle cx={x + 11} cy={y - 12} r="6.2" fill="#1f1a17" />
+        <circle cx={x + 11} cy={y - 12} r="4.4" fill="none" stroke="#3a342c" strokeWidth="0.6" />
         <circle cx={x + 11} cy={y - 12} r="1.6" fill="#c4a574" />
+        <path d={`M${x + 4} ${y - 20} h6`} stroke="#f0d78c" strokeOpacity="0.4" />
       </g>
     );
   }
@@ -587,90 +814,110 @@ function trinketShape(uid: string, id: string, x: number, y: number, lighting: s
   if (id === "cat") {
     return (
       <g>
+        <ellipse cx={x + 12} cy={y + 1} rx="11" ry="2.2" fill="rgba(40,28,18,0.22)" />
         <ellipse cx={x + 12} cy={y - 8} rx="10" ry="6.5" fill="#c4a484" />
+        <ellipse cx={x + 12} cy={y - 9} rx="7" ry="4" fill="#d7bc9a" opacity="0.45" />
         <circle cx={x + 12} cy={y - 17} r="6.5" fill="#c4a484" />
-        <path d={`M${x + 6} ${y - 21} l2.4 -6 l3.4 4.4`} fill="#c4a484" />
-        <path d={`M${x + 18} ${y - 21} l-2.4 -6 l-3.4 4.4`} fill="#c4a484" />
+        <path d={`M${x + 6} ${y - 21} l2.4 -6 l3.4 4.4`} fill="#b08968" />
+        <path d={`M${x + 18} ${y - 21} l-2.4 -6 l-3.4 4.4`} fill="#b08968" />
+        <path d={`M${x + 7.2} ${y - 21} l1.4 -3.4`} stroke="#e7c8b0" strokeWidth="0.8" />
         <circle cx={x + 10} cy={y - 17} r="0.9" fill="#1f1a17" />
         <circle cx={x + 14} cy={y - 17} r="0.9" fill="#1f1a17" />
+        <path d={`M${x + 11.4} ${y - 15.4} h1.4`} stroke="#8c4a32" strokeWidth="0.7" />
+        <path d={`M${x + 20} ${y - 8} q6 2 4 8`} stroke="#c4a484" strokeWidth="1.6" fill="none" />
       </g>
     );
   }
   if (id === "vase") {
-    return <path d={`M${x + 6} ${y} C${x + 4} ${y - 18}, ${x + 20} ${y - 18}, ${x + 18} ${y} Z`} fill="#d7cfc2" stroke="#b7ad9f" />;
+    return (
+      <g>
+        <ellipse cx={x + 12} cy={y + 1} rx="9" ry="2.2" fill="rgba(40,28,18,0.22)" />
+        <path d={`M${x + 6} ${y} C${x + 3} ${y - 16}, ${x + 8} ${y - 20}, ${x + 12} ${y - 20} C${x + 16} ${y - 20}, ${x + 21} ${y - 16}, ${x + 18} ${y} Z`} fill={`url(#${uid}-ceramic)`} stroke="#b7ad9f" />
+        <ellipse cx={x + 12} cy={y - 20} rx="5" ry="1.6" fill="#efe6d6" stroke="#b7ad9f" />
+        <path d={`M${x + 8} ${y - 16} v12`} stroke="#fff" strokeOpacity="0.4" />
+      </g>
+    );
   }
   if (id === "bust") {
     return (
       <g>
-        <ellipse cx={x + 11} cy={y - 16} rx="6.5" ry="7.5" fill="#efe6d6" />
+        <ellipse cx={x + 11} cy={y + 1} rx="10" ry="2.2" fill="rgba(40,28,18,0.22)" />
+        <ellipse cx={x + 11} cy={y - 16} rx="6.5" ry="7.5" fill="#f3eadc" />
+        <path d={`M${x + 8} ${y - 18} q3 -1 6 1`} stroke="#d9cbb3" fill="none" />
         <path d={`M${x + 4} ${y} C${x + 6} ${y - 11}, ${x + 16} ${y - 11}, ${x + 18} ${y}`} fill="#e4d8c4" />
+        <path d={`M${x + 7} ${y - 8} q4 2 8 0`} stroke="#cfc1aa" fill="none" />
       </g>
     );
   }
   if (id === "bowl" || id === "five-star" || id === "summer") {
-    return <ellipse cx={x + 12} cy={y - 4} rx="11" ry="4.5" fill="#d9c2a3" stroke="#b79b72" />;
-  }
-  if (id === "five-read") {
-    return <path d={`M${x + 8} ${y} v-16 h6 v16`} fill="#8c4a32" />;
-  }
-  if (id === "winter" || id === "spring" || id === "autumn" || id === "ten-read") {
-    return <circle cx={x + 11} cy={y - 8} r="6" fill={id === "winter" ? "#dfe7ea" : id === "spring" ? "#e7b7c2" : "#c4a574"} />;
-  }
-  if (id === "watcher" || id === "importer") {
-    return <rect x={x + 4} y={y - 14} width="16" height="12" rx="1" fill="#efe6d6" stroke="#c4b6a4" />;
-  }
-  if (id === "glow-snowglobe") {
-    const night = lightingMode(lighting) === "night";
     return (
       <g>
-        <circle cx={x + 14} cy={y - 18} r={night ? 22 : 18} fill="#d7eef8" opacity={night ? 0.5 : 0.32} />
-        <ellipse cx={x + 14} cy={y} rx="13" ry="2.6" fill="rgba(40,28,18,0.2)" />
-        <circle cx={x + 14} cy={y - 18} r="15" fill="#f4fbfe" stroke="#8fb4c6" strokeWidth="1.4" />
-        <circle cx={x + 14} cy={y - 18} r="12.5" fill="#e7f4fb" />
-        <path d={`M${x + 7} ${y - 12} h14 l-2.5 -9 h-9 z`} fill="#8c4a32" />
-        <rect x={x + 11} y={y - 18} width="7" height="6" fill="#f3e6c8" />
-        <rect x={x + 13.5} y={y - 16} width="2" height="4" fill="#6d4c3d" />
-        <circle cx={x + 10} cy={y - 24} r="1.3" fill="#fff" />
-        <circle cx={x + 16} cy={y - 22} r="1.1" fill="#fff" />
-        <circle cx={x + 13} cy={y - 26} r="1" fill="#fff" />
-        <circle cx={x + 18} cy={y - 25} r="0.8" fill="#fff" />
-        <ellipse cx={x + 9} cy={y - 24} rx="3.2" ry="2.2" fill="#fff" opacity="0.7" />
-        <rect x={x + 6} y={y - 5} width="16" height="5" rx="1.2" fill="#6d4c3d" />
-        <rect x={x + 8} y={y - 6.5} width="12" height="2" rx="1" fill="#8d6a32" />
+        <ellipse cx={x + 12} cy={y + 1} rx="12" ry="2.2" fill="rgba(40,28,18,0.2)" />
+        <ellipse cx={x + 12} cy={y - 4} rx="11" ry="4.5" fill="#d9c2a3" stroke="#b79b72" />
+        <ellipse cx={x + 12} cy={y - 5.2} rx="8" ry="2.6" fill="#efe2c8" />
+        {id === "five-star" && <path d={`M${x + 12} ${y - 8} l1.2 2.4 h2.5 l-2 1.6 l0.8 2.4 l-2.5 -1.5 l-2.5 1.5 l0.8 -2.4 l-2 -1.6 h2.5 z`} fill="#d4af37" />}
+        {id === "summer" && <ellipse cx={x + 12} cy={y - 6} rx="4" ry="2.2" fill="#f4efe6" />}
       </g>
     );
   }
+  if (id === "five-read") {
+    return (
+      <g>
+        <path d={`M${x + 8} ${y} v-18 h7 v18`} fill="#8c4a32" />
+        <path d={`M${x + 8} ${y - 18} h7 l-3.5 4 z`} fill="#c47a62" />
+        <path d={`M${x + 10} ${y - 14} h3`} stroke="#f0d2b0" strokeOpacity="0.5" />
+      </g>
+    );
+  }
+  if (id === "winter" || id === "spring" || id === "autumn" || id === "ten-read") {
+    const fill = id === "winter" ? "#dfe7ea" : id === "spring" ? "#e7b7c2" : id === "ten-read" ? "#d4af37" : "#c4a574";
+    return (
+      <g>
+        <ellipse cx={x + 11} cy={y + 1} rx="8" ry="2" fill="rgba(40,28,18,0.2)" />
+        <circle cx={x + 11} cy={y - 8} r="6.2" fill={fill} />
+        <circle cx={x + 9} cy={y - 10} r="1.6" fill="#fff" opacity="0.4" />
+        {id === "autumn" && <path d={`M${x + 11} ${y - 14} v-4`} stroke="#6d4c3d" />}
+        {id === "winter" && <path d={`M${x + 11} ${y - 14} q4 -2 2 -6`} stroke="#7d9a72" fill="none" />}
+      </g>
+    );
+  }
+  if (id === "watcher" || id === "importer") {
+    return (
+      <g>
+        <rect x={x + 4} y={y - 14} width="16" height="13" rx="1" fill="#efe6d6" stroke="#c4b6a4" />
+        <path d={`M${x + 6} ${y - 10} h12`} stroke="#8d7048" strokeWidth="0.7" />
+        <path d={`M${x + 6} ${y - 7} h8`} stroke="#8d7048" strokeWidth="0.7" />
+      </g>
+    );
+  }
+  if (id === "glow-snowglobe") return <SnowGlobe uid={uid} x={x} y={y} glow lighting={lighting} />;
   if (id === "hearth-wreath") {
     return (
       <g>
-        <circle cx={x + 12} cy={y - 14} r="11" fill="none" stroke="#2f5a38" strokeWidth="4" />
-        <circle cx={x + 12} cy={y - 14} r="11" fill="none" stroke="#4f7d52" strokeWidth="1.4" />
+        <circle cx={x + 12} cy={y - 14} r="11" fill="none" stroke="#1f4a32" strokeWidth="4.4" />
+        <circle cx={x + 12} cy={y - 14} r="11" fill="none" stroke="#4f7d52" strokeWidth="1.5" />
+        {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => {
+          const rad = (deg * Math.PI) / 180;
+          return <ellipse key={deg} cx={x + 12 + Math.cos(rad) * 11} cy={y - 14 + Math.sin(rad) * 11} rx="2.4" ry="1.3" fill="#2f6a40" transform={`rotate(${deg} ${x + 12 + Math.cos(rad) * 11} ${y - 14 + Math.sin(rad) * 11})`} />;
+        })}
         <circle cx={x + 12} cy={y - 22} r="2" fill="#c4453c" />
         <circle cx={x + 18} cy={y - 12} r="1.6" fill="#e0c27a" />
         <path className="candle-flame" d={`M${x + 12} ${y - 8} q2 -5 0 -8 q-2 3 0 8`} fill="#e7a23a" />
       </g>
     );
   }
-  if (id === "cocoa-mug") {
-    return (
-      <g>
-        <path className="steam" d={`M${x + 8} ${y - 20} q2 -7 0 -12`} stroke="#efe8dc" strokeWidth="1.3" fill="none" />
-        <path className="steam" d={`M${x + 13} ${y - 20} q2 -8 0 -13`} stroke="#efe8dc" strokeWidth="1.3" fill="none" />
-        <path d={`M${x + 3} ${y - 16} h16 v12 q0 5 -8 5 q-8 0 -8 -5 z`} fill="#6d3b2a" stroke="#4a281c" />
-        <ellipse cx={x + 11} cy={y - 16} rx="8" ry="2.4" fill="#3b2218" />
-        <path d={`M${x + 19} ${y - 12} q7 2 0 9`} stroke="#4a281c" strokeWidth="1.8" fill="none" />
-        <circle cx={x + 9} cy={y - 12} r="1.4" fill="#f4efe6" />
-        <circle cx={x + 13} cy={y - 11} r="1.1" fill="#f4efe6" />
-      </g>
-    );
-  }
+  if (id === "cocoa-mug") return <MugArt x={x} y={y} tone="cocoa" />;
   if (id === "velvet-pumpkins") {
     return (
       <g>
-        <ellipse cx={x + 8} cy={y - 7} rx="7" ry="6" fill="#c46a32" />
-        <ellipse cx={x + 16} cy={y - 6} rx="6" ry="5.2" fill="#a34e28" />
-        <path d={`M${x + 8} ${y - 13} v-3`} stroke="#3f6b45" strokeWidth="1.4" />
-        <path d={`M${x + 16} ${y - 11} v-3`} stroke="#3f6b45" strokeWidth="1.4" />
+        <ellipse cx={x + 12} cy={y + 1} rx="14" ry="2.3" fill="rgba(40,28,18,0.22)" />
+        <ellipse cx={x + 8} cy={y - 7} rx="7.2" ry="6.2" fill={`url(#${uid}-pumpkin)`} />
+        <path d={`M${x + 8} ${y - 13} q-3 6 0 12`} stroke="#8c3e1c" strokeOpacity="0.45" fill="none" />
+        <path d={`M${x + 5} ${y - 12} q-1 5 0 10`} stroke="#e0a06a" strokeOpacity="0.4" fill="none" />
+        <path d={`M${x + 8} ${y - 13} q1 -4 0 -5`} stroke="#3f6b45" strokeWidth="1.5" fill="none" />
+        <ellipse cx={x + 17} cy={y - 6} rx="6.2" ry="5.3" fill="#a34e28" />
+        <path d={`M${x + 17} ${y - 11} q-2.4 5 0 10`} stroke="#6d3018" strokeOpacity="0.4" fill="none" />
+        <path d={`M${x + 17} ${y - 11} v-3.4`} stroke="#3f6b45" strokeWidth="1.4" />
       </g>
     );
   }
@@ -678,21 +925,29 @@ function trinketShape(uid: string, id: string, x: number, y: number, lighting: s
     const night = lightingMode(lighting) === "night";
     return (
       <g>
+        <ellipse cx={x + 12} cy={y + 1} rx="10" ry="2" fill="rgba(40,28,18,0.22)" />
         <circle cx={x + 8} cy={y - 26} r={night ? 10 : 6} fill="#ffe7b0" opacity={night ? 0.45 : 0.25} />
-        <rect x={x + 6} y={y - 22} width="4" height="22" fill="#1f1a17" />
-        <rect x={x + 14} y={y - 18} width="4" height="18" fill="#2a2420" />
-        <path className="candle-flame" d={`M${x + 8} ${y - 22} q1.6 -5 0 -8 q-1.6 3 0 8`} fill="#e7a23a" />
-        <path className="candle-flame" d={`M${x + 16} ${y - 18} q1.6 -5 0 -8 q-1.6 3 0 8`} fill="#e7a23a" />
+        <rect x={x + 6} y={y - 22} width="4.2" height="22" rx="0.6" fill="#1a1614" />
+        <rect x={x + 6.6} y={y - 21} width="1" height="18" fill="#3a342c" opacity="0.5" />
+        <rect x={x + 14} y={y - 18} width="4.2" height="18" rx="0.6" fill="#2a2420" />
+        <ellipse cx={x + 8.1} cy={y - 22} rx="2.1" ry="0.7" fill="#3a3028" />
+        <path className="candle-flame" d={`M${x + 8} ${y - 22} q1.7 -5.2 0 -8.4 q-1.7 3.2 0 8.4`} fill="#e7a23a" />
+        <path className="candle-flame" d={`M${x + 16} ${y - 18} q1.7 -5.2 0 -8.4 q-1.7 3.2 0 8.4`} fill="#e7a23a" />
+        <circle cx={x + 8} cy={y - 27} r="1" fill="#fff4cc" />
       </g>
     );
   }
   if (id === "raven-bookends") {
     return (
       <g>
-        <path d={`M${x + 4} ${y} v-16 q4 -8 10 -4 q-2 6 -6 8 v12`} fill="#1f1a17" />
-        <circle cx={x + 10} cy={y - 16} r="1" fill="#e0c27a" />
-        <path d={`M${x + 20} ${y} v-16 q-4 -8 -10 -4 q2 6 6 8 v12`} fill="#2a2420" />
-        <rect x={x + 10} y={y - 14} width="8" height="14" fill="#6d4c3d" />
+        <ellipse cx={x + 13} cy={y + 1} rx="14" ry="2.2" fill="rgba(40,28,18,0.22)" />
+        <path d={`M${x + 3} ${y} v-14 q1 -8 8 -10 q6 2 4 8 q-3 2 -4 6 v10`} fill="#1a1614" />
+        <path d={`M${x + 8} ${y - 20} q6 -2 8 2`} stroke="#2a2420" fill="none" />
+        <path d={`M${x + 14} ${y - 18} l5 1 l-4 2`} fill="#1a1614" />
+        <circle cx={x + 11} cy={y - 17} r="1" fill="#e0c27a" />
+        <path d={`M${x + 23} ${y} v-14 q-1 -8 -8 -10 q-6 2 -4 8 q3 2 4 6 v10`} fill="#241e1a" />
+        <circle cx={x + 17} cy={y - 17} r="1" fill="#e0c27a" />
+        <rect x={x + 11} y={y - 13} width="6" height="13" fill="#6d4c3d" />
       </g>
     );
   }
@@ -701,30 +956,27 @@ function trinketShape(uid: string, id: string, x: number, y: number, lighting: s
     return (
       <g>
         <circle cx={x + 12} cy={y - 14} r={night ? 14 : 9} fill="#ffe7b0" opacity={night ? 0.4 : 0.22} />
-        <path d={`M${x + 12} ${y - 26} v4`} stroke="#6d5334" />
-        <rect x={x + 6} y={y - 22} width="12" height="16" rx="2" fill="#3b2a24" stroke="#c4a574" />
-        <rect x={x + 8} y={y - 19} width="8" height="10" fill="#f0c27a" opacity="0.8" />
-        <path d={`M${x + 4} ${y - 24} q8 4 16 0`} stroke="#d9d3c8" strokeWidth="0.7" fill="none" />
-        <path d={`M${x + 5} ${y - 20} q7 6 14 1`} stroke="#d9d3c8" strokeWidth="0.6" fill="none" />
+        <path d={`M${x + 12} ${y - 28} v5`} stroke="#6d5334" />
+        <rect x={x + 6} y={y - 22} width="12" height="16" rx="2" fill="#3b2a24" stroke={`url(#${uid}-brass)`} />
+        <rect x={x + 8} y={y - 19} width="8" height="10" fill="#f0c27a" opacity="0.85" />
+        <rect x={x + 8} y={y - 19} width="8" height="10" fill={`url(#${uid}-glass)`} opacity="0.35" />
+        <path d={`M${x + 4} ${y - 24} q8 4 16 0`} stroke="#e7e1d6" strokeWidth="0.7" fill="none" />
+        <path d={`M${x + 5} ${y - 20} q7 6 14 1`} stroke="#e7e1d6" strokeWidth="0.6" fill="none" />
+        <path d={`M${x + 7} ${y - 24} l3 8`} stroke="#e7e1d6" strokeWidth="0.5" />
       </g>
     );
   }
-  if (id === "cider-mug") {
-    return (
-      <g>
-        <path className="steam" d={`M${x + 9} ${y - 20} q2 -7 0 -12`} stroke="#efe8dc" strokeWidth="1.3" fill="none" />
-        <path d={`M${x + 3} ${y - 16} h16 v12 q0 5 -8 5 q-8 0 -8 -5 z`} fill="#c46a32" stroke="#8c4a22" />
-        <ellipse cx={x + 11} cy={y - 16} rx="8" ry="2.4" fill="#8c4a22" />
-        <path d={`M${x + 19} ${y - 12} q7 2 0 9`} stroke="#8c4a22" strokeWidth="1.8" fill="none" />
-      </g>
-    );
-  }
+  if (id === "cider-mug") return <MugArt x={x} y={y} tone="cider" />;
   if (id === "knit-throw") {
     return (
       <g>
-        <path d={`M${x + 2} ${y - 4} q10 -10 22 -2 q-4 8 -12 8 q-8 0 -10 -6`} fill="#c4a574" />
-        <path d={`M${x + 4} ${y - 6} h16`} stroke="#8c4a32" strokeWidth="1" />
-        <path d={`M${x + 6} ${y - 3} h14`} stroke="#8c4a32" strokeWidth="1" />
+        <ellipse cx={x + 13} cy={y + 1} rx="13" ry="2.2" fill="rgba(40,28,18,0.2)" />
+        <path d={`M${x + 2} ${y - 4} q10 -12 22 -2 q-4 9 -12 9 q-8 0 -10 -7`} fill="#d7c09a" />
+        <path d={`M${x + 4} ${y - 7} h16`} stroke="#8c4a32" strokeWidth="1" />
+        <path d={`M${x + 5} ${y - 4} h15`} stroke="#b08968" strokeWidth="1" />
+        <path d={`M${x + 6} ${y - 1} h13`} stroke="#8c4a32" strokeWidth="1" />
+        <path d={`M${x + 8} ${y - 9} v8`} stroke="#c4a574" strokeWidth="0.7" />
+        <path d={`M${x + 14} ${y - 9} v8`} stroke="#c4a574" strokeWidth="0.7" />
       </g>
     );
   }
@@ -733,16 +985,20 @@ function trinketShape(uid: string, id: string, x: number, y: number, lighting: s
     return (
       <g>
         <circle cx={x + 12} cy={y - 16} r={night ? 14 : 9} fill="#ffe7b0" opacity={night ? 0.45 : 0.25} />
-        <ellipse cx={x + 12} cy={y - 16} rx="8" ry="7" fill="#e0b15a" />
-        <path d={`M${x + 6} ${y - 20} h12`} stroke="#8c4a22" />
-        <rect x={x + 10} y={y - 8} width="4" height="8" fill="#6d4c3d" />
+        <ellipse cx={x + 12} cy={y - 15} rx="8" ry="7.2" fill="#e0b15a" />
+        <ellipse cx={x + 12} cy={y - 16} rx="5" ry="4" fill={`url(#${uid}-bulb)`} opacity="0.7" />
+        <path d={`M${x + 5} ${y - 20} h14 q-1 -4 -7 -4 q-6 0 -7 4`} fill="#8c4a22" />
+        <path d={`M${x + 12} ${y - 24} v-3`} stroke="#6d4c3d" />
+        <rect x={x + 10} y={y - 8} width="4" height="8" fill={`url(#${uid}-brass-v)`} />
       </g>
     );
   }
   if (id === "pastel-vase") {
     return (
       <g>
+        <ellipse cx={x + 12} cy={y + 1} rx="9" ry="2.2" fill="rgba(40,28,18,0.2)" />
         <path d={`M${x + 6} ${y} C${x + 4} ${y - 16}, ${x + 20} ${y - 16}, ${x + 18} ${y} Z`} fill="#f4c6d4" stroke="#d9a3b4" />
+        <path d={`M${x + 8} ${y - 14} v10`} stroke="#fff" strokeOpacity="0.45" />
         <ellipse cx={x + 12} cy={y - 16} rx="6" ry="2" fill="#f7dce4" />
       </g>
     );
@@ -750,14 +1006,101 @@ function trinketShape(uid: string, id: string, x: number, y: number, lighting: s
   if (id === "botanical-press") {
     return (
       <g>
-        <rect x={x + 3} y={y - 22} width="18" height="22" rx="1" fill="#efe6d6" stroke="#8d7048" />
+        <rect x={x + 3} y={y - 22} width="18" height="22" rx="1" fill={`url(#${uid}-frame)`} />
+        <rect x={x + 5} y={y - 20} width="14" height="18" fill="#f7f1e6" />
         <path d={`M${x + 12} ${y - 18} v14`} stroke="#3f6b45" />
         <ellipse cx={x + 9} cy={y - 12} rx="3" ry="5" fill="#7d9a62" />
         <ellipse cx={x + 15} cy={y - 10} rx="3" ry="5" fill="#4f7d52" />
+        <path d={`M${x + 6} ${y - 18} l8 4`} stroke="#fff" strokeOpacity="0.35" />
       </g>
     );
   }
   return <circle cx={x + 10} cy={y - 8} r="5" fill="#d9c2a3" />;
+}
+
+function hitBox(id: string, x: number, y: number, shelf: boolean) {
+  if (HANGING_TRINKET_IDS.has(id)) return { x: 18, y: 164, w: 354, h: 58 };
+  if (WINDOW_TRINKET_IDS.has(id)) return { x: x - 28, y: y - 28, w: 56, h: 52 };
+  const scale = shelf ? 1.45 : 1;
+  return { x: x - 6, y: y - 34 * scale, w: 36 * scale, h: 38 * scale };
+}
+
+export function TrinketArt({
+  uid,
+  ids,
+  lighting,
+  layout,
+  moveMode,
+  selectedId,
+  onItemPointerDown,
+}: {
+  uid: string;
+  ids: string[];
+  lighting: string;
+  layout?: DecorLayout;
+  moveMode?: boolean;
+  selectedId?: string | null;
+  onItemPointerDown?: (id: string, event: ReactPointerEvent<SVGGElement>) => void;
+}) {
+  return (
+    <g>
+      {ids.map((id) => {
+        const pos = resolvePos(layout, id, defaultTrinketPos(id, ids));
+        const shelf = isShelfTrinket(id);
+        const hanging = HANGING_TRINKET_IDS.has(id);
+        const windowed = WINDOW_TRINKET_IDS.has(id);
+        const box = hitBox(id, hanging || windowed ? pos.x : pos.x, hanging || windowed ? pos.y : pos.y, shelf);
+        const selected = selectedId === id;
+        return (
+          <g
+            key={id}
+            data-decor={id}
+            data-decor-x={pos.x}
+            data-decor-y={pos.y}
+            data-decor-surface={pos.surface ?? ""}
+            onPointerDown={(event) => onItemPointerDown?.(id, event)}
+            style={{ cursor: moveMode ? "grab" : undefined }}
+          >
+            {hanging && (
+              <g transform={`translate(${pos.x - HANG_DEFAULT.x} ${pos.y - HANG_DEFAULT.y})`}>
+                {hangingArt(id, lighting)}
+              </g>
+            )}
+            {id === "harvest-moon" && <HarvestMoon lighting={lighting} x={pos.x} y={pos.y} />}
+            {id === "garden-window" && <GardenWindowGlow lighting={lighting} x={pos.x} y={pos.y} />}
+            {!hanging && !windowed && shelf && (
+              <g transform={`translate(${pos.x} ${pos.y}) scale(1.45) translate(${-pos.x} ${-pos.y})`}>
+                {trinketShape(uid, id, pos.x, pos.y, lighting)}
+              </g>
+            )}
+            {!hanging && !windowed && !shelf && trinketShape(uid, id, pos.x, pos.y, lighting)}
+            {moveMode && (
+              <rect
+                x={hanging ? box.x + (pos.x - HANG_DEFAULT.x) : windowed ? pos.x - 28 : box.x}
+                y={hanging ? box.y + (pos.y - HANG_DEFAULT.y) : windowed ? pos.y - 28 : box.y}
+                width={box.w}
+                height={box.h}
+                rx="4"
+                fill={selected ? "rgba(255, 214, 140, 0.16)" : "transparent"}
+                stroke={selected ? "#c47a3a" : "rgba(140,74,50,0.55)"}
+                strokeDasharray="3 2"
+                strokeWidth={selected ? 1.8 : 1.1}
+              />
+            )}
+            {moveMode && (
+              <rect
+                x={hanging ? box.x + (pos.x - HANG_DEFAULT.x) : windowed ? pos.x - 28 : box.x}
+                y={hanging ? box.y + (pos.y - HANG_DEFAULT.y) : windowed ? pos.y - 28 : box.y}
+                width={box.w}
+                height={box.h}
+                fill="transparent"
+              />
+            )}
+          </g>
+        );
+      })}
+    </g>
+  );
 }
 
 export function ShelfCase({ uid, shelf }: { uid: string; shelf: { color: string; edge: string; grain: string; recess: string } }) {
@@ -814,15 +1157,44 @@ export function LightingWash({ uid, lighting }: { uid: string; lighting: string 
 }
 
 export function DecorThumb({ kind, id }: { kind: "art" | "plant" | "lamp" | "window" | "trinket"; id: string }) {
+  const uid = `thumb-${kind}-${id}`.replace(/[^a-zA-Z0-9-]/g, "");
   return (
     <svg viewBox="0 0 72 56" width="72" height="56" aria-hidden="true">
+      <defs>
+        <MaterialDefs uid={uid} />
+        <radialGradient id={`${uid}-lamp-glow`} cx="50%" cy="50%" r="50%">
+          <stop offset="0" stopColor="#ffe7b0" stopOpacity="0.85" />
+          <stop offset="1" stopColor="#ffe7b0" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={`${uid}-candle-glow`} cx="50%" cy="50%" r="50%">
+          <stop offset="0" stopColor="#ffd48a" stopOpacity="0.9" />
+          <stop offset="1" stopColor="#ffb14a" stopOpacity="0" />
+        </radialGradient>
+      </defs>
       <rect width="72" height="56" rx="8" fill="#f7f1e6" />
       {id === "none" && <text x="36" y="32" textAnchor="middle" fontSize="9" fill="#6f675e">None</text>}
       {kind === "window" && id !== "none" && <WindowThumb id={id} />}
-      {kind === "art" && id !== "none" && <ArtThumb id={id} />}
-      {kind === "plant" && id !== "none" && <PlantThumb id={id} />}
-      {kind === "lamp" && id !== "none" && <LampThumb id={id} />}
-      {kind === "trinket" && <TrinketThumb id={id} />}
+      {kind === "art" && id !== "none" && (
+        <g transform="translate(8 -8) scale(0.72)">
+          <FramedArt uid={uid} art={id} ink="#1f1a17" />
+        </g>
+      )}
+      {kind === "plant" && id !== "none" && (
+        <g transform="translate(8 50) scale(0.42) translate(-8 -540)">
+          <PlantArt uid={uid} kind={id} />
+        </g>
+      )}
+      {kind === "lamp" && id !== "none" && id !== "fairy" && (
+        <g transform="translate(-118 -198) scale(0.46)">
+          <LampArt uid={uid} kind={id} lighting="golden" />
+        </g>
+      )}
+      {kind === "lamp" && id === "fairy" && (
+        <g transform="translate(-4 -62) scale(0.22)">
+          <LampArt uid={uid} kind="fairy" lighting="night" />
+        </g>
+      )}
+      {kind === "trinket" && <TrinketThumb uid={uid} id={id} />}
     </svg>
   );
 }
@@ -844,88 +1216,22 @@ function WindowThumb({ id }: { id: string }) {
   );
 }
 
-function ArtThumb({ id }: { id: string }) {
-  const fill = id === "starry" ? "#1c2744" : id === "coastal" ? "#9eb7c9" : id === "abstract" ? "#efe6d6" : "#f4efe4";
-  return (
-    <g>
-      <rect x="20" y="6" width="32" height="40" fill="#6d4c32" />
-      <rect x="24" y="10" width="24" height="32" fill={fill} />
-      {id === "botanical" && <ellipse cx="36" cy="26" rx="5" ry="10" fill="#7d9470" />}
-      {id === "abstract" && <circle cx="40" cy="22" r="6" fill="#8c4a32" />}
-      {id === "coastal" && <path d="M24 30 L34 22 L44 32 L48 26 L48 42 L24 42 Z" fill="#5c6d62" />}
-      {id === "starry" && <circle cx="40" cy="18" r="3" fill="#f0e2b8" />}
-      {id === "literary" && <text x="36" y="28" textAnchor="middle" fontSize="6" fill="#1f1a17" fontFamily="Georgia, serif">READ</text>}
-    </g>
-  );
-}
-
-function PlantThumb({ id }: { id: string }) {
-  const leaf = id === "succulent" ? "#7d9a72" : id === "dried" ? "#c4a882" : "#4f7d52";
-  return (
-    <g>
-      <path d="M28 46 L31 34 L41 34 L44 46 Z" fill="#b56845" />
-      <ellipse cx="36" cy="26" rx="8" ry="10" fill={leaf} />
-      {id === "pothos" && <path d="M36 34 C28 28, 26 20, 34 16" stroke="#3f6b45" fill="none" />}
-      {id === "monstera" && <path d="M36 30 L32 22" stroke="#d7e6c8" />}
-    </g>
-  );
-}
-
-function LampThumb({ id }: { id: string }) {
-  if (id === "fairy") {
+function TrinketThumb({ uid, id }: { uid: string; id: string }) {
+  if (HANGING_TRINKET_IDS.has(id)) {
     return (
-      <g>
-        <path d="M12 22 C24 30, 36 16, 48 24 C54 28, 58 22, 62 24" stroke="#c4a574" fill="none" />
-        {[18, 30, 42, 54].map((x) => <circle key={x} cx={x} cy="24" r="2.4" fill="#e7a23a" />)}
+      <g transform="translate(-8 -28) scale(0.28)">
+        {hangingArt(id, "day")}
       </g>
     );
   }
-  if (id === "brass") {
+  if (id === "harvest-moon") return <circle cx="36" cy="28" r="14" fill="#f0c27a" />;
+  if (id === "garden-window") {
     return (
       <g>
-        <path d="M46 46 V28 C46 16, 30 14, 26 24" stroke="#b08948" strokeWidth="2.5" fill="none" />
-        <path d="M18 24 H34 L38 32 H14 Z" fill="#d4b06a" />
+        <rect x="16" y="12" width="40" height="30" rx="3" fill="#d7efc8" />
+        <circle cx="36" cy="22" r="6" fill="#ffe7a3" />
       </g>
     );
   }
-  return (
-    <g>
-      <rect x="32" y="30" width="8" height="16" rx="2" fill="#d9c2a3" />
-      <path d="M24 30 L28 16 H44 L48 30 Z" fill="#f3e6c8" stroke="#c4a574" />
-    </g>
-  );
-}
-
-function TrinketThumb({ id }: { id: string }) {
-  if (id === "stack" || id === "first-spine") return <g><rect x="24" y="34" width="24" height="6" fill="#8c4a32" /><rect x="26" y="28" width="20" height="6" fill="#2f4a45" /><rect x="28" y="22" width="16" height="6" fill="#c4a574" /></g>;
-  if (id === "mug") return <g><rect x="26" y="22" width="16" height="18" rx="3" fill="#efe4d4" stroke="#8c4a32" strokeWidth="1.4" /><path d="M42 26 q6 2 0 8" stroke="#8c4a32" strokeWidth="1.4" fill="none" /></g>;
-  if (id === "vase") return <path d="M28 42 C26 24, 46 24, 44 42 Z" fill="#cfc6b8" stroke="#8d8478" />;
-  if (id === "bust") return <g><ellipse cx="36" cy="22" rx="8" ry="9" fill="#e4d8c4" stroke="#8d8478" /><path d="M24 42 C26 32, 46 32, 48 42" fill="#d9cbb3" stroke="#8d8478" /></g>;
-  if (id === "hourglass" || id === "clock") return <g><path d="M28 16 H44 L36 28 L44 40 H28 L36 28 Z" fill="#f0e2c4" stroke="#b08948" /></g>;
-  if (id === "bookends") return <g><rect x="24" y="20" width="4" height="22" fill="#b08948" /><rect x="44" y="20" width="4" height="22" fill="#b08948" /><rect x="29" y="24" width="14" height="18" fill="#6d4c3d" /></g>;
-  if (id === "globe") return <g><circle cx="36" cy="26" r="12" fill="#d5e4ee" stroke="#9eb7c9" /><rect x="28" y="38" width="16" height="4" fill="#c4a574" /></g>;
-  if (id === "snowglobe") return <g><circle cx="36" cy="26" r="12" fill="#e7f0f6" stroke="#c5d4de" /><rect x="28" y="38" width="16" height="4" fill="#6d4c3d" /><circle cx="36" cy="22" r="1.4" fill="#fff" /></g>;
-  if (id === "garland") return <path d="M12 24 C24 36, 36 16, 48 28 C56 34, 60 24, 64 26" stroke="#2f5a38" strokeWidth="4" fill="none" />;
-  if (id === "vinyl") return <g><rect x="24" y="12" width="24" height="28" fill="#2a3036" /><circle cx="36" cy="26" r="7" fill="#1f1a17" /><circle cx="36" cy="26" r="2" fill="#c4a574" /></g>;
-  if (id === "candle") return <g><circle cx="36" cy="16" r="6" fill="#ffe7b0" /><rect x="31" y="22" width="10" height="18" fill="#f0e2c4" /></g>;
-  if (id === "cat") return <g><ellipse cx="36" cy="34" rx="12" ry="8" fill="#c4a484" /><circle cx="36" cy="22" r="8" fill="#c4a484" /><path d="M29 16 l3 -7 l5 6" fill="#c4a484" /><path d="M43 16 l-3 -7 l-5 6" fill="#c4a484" /></g>;
-  if (id === "pine-garland") return <path d="M10 24 C24 38, 40 14, 54 28 C62 34, 66 22, 64 26" stroke="#1f4a32" strokeWidth="5" fill="none" />;
-  if (id === "glow-snowglobe") return <g><circle cx="36" cy="26" r="12" fill="#eaf6fb" stroke="#b7d0de" /><rect x="28" y="38" width="16" height="4" fill="#6d4c3d" /><circle cx="36" cy="22" r="6" fill="#d7eef8" opacity="0.7" /></g>;
-  if (id === "hearth-wreath") return <g><circle cx="36" cy="28" r="12" fill="none" stroke="#2f5a38" strokeWidth="4" /><circle cx="36" cy="16" r="2.2" fill="#c4453c" /></g>;
-  if (id === "cocoa-mug") return <g><rect x="26" y="22" width="16" height="18" rx="3" fill="#6d3b2a" /><path d="M42 26 q6 2 0 8" stroke="#4a281c" strokeWidth="1.4" fill="none" /><circle cx="32" cy="30" r="1.4" fill="#f4efe6" /></g>;
-  if (id === "twinkle-lights") return <g><path d="M12 24 C28 36, 44 16, 60 26" stroke="#6d5334" fill="none" /><circle cx="22" cy="28" r="2.4" fill="#ffe7a3" /><circle cx="36" cy="22" r="2.4" fill="#ffd27a" /><circle cx="50" cy="28" r="2.4" fill="#ffe7a3" /></g>;
-  if (id === "velvet-pumpkins") return <g><ellipse cx="30" cy="32" rx="9" ry="8" fill="#c46a32" /><ellipse cx="44" cy="34" rx="8" ry="7" fill="#a34e28" /></g>;
-  if (id === "black-tapers") return <g><rect x="30" y="16" width="4" height="26" fill="#1f1a17" /><rect x="40" y="20" width="4" height="22" fill="#2a2420" /><circle cx="32" cy="14" r="3" fill="#e7a23a" /></g>;
-  if (id === "raven-bookends") return <g><path d="M24 42 v-16 q6 -10 12 -4 q-2 8 -8 10 v10" fill="#1f1a17" /><path d="M50 42 v-16 q-6 -10 -12 -4 q2 8 8 10 v10" fill="#2a2420" /></g>;
-  if (id === "harvest-moon") return <circle cx="36" cy="28" r="12" fill="#f0c27a" />;
-  if (id === "cobweb-lantern") return <g><rect x="28" y="18" width="16" height="22" rx="2" fill="#3b2a24" stroke="#c4a574" /><rect x="31" y="22" width="10" height="12" fill="#f0c27a" /></g>;
-  if (id === "maple-garland") return <path d="M12 26 C28 38, 44 16, 60 28" stroke="#c45c28" strokeWidth="4" fill="none" />;
-  if (id === "cider-mug") return <g><rect x="26" y="22" width="16" height="18" rx="3" fill="#c46a32" /><path d="M42 26 q6 2 0 8" stroke="#8c4a22" strokeWidth="1.4" fill="none" /></g>;
-  if (id === "knit-throw") return <path d="M18 34 q18 -16 36 -2 q-6 12 -18 12 q-12 0 -18 -10" fill="#c4a574" />;
-  if (id === "acorn-lamp") return <g><ellipse cx="36" cy="26" rx="10" ry="9" fill="#e0b15a" /><rect x="33" y="35" width="6" height="8" fill="#6d4c3d" /></g>;
-  if (id === "blossom-branch") return <g><path d="M16 40 C30 18, 48 22, 58 14" stroke="#6d4c3d" fill="none" /><circle cx="30" cy="26" r="5" fill="#f4c6d4" /><circle cx="42" cy="20" r="5" fill="#f7dce4" /></g>;
-  if (id === "pastel-vase") return <path d="M28 42 C26 24, 46 24, 44 42 Z" fill="#f4c6d4" stroke="#d9a3b4" />;
-  if (id === "garden-window") return <g><rect x="18" y="12" width="36" height="28" rx="3" fill="#d7efc8" /><circle cx="36" cy="22" r="6" fill="#ffe7a3" /></g>;
-  if (id === "botanical-press") return <g><rect x="24" y="12" width="24" height="30" fill="#efe6d6" stroke="#8d7048" /><ellipse cx="32" cy="28" rx="4" ry="7" fill="#7d9a62" /></g>;
-  return <circle cx="36" cy="28" r="10" fill="#d9c2a3" stroke="#8d8478" />;
+  return <g transform="translate(12 2) scale(1.35)">{trinketShape(uid, id, 16, 36, "day")}</g>;
 }

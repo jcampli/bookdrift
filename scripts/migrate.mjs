@@ -65,6 +65,7 @@ try {
   ]) {
     await client.query(`ALTER TABLE placements ADD COLUMN IF NOT EXISTS ${column[0]} ${column[1]}`);
   }
+  await client.query(`ALTER TABLE rooms ADD COLUMN IF NOT EXISTS decor_layout TEXT NOT NULL DEFAULT '{}'`);
   await client.query(`
     CREATE TABLE IF NOT EXISTS quotes (
       id TEXT PRIMARY KEY,

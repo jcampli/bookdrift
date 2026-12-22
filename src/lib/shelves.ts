@@ -2,6 +2,7 @@ import { asInt, newId, nowIso, parseJson, query, queryOne } from "./db";
 import { refreshUnlocks } from "./milestones";
 import { ownedPackItems, assertCanAddRoom } from "./billing";
 import { templateById, TRINKETS } from "./rooms";
+import { sanitizeDecorLayout, type DecorLayout } from "./decor-layout";
 
 export type ShelfView = {
   id: string;
@@ -24,6 +25,7 @@ export type RoomView = {
   plants: string;
   art: string;
   trinkets: string[];
+  decorLayout: DecorLayout;
   shelves: ShelfView[];
 };
 
@@ -80,6 +82,7 @@ export async function listRooms(userId: string): Promise<RoomView[]> {
     plants: string;
     art: string;
     trinkets: string;
+    decor_layout?: string;
   }>("SELECT * FROM rooms WHERE user_id = ? ORDER BY sort_order, created_at", [userId]);
 
   const result: RoomView[] = [];
@@ -101,6 +104,7 @@ export async function listRooms(userId: string): Promise<RoomView[]> {
       plants: room.plants,
       art: room.art,
       trinkets: parseJson<string[]>(room.trinkets, []),
+      decorLayout: sanitizeDecorLayout(parseJson<unknown>(room.decor_layout ?? "{}", {})),
       shelves: shelves.map((shelf) => ({
         id: shelf.id,
         name: shelf.name,
@@ -113,7 +117,7 @@ export async function listRooms(userId: string): Promise<RoomView[]> {
   return result;
 }
 
-export async function updateRoom(userId: string, roomId: string, patch: Record<string, string | string[]>): Promise<void> {
+export async function updateRoom(userId: string, roomId: string, patch: Record<string, unknown>): Promise<void> {
   const room = await queryOne<{ id: string }>("SELECT id FROM rooms WHERE id = ? AND user_id = ?", [roomId, userId]);
   if (!room) {
     const error = new Error("Room not found");
@@ -144,6 +148,10 @@ export async function updateRoom(userId: string, roomId: string, patch: Record<s
     const allowed = new Set([...TRINKETS.filter((item) => item.core).map((item) => item.id), ...unlocked.map((item) => item.trinket_id), ...packItems]);
     const next = patch.trinkets.filter((id) => allowed.has(id)).slice(0, 12);
     await query("UPDATE rooms SET trinkets = ? WHERE id = ? AND user_id = ?", [JSON.stringify(next), roomId, userId]);
+  }
+  if ("decorLayout" in patch) {
+    const layout = sanitizeDecorLayout(patch.decorLayout);
+    await query("UPDATE rooms SET decor_layout = ? WHERE id = ? AND user_id = ?", [JSON.stringify(layout), roomId, userId]);
   }
 }
 

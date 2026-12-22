@@ -1,0 +1,1 @@
+ALTER TABLE rooms ADD COLUMN decor_layout TEXT NOT NULL DEFAULT '{}';

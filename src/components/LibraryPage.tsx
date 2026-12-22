@@ -59,16 +59,16 @@ export function LibraryPage() {
 
   return (
     <AppChrome>
-      <h1 className="serif" style={{ fontWeight: 500 }}>TBR</h1>
-      <p className="muted">Your reading queue, kept off the display shelf until you own or love a book.</p>
-      <Link href="/series">Series Progress</Link>
-      <div style={{ display: "flex", gap: 8 }}>
-        <input className="field" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search Open Library and Google Books" onKeyDown={(event) => event.key === "Enter" && search()} />
+      <h1 className="serif page-title">TBR</h1>
+      <p className="muted page-lead">Books waiting for a place on the shelf.</p>
+      <div className="toolbar-row">
+        <input className="field" style={{ flex: 1 }} value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search a title or author" onKeyDown={(event) => event.key === "Enter" && search()} />
         <button className="btn" onClick={search}>Search</button>
       </div>
-      <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
-        <button className="chip" onClick={() => setScanner(true)}>Scan ISBN</button>
-        <button className="chip" onClick={() => fileRef.current?.click()}>Import CSV</button>
+      <div className="toolbar-row" style={{ marginTop: 10 }}>
+        <button className="quiet-btn" onClick={() => setScanner(true)}>Scan ISBN</button>
+        <button className="quiet-btn" onClick={() => fileRef.current?.click()}>Import CSV</button>
+        <Link href="/series" className="quiet-btn" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Series</Link>
         <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={async (event) => {
           const file = event.target.files?.[0];
           if (!file) return;
@@ -99,11 +99,12 @@ export function LibraryPage() {
         </section>
       )}
 
-      <div className="chip-row" style={{ marginTop: 12 }}>
-        <button className={`chip ${!trope ? "on" : ""}`} onClick={() => setTrope("")}>All moods</button>
-        {TROPES.map((item) => (
-          <button key={item} className={`chip ${trope === item ? "on" : ""}`} onClick={() => setTrope(item)}>{item}</button>
-        ))}
+      <div className="toolbar-row" style={{ marginTop: 16 }}>
+        <label className="muted" htmlFor="tbr-mood">Mood</label>
+        <select id="tbr-mood" className="filter-select" value={trope} onChange={(event) => setTrope(event.target.value)}>
+          <option value="">All moods</option>
+          {TROPES.map((item) => <option key={item} value={item}>{item}</option>)}
+        </select>
       </div>
       <section style={{ marginTop: 8, display: "grid", gap: 8 }}>
         {books.filter((book) => book.status === "want_to_read" && (!trope || book.tropes.includes(trope))).map((book) => (

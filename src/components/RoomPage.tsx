@@ -12,6 +12,7 @@ import { DecorThumb } from "./room-art";
 import { api, ApiError } from "./api";
 import type { BookView } from "@/lib/library";
 import type { RoomView } from "@/lib/shelves";
+import type { DecorLayout, DecorPos } from "@/lib/decor-layout";
 import { ARTS, LAMPS, PLANTS, RUGS, SHELVES, TEMPLATES, TRINKETS, WALLS, WINDOWS } from "@/lib/rooms";
 import { AddBookSheet } from "./AddBookSheet";
 import { DecorShop } from "./DecorShop";
@@ -28,8 +29,9 @@ export function RoomPage() {
   const [roomId, setRoomId] = useState<string | null>(null);
   const [moveMode, setMoveMode] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedDecorId, setSelectedDecorId] = useState<string | null>(null);
   const selectedRef = useRef<string | null>(null);
-  const [panel, setPanel] = useState<"none" | "decor" | "unplaced" | "book" | "trinkets" | "new" | "share" | "add" | "shop" | "plus" | "series" | "rename">("none");
+  const [panel, setPanel] = useState<"none" | "decor" | "unplaced" | "book" | "trinkets" | "new" | "share" | "add" | "shop" | "plus" | "series" | "rename" | "more">("none");
   const [billing, setBilling] = useState<BillingState | null>(null);
   const [roomName, setRoomName] = useState("");
   const [renameValue, setRenameValue] = useState("");
@@ -71,10 +73,17 @@ export function RoomPage() {
     const needle = query.trim().toLowerCase();
     return books.filter((book) => (book.owned || book.loved) && !book.placement && (!needle || book.title.toLowerCase().includes(needle) || book.authors.join(" ").toLowerCase().includes(needle)));
   }, [books, query]);
+  const unplacedCount = books.filter((book) => (book.owned || book.loved) && !book.placement).length;
 
   function selectBook(id: string | null) {
     selectedRef.current = id;
     setSelectedId(id);
+    if (id) setSelectedDecorId(null);
+  }
+
+  function selectDecor(id: string | null) {
+    setSelectedDecorId(id);
+    if (id) selectBook(null);
   }
 
   async function drop(shelfId: string, slotIndex: number) {
@@ -85,78 +94,112 @@ export function RoomPage() {
     await reload();
   }
 
-  async function patchRoom(patch: Record<string, string | string[]>) {
+  async function patchRoom(patch: Record<string, unknown>) {
     if (!room) return;
     const data = await api<{ rooms: RoomView[] }>(`/api/rooms/${room.id}`, { method: "PATCH", body: JSON.stringify(patch) });
     setRooms(data.rooms);
   }
 
+  async function moveDecor(id: string, pos: DecorPos) {
+    if (!room) return;
+    const next: DecorLayout = { ...(room.decorLayout ?? {}), [id]: pos };
+    setRooms((current) => current.map((item) => item.id === room.id ? { ...item, decorLayout: next } : item));
+    try {
+      await patchRoom({ decorLayout: next });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save that decor position.");
+      await reload();
+    }
+  }
+
   return (
     <AppChrome>
       {error && <p>{error}</p>}
-      <h1 className="serif" style={{ fontWeight: 500, marginTop: 0 }}>Bookshelf</h1>
-      <p className="muted" style={{ marginTop: 0 }}>Owned and loved books, arranged in the room.</p>
-      <div className="chip-row">
-        {rooms.map((item) => (
-          <button key={item.id} className={`chip ${item.id === room?.id ? "on" : ""}`} onClick={() => setRoomId(item.id)}>{item.name}</button>
-        ))}
-        {room && <button className="chip" aria-label="Rename room" onClick={() => { setRenameValue(room.name); setPanel("rename"); }}>Rename</button>}
-        <button className="chip" onClick={() => { setRoomName(""); setPanel("new"); }}>New room</button>
-      </div>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "4px 0 10px" }}>
-        <button className="btn" onClick={() => setPanel("add")}>+ Add Book</button>
-        <button className="chip" onClick={() => setPanel("series")}>Series</button>
-        <button className="chip" onClick={() => setPanel("plus")}>Bookdrift+</button>
-        <Link href="/series" className="chip" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Series Progress</Link>
-      </div>
-
-      {room && (
-        <div className="chip-row" style={{ marginTop: 8 }}>
-          {LIGHTING.map((item) => (
-            <button key={item.id} className={`chip ${lightingMode(room.lighting) === item.id ? "on" : ""}`} onClick={() => patchRoom({ lighting: item.id })}>{item.name}</button>
-          ))}
-          <button className="chip" onClick={() => setPanel("share")}>Share Card</button>
+      <div className="shelf-page">
+        <div className="shelf-toolbar">
+          <div className="room-tabs" role="tablist" aria-label="Rooms">
+            {rooms.map((item) => (
+              <button key={item.id} className={`room-pill ${item.id === room?.id ? "on" : ""}`} onClick={() => setRoomId(item.id)}>{item.name}</button>
+            ))}
+            <button className="icon-btn" aria-label="New room" onClick={() => { setRoomName(""); setPanel("new"); }}>+</button>
+            {room && (
+              <button className="icon-btn" aria-label="Rename or delete room" onClick={() => { setRenameValue(room.name); setPanel("rename"); }}>
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 16.5 V20 h3.5 L19 8.5 15.5 5 4 16.5 Z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /><path d="M13.8 6.7 l3.5 3.5" stroke="currentColor" strokeWidth="1.6" /></svg>
+              </button>
+            )}
+          </div>
+          {room && (
+            <div className="segmented" role="group" aria-label="Lighting">
+              {LIGHTING.map((item) => (
+                <button key={item.id} className={lightingMode(room.lighting) === item.id ? "on" : ""} onClick={() => patchRoom({ lighting: item.id })}>
+                  {item.id === "golden" ? "Golden" : item.name}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-      )}
 
-      {room && (
-        <RoomScene
-          room={room}
-          books={sceneBooks}
-          interactive
-          moveMode={moveMode}
-          selectedId={selectedId}
-          onSelectBook={(book) => selectBook(book.itemId)}
-          onDropSlot={async (shelfId, slotIndex) => {
-            if (!selectedId) return;
-            await drop(shelfId, slotIndex);
-          }}
-          onBookTap={(book) => {
-            setActiveBook(book);
-            setPanel("book");
-          }}
-        />
-      )}
+        {room && (
+          <RoomScene
+            room={room}
+            books={sceneBooks}
+            interactive
+            moveMode={moveMode}
+            selectedId={selectedId}
+            selectedDecorId={selectedDecorId}
+            onSelectBook={(book) => selectBook(book.itemId)}
+            onSelectDecor={selectDecor}
+            onMoveDecor={moveDecor}
+            onDropSlot={async (shelfId, slotIndex) => {
+              if (!selectedId) return;
+              await drop(shelfId, slotIndex);
+            }}
+            onBookTap={(book) => {
+              setActiveBook(book);
+              setPanel("book");
+            }}
+          />
+        )}
 
-      <div className="chip-row" style={{ marginTop: 12 }}>
-        <button className={`chip ${moveMode ? "on" : ""}`} onClick={() => { setMoveMode((value) => !value); selectBook(null); }}>
-          {moveMode ? "Move mode on" : "Tap to move"}
-        </button>
-        <button className="chip" onClick={() => setPanel("decor")}>Decorate</button>
-        <button className={`chip ${shelfFilter === "owned" ? "on" : ""}`} onClick={() => setShelfFilter("owned")}>All owned</button>
-        <button className={`chip ${shelfFilter === "loved" ? "on" : ""}`} onClick={() => setShelfFilter("loved")}>Loved favorites</button>
-        <button className={`chip ${panel === "unplaced" ? "on" : ""}`} onClick={() => setPanel("unplaced")}>Unplaced · {books.filter((book) => (book.owned || book.loved) && !book.placement).length}</button>
-        <button className="chip" onClick={() => setPanel("trinkets")}>Trinkets</button>
+        {moveMode && <p className="muted move-hint">Drag a piece, or tap it and then tap where it should go.</p>}
+
+        <div className="action-dock">
+          <button className="dock-btn primary" onClick={() => setPanel("add")}>+ Add Book</button>
+          <button className="dock-btn" onClick={() => setPanel("decor")}>Decorate</button>
+          <button className={`dock-btn ${moveMode ? "on" : ""}`} onClick={() => { setMoveMode((value) => !value); selectBook(null); setSelectedDecorId(null); }}>
+            {moveMode ? "Done" : "Move"}
+          </button>
+          <button className="dock-btn" onClick={() => setPanel("more")}>
+            More
+            {unplacedCount > 0 && <span className="dock-badge">{unplacedCount}</span>}
+          </button>
+        </div>
       </div>
-      <div className="chip-row">
-        <button className={`chip ${!trope ? "on" : ""}`} onClick={() => setTrope("")}>All moods</button>
-        {TROPES.map((item) => (
-          <button key={item} className={`chip ${trope === item ? "on" : ""}`} onClick={() => setTrope(item)}>{item}</button>
-        ))}
-      </div>
-      {moveMode && <p className="muted">Tap a book, then tap a slot. Scrolling stays free.</p>}
 
       {panel !== "none" && <div className="backdrop" onClick={() => setPanel("none")} />}
+
+      {panel === "more" && room && (
+        <div className="sheet">
+          <div className="sheet-head"><h2 className="serif">Library</h2><button className="chip" onClick={() => setPanel("none")}>Close</button></div>
+          <div className="segmented" role="group" aria-label="Shelf filter" style={{ marginBottom: 12 }}>
+            <button className={shelfFilter === "owned" ? "on" : ""} onClick={() => setShelfFilter("owned")}>Owned</button>
+            <button className={shelfFilter === "loved" ? "on" : ""} onClick={() => setShelfFilter("loved")}>Loved</button>
+          </div>
+          <label className="muted" htmlFor="mood-filter">Mood</label>
+          <select id="mood-filter" className="filter-select" style={{ width: "100%", margin: "6px 0 14px" }} value={trope} onChange={(event) => setTrope(event.target.value)}>
+            <option value="">All moods</option>
+            {TROPES.map((item) => <option key={item} value={item}>{item}</option>)}
+          </select>
+          <div className="more-list">
+            <button className="more-row" onClick={() => setPanel("unplaced")}><span>Unplaced books</span><span className="muted">{unplacedCount}</span></button>
+            <button className="more-row" onClick={() => setPanel("trinkets")}><span>Milestones & trinkets</span></button>
+            <button className="more-row" onClick={() => setPanel("share")}><span>Share card</span></button>
+            <button className="more-row" onClick={() => setPanel("series")}><span>Series on this shelf</span></button>
+            <Link href="/series" className="more-row"><span>Series progress</span></Link>
+            <button className="more-row" onClick={() => setPanel("plus")}><span>Bookdrift+</span></button>
+          </div>
+        </div>
+      )}
 
       {panel === "decor" && room && (
         <div className="sheet">
@@ -184,7 +227,10 @@ export function RoomPage() {
           <PreviewZone label="Lamp" kind="lamp" value={room.lamp} options={LAMPS} onPick={(lamp) => patchRoom({ lamp })} />
           <PreviewZone label="Plants" kind="plant" value={room.plants} options={PLANTS} onPick={(plants) => patchRoom({ plants })} />
           <PreviewZone label="Pictures" kind="art" value={room.art} options={ARTS} onPick={(art) => patchRoom({ art })} />
-          <button className="chip" style={{ marginBottom: 10 }} onClick={() => setPanel("shop")}>Decor Shop</button>
+          <div className="toolbar-row" style={{ marginBottom: 12 }}>
+            <button className="quiet-btn" onClick={() => patchRoom({ decorLayout: {} })}>Reset decor positions</button>
+            <button className="quiet-btn" onClick={() => setPanel("shop")}>Decor Shop</button>
+          </div>
           <p className="muted">Shelf objects</p>
           <div className="decor-grid">
             {TRINKETS.filter((item) => item.core || trinkets.find((trinket) => trinket.id === item.id)?.unlocked || billing?.packs.includes(packFor(item.id)) || billing?.plus && item.unlock?.includes("Pack")).map((item) => {

@@ -396,6 +396,7 @@ async function applyReaderShelf(userId: string, reader: ReaderSeed, catalog: Map
   for (const extra of extras) {
     if (!keep.has(extra.work_id)) {
       await query("DELETE FROM quotes WHERE library_item_id = ?", [extra.id]);
+      await query("UPDATE reading_playlists SET book_item_id = NULL WHERE book_item_id = ?", [extra.id]);
       await query("DELETE FROM library_items WHERE id = ?", [extra.id]);
     }
   }
@@ -480,17 +481,56 @@ export async function seedIfNeeded(): Promise<void> {
   }
 
   const mark = await queryOne<{ value: string }>("SELECT value FROM meta WHERE key = ?", ["demo_seed"]);
-  if (mark?.value === DEMO_SEED) return;
+  if (mark?.value === DEMO_SEED) {
+    await seedPlaylists(catalog);
+    return;
+  }
   for (const reader of READERS) {
     const user = await queryOne<{ id: string }>("SELECT id FROM users WHERE username = ?", [reader.username]);
     if (!user) continue;
     await applyReaderShelf(user.id, reader, catalog);
   }
   await seedSocial(catalog);
+  await seedPlaylists(catalog);
   await query(
     "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
     ["demo_seed", DEMO_SEED],
   );
+}
+
+async function seedPlaylists(catalog: Map<string, { workId: string; editionId: string; pages: number }>): Promise<void> {
+  const demo = await queryOne<{ id: string }>("SELECT id FROM users WHERE username = 'demo'");
+  if (!demo) return;
+  const existing = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM reading_playlists WHERE user_id = ?", [demo.id]);
+  if (Number(existing?.n ?? 0) > 0) return;
+  const circeWork = catalog.get("circe")?.workId;
+  const circe = circeWork
+    ? await queryOne<{ id: string }>("SELECT id FROM library_items WHERE user_id = ? AND work_id = ?", [demo.id, circeWork])
+    : null;
+  const stamp = nowIso();
+  const seeds = [
+    {
+      title: "Rainy Lo-Fi",
+      bookItemId: null as string | null,
+      provider: "spotify",
+      url: "https://open.spotify.com/playlist/37i9dQZF1DWWQRwui0ExPn",
+      embedUrl: "https://open.spotify.com/embed/playlist/37i9dQZF1DWWQRwui0ExPn?utm_source=generator&theme=0",
+    },
+    {
+      title: "Fantasy Night Reading",
+      bookItemId: circe?.id ?? null,
+      provider: "apple_music",
+      url: "https://music.apple.com/us/playlist/chillhop-cozy-reading-session-instrumental-beats-for/pl.2acea366de9441139b3cc33e997fe786",
+      embedUrl: "https://embed.music.apple.com/us/playlist/chillhop-cozy-reading-session-instrumental-beats-for/pl.2acea366de9441139b3cc33e997fe786",
+    },
+  ];
+  for (const seed of seeds) {
+    await query(
+      `INSERT INTO reading_playlists (id, user_id, book_item_id, title, provider, url, embed_url, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [newId(), demo.id, seed.bookItemId, seed.title, seed.provider, seed.url, seed.embedUrl, stamp],
+    );
+  }
 }
 
 async function seedSocial(catalog: Map<string, { workId: string; editionId: string; pages: number }>): Promise<void> {

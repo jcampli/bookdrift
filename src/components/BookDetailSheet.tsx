@@ -7,6 +7,7 @@ import { api } from "./api";
 import { CozyRead } from "./CozyRead";
 import { ProgressEditor } from "./ProgressEditor";
 import { BuddyReads } from "./BuddyReads";
+import { ReadingPlaylists } from "./ReadingPlaylists";
 import Link from "next/link";
 
 type Quote = { id: string; body: string; page: number | null };
@@ -168,6 +169,7 @@ export function BookDetailSheet({
       </div>
       {seriesName && <p className="muted">{seriesNumber || "?"} of {seriesTotal || "?"} · <Link href="/series">Series Progress</Link></p>}
       <div style={{ marginTop: 12 }}><BuddyReads workId={book.workId} /></div>
+      <div style={{ marginTop: 12 }}><ReadingPlaylists bookItemId={book.itemId} compact /></div>
       <textarea className="field" rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Notes" />
       <textarea className="field" style={{ marginTop: 8 }} rows={3} value={reflection} onChange={(event) => setReflection(event.target.value)} placeholder="Mini-review" />
       <p className="muted" style={{ marginTop: 12 }}>Saved quotes</p>

@@ -9,6 +9,7 @@ import { api } from "./api";
 import type { BookView } from "@/lib/library";
 import { DecorShop } from "./DecorShop";
 import { PlusModal, type BillingState } from "./PlusModal";
+import { ReadingPlaylists } from "./ReadingPlaylists";
 
 type User = {
   username: string;
@@ -80,6 +81,9 @@ export function YouPage() {
         </div>
       </div>
       <button className="chip" style={{ marginTop: 10 }} onClick={() => setShare(true)}>Share Card</button>
+      <div className="card" style={{ padding: 12, marginTop: 14 }}>
+        <ReadingPlaylists />
+      </div>
       <div className="card" style={{ padding: 12, marginTop: 14 }}>
         <strong className="serif">{billing?.plus ? "Bookdrift+" : "Free plan"}</strong>
         <p className="muted">{billing?.plus ? "Unlimited books and every decor pack." : `${billing?.bookCount ?? books.length} / ${billing?.bookLimit ?? 25} free books`}</p>

@@ -18,6 +18,7 @@ One-click demo login opens the sample `demo` shelf. The other seeded readers are
 - Arrange face-out covers and procedural spines in gallery rooms. Drag a book, or use **Tap to move** so scrolling stays reliable on a phone.
 - Swap wall, window, light, shelf material, rug, lamp, plants, art, and trinkets. Milestone and seasonal trinkets unlock as you read, import, and watch releases.
 - Search Open Library and Google Books, scan an ISBN with the camera, or type one. Import a Goodreads or StoryGraph CSV.
+- Open Cozy Read for a session timer, looping rain, fireplace, café, and thunder soundscapes, and attach Spotify or Apple Music reading playlists.
 - Follow authors, watch titles, correct a slipped date, and preview the email digest with no mail keys.
 - Browse editorial lists, shelf recommendations, and other readers' public rooms.
 

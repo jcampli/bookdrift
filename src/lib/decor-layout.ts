@@ -23,10 +23,10 @@ export const HANGING_TRINKET_IDS = new Set([
 export const WINDOW_TRINKET_IDS = new Set(["harvest-moon", "garden-window"]);
 
 export const SHELF_SURFACES: { id: DecorSurface; y: number }[] = [
-  { id: "top", y: 180 },
-  { id: "row0", y: 286 },
-  { id: "row1", y: 398 },
-  { id: "ledge", y: 522 },
+  { id: "top", y: 168 },
+  { id: "row0", y: 292 },
+  { id: "row1", y: 408 },
+  { id: "ledge", y: 532 },
 ];
 
 export const PLANT_DEFAULT: DecorPos = { x: 34, y: 556, surface: "floor" };
@@ -71,8 +71,8 @@ export function defaultTrinketPos(id: string, ids: string[]): DecorPos {
   if (isShelfTrinket(id)) {
     const shelfIds = ids.filter((item) => isShelfTrinket(item));
     const index = Math.max(0, shelfIds.indexOf(id));
-    const x = index < 6 ? 198 + index * 28 : 46 + (index - 6) * 30;
-    return { x, y: 286, surface: "row0" };
+    const x = index < 6 ? 196 + index * 30 : 42 + (index - 6) * 32;
+    return { x, y: 292, surface: "row0" };
   }
   const floorIds = ids.filter((item) => isFloorTrinket(item));
   const index = Math.max(0, floorIds.indexOf(id));
@@ -83,10 +83,12 @@ export function defaultTrinketPos(id: string, ids: string[]): DecorPos {
 export function resolvePos(layout: DecorLayout | undefined, id: string, fallback: DecorPos): DecorPos {
   const saved = layout?.[id];
   if (!saved || !Number.isFinite(saved.x) || !Number.isFinite(saved.y)) return fallback;
+  const surface = saved.surface ?? fallback.surface;
+  const shelf = SHELF_SURFACES.find((item) => item.id === surface);
   return {
     x: saved.x,
-    y: saved.y,
-    surface: saved.surface ?? fallback.surface,
+    y: shelf ? shelf.y : saved.y,
+    surface,
   };
 }
 
@@ -120,7 +122,7 @@ function nearestShelf(y: number): { id: DecorSurface; y: number } {
 }
 
 function snapSlotX(x: number): number {
-  const slots = [48, 90, 132, 174, 216, 258, 300, 342];
+  const slots = [42, 86, 130, 174, 218, 262, 306, 350];
   const nearest = slots.reduce((best, slot) => (Math.abs(slot - x) < Math.abs(best - x) ? slot : best));
   return Math.abs(nearest - x) <= 10 ? nearest : x;
 }
@@ -144,7 +146,7 @@ export function clampWall(x: number, y: number): DecorPos {
 export function snapShelf(x: number, y: number): DecorPos {
   const surface = nearestShelf(y);
   return {
-    x: clamp(snapSlotX(x), 32, 348),
+    x: clamp(snapSlotX(x), 24, 360),
     y: surface.y,
     surface: surface.id,
   };

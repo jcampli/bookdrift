@@ -1135,19 +1135,19 @@ export function TrinketArt({
 export function ShelfCase({ uid, shelf }: { uid: string; shelf: { color: string; edge: string; grain: string; recess: string } }) {
   return (
     <g>
-      <rect x="16" y="168" width="358" height="372" rx="6" fill={shelf.edge} />
-      <rect x="22" y="174" width="346" height="360" fill={`url(#${uid}-recess)`} />
-      <rect x="22" y="174" width="346" height="360" fill="#1a120e" opacity="0.18" />
-      <rect x="22" y="174" width="346" height="360" filter={`url(#${uid}-wood)`} opacity="0.28" />
+      <rect x="8" y="154" width="374" height="396" rx="6" fill={shelf.edge} />
+      <rect x="14" y="160" width="362" height="384" fill={`url(#${uid}-recess)`} />
+      <rect x="14" y="160" width="362" height="384" fill="#1a120e" opacity="0.18" />
+      <rect x="14" y="160" width="362" height="384" filter={`url(#${uid}-wood)`} opacity="0.28" />
       {Array.from({ length: 18 }).map((_, index) => (
-        <path key={index} d={`M${28 + index * 18} 178 C${34 + index * 18} 260, ${24 + index * 18} 340, ${32 + index * 18} 520`} stroke={shelf.grain} strokeOpacity="0.18" fill="none" />
+        <path key={index} d={`M${20 + index * 19} 166 C${26 + index * 19} 260, ${16 + index * 19} 350, ${24 + index * 19} 530`} stroke={shelf.grain} strokeOpacity="0.18" fill="none" />
       ))}
-      <rect x="16" y="168" width="10" height="372" fill={`url(#${uid}-shelf-face)`} />
-      <rect x="364" y="168" width="10" height="372" fill={`url(#${uid}-shelf-face)`} />
-      <rect x="16" y="168" width="358" height="12" fill={`url(#${uid}-shelf-face)`} />
-      <rect x="16" y="168" width="358" height="372" filter={`url(#${uid}-wood)`} opacity="0.22" />
-      <rect x="26" y="180" width="8" height="348" fill="#000" opacity="0.12" />
-      <rect x="356" y="180" width="8" height="348" fill="#000" opacity="0.16" />
+      <rect x="8" y="154" width="10" height="396" fill={`url(#${uid}-shelf-face)`} />
+      <rect x="372" y="154" width="10" height="396" fill={`url(#${uid}-shelf-face)`} />
+      <rect x="8" y="154" width="374" height="12" fill={`url(#${uid}-shelf-face)`} />
+      <rect x="8" y="154" width="374" height="396" filter={`url(#${uid}-wood)`} opacity="0.22" />
+      <rect x="18" y="168" width="8" height="370" fill="#000" opacity="0.12" />
+      <rect x="364" y="168" width="8" height="370" fill="#000" opacity="0.16" />
     </g>
   );
 }
@@ -1155,16 +1155,16 @@ export function ShelfCase({ uid, shelf }: { uid: string; shelf: { color: string;
 export function ShelfBoard({ uid, y, shelf }: { uid: string; y: number; shelf: { color: string; edge: string; grain: string } }) {
   return (
     <g>
-      <rect x="26" y={y - 18} width="338" height="18" fill="#000" opacity="0.16" />
-      <rect x="22" y={y + 10} width="346" height="8" fill="rgba(20,12,8,0.28)" filter={`url(#${uid}-soft)`} />
-      <rect x="20" y={y} width="350" height="12" rx="1.5" fill={`url(#${uid}-shelf-face)`} stroke={shelf.edge} />
-      <rect x="20" y={y} width="350" height="12" filter={`url(#${uid}-wood)`} opacity="0.42" />
-      <path d={`M26 ${y + 2.5} H362`} stroke="rgba(255,255,255,0.34)" strokeWidth="1.2" />
-      <path d={`M28 ${y + 5} H180`} stroke={shelf.grain} strokeOpacity="0.45" strokeWidth="1" />
-      <path d={`M190 ${y + 7} H300`} stroke={shelf.grain} strokeOpacity="0.35" strokeWidth="1" />
+      <rect x="18" y={y - 18} width="354" height="18" fill="#000" opacity="0.16" />
+      <rect x="14" y={y + 10} width="362" height="8" fill="rgba(20,12,8,0.28)" filter={`url(#${uid}-soft)`} />
+      <rect x="12" y={y} width="366" height="12" rx="1.5" fill={`url(#${uid}-shelf-face)`} stroke={shelf.edge} />
+      <rect x="12" y={y} width="366" height="12" filter={`url(#${uid}-wood)`} opacity="0.42" />
+      <path d={`M18 ${y + 2.5} H370`} stroke="rgba(255,255,255,0.34)" strokeWidth="1.2" />
+      <path d={`M20 ${y + 5} H180`} stroke={shelf.grain} strokeOpacity="0.45" strokeWidth="1" />
+      <path d={`M190 ${y + 7} H310`} stroke={shelf.grain} strokeOpacity="0.35" strokeWidth="1" />
       <path d={`M70 ${y + 9} H250`} stroke="rgba(40,24,12,0.22)" strokeWidth="1" />
-      <path d={`M260 ${y + 4} H350`} stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
-      <rect x="20" y={y + 11} width="350" height="3" fill={shelf.edge} opacity="0.7" />
+      <path d={`M270 ${y + 4} H360`} stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
+      <rect x="12" y={y + 11} width="366" height="3" fill={shelf.edge} opacity="0.7" />
     </g>
   );
 }

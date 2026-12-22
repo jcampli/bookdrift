@@ -92,7 +92,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
           );
         })}
       </nav>
-      <div style={{ flex: 1, minWidth: 0 }}>
+      <div className="app-body">
         <header className="topbar">
           <div className="brand">Bookdrift</div>
           <Link href="/you" className="topbar-account">Account</Link>

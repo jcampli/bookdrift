@@ -35,7 +35,7 @@ type Props = {
   onBookTap?: (book: BookView) => void;
 };
 
-const SHELF_Y = { row0: 292, row1: 404, ledge: 528 };
+const SHELF_Y = { row0: 298, row1: 414, ledge: 538 };
 const MATERIALS = ["cloth", "linen", "matte", "leather", "foil"] as const;
 
 function shelfBase(kind: string, rowIndex: number): number {
@@ -45,8 +45,8 @@ function shelfBase(kind: string, rowIndex: number): number {
 
 function bookMetrics(book: BookView) {
   const hash = hashString(book.title + book.itemId);
-  const width = Math.max(12, Math.min(28, spineWidth(book.pageCount) * 0.62));
-  const height = 70 + (hash % 16);
+  const width = Math.max(13, Math.min(30, spineWidth(book.pageCount) * 0.66));
+  const height = 76 + (hash % 16);
   const material = MATERIALS[hash % MATERIALS.length];
   return { width, height, material, hash };
 }
@@ -149,6 +149,7 @@ export function RoomScene({
         viewBox="0 0 390 640"
         width="100%"
         height="100%"
+        preserveAspectRatio="xMidYMid meet"
         role="img"
         aria-label={`${room.name} bookshelf`}
         onPointerMove={(event) => {
@@ -238,7 +239,7 @@ export function RoomScene({
               <ShelfBoard uid={uid} y={base} shelf={shelf} />
               {Array.from({ length: row.slotCount }).map((_, slot) => {
                 const book = bookAt(row.id, slot);
-                const x = 30 + slot * 42;
+                const x = 22 + slot * 44;
                 return (
                   <g
                     key={`${row.id}-${slot}`}
@@ -247,7 +248,7 @@ export function RoomScene({
                     onClick={() => activate(book, row.id, slot)}
                     style={{ cursor: "pointer" }}
                   >
-                    <rect x={x} y={base - 92} width={38} height={92} fill="transparent" />
+                    <rect x={x} y={base - 98} width={40} height={98} fill="transparent" />
                     {book?.placement?.stacked ? (
                       <BookStack
                         uid={uid}
@@ -284,7 +285,7 @@ export function RoomScene({
                       />
                     ) : null}
                     {moveMode && book && (
-                      <rect x={x} y={base - 92} width={38} height={92} fill="none" stroke={selectedId === book.itemId ? "#c47a3a" : "rgba(140,74,50,0.4)"} strokeDasharray="3 2" pointerEvents="none" />
+                      <rect x={x} y={base - 98} width={40} height={98} fill="none" stroke={selectedId === book.itemId ? "#c47a3a" : "rgba(140,74,50,0.4)"} strokeDasharray="3 2" pointerEvents="none" />
                     )}
                   </g>
                 );
@@ -298,8 +299,8 @@ export function RoomScene({
             <ShelfBoard uid={uid} y={SHELF_Y.ledge} shelf={shelf} />
             {Array.from({ length: ledge.slotCount }).map((_, slot) => {
               const book = bookAt(ledge.id, slot);
-              const x = 36 + slot * 84;
-              const y = SHELF_Y.ledge - 96;
+              const x = 42 + slot * 82;
+              const y = SHELF_Y.ledge - 104;
               return (
                 <g
                   key={`${ledge.id}-${slot}`}
@@ -308,7 +309,7 @@ export function RoomScene({
                   onClick={() => activate(book, ledge.id, slot)}
                   style={{ cursor: "pointer" }}
                 >
-                  <rect x={x} y={y} width={72} height={96} fill="transparent" />
+                  <rect x={x} y={y} width={78} height={104} fill="transparent" />
                   {book && (
                     <FaceBook
                       uid={uid}
@@ -325,7 +326,7 @@ export function RoomScene({
                     />
                   )}
                   {moveMode && book && (
-                    <rect x={x} y={y} width={74} height={98} fill="none" stroke={selectedId === book.itemId ? "#c47a3a" : "rgba(140,74,50,0.4)"} strokeDasharray="3 2" pointerEvents="none" />
+                    <rect x={x} y={y} width={80} height={106} fill="none" stroke={selectedId === book.itemId ? "#c47a3a" : "rgba(140,74,50,0.4)"} strokeDasharray="3 2" pointerEvents="none" />
                   )}
                 </g>
               );
@@ -381,9 +382,9 @@ export function RoomScene({
         )}
         {moveMode && (
           <g pointerEvents="none" opacity="0.7">
-            <rect x="10" y="14" width="370" height="150" rx="8" fill="none" stroke="#f4e2b8" strokeDasharray="5 4" opacity="0.55" />
-            {[180, 292, 404, 528].map((y) => (
-              <line key={y} x1="28" y1={y} x2="362" y2={y} stroke="#f6e2b0" strokeDasharray="4 4" strokeWidth="1.2" />
+            <rect x="8" y="12" width="374" height="140" rx="8" fill="none" stroke="#f4e2b8" strokeDasharray="5 4" opacity="0.55" />
+            {[168, 298, 414, 538].map((y) => (
+              <line key={y} x1="20" y1={y} x2="370" y2={y} stroke="#f6e2b0" strokeDasharray="4 4" strokeWidth="1.2" />
             ))}
             <rect x="12" y="556" width="366" height="72" rx="8" fill="rgba(244,226,184,0.08)" stroke="#f4e2b8" strokeDasharray="5 4" />
           </g>
@@ -411,7 +412,7 @@ function SpineBook({
 }) {
   const { width, height, material } = bookMetrics(book);
   const y = base - height;
-  const left = x + (36 - width) / 2;
+  const left = x + (40 - width) / 2;
   const fill = book.palette[0] ?? "#6d4c3d";
   const ink = material === "foil" ? "#f0d78c" : readableInk(fill);
   return (
@@ -449,7 +450,7 @@ function SpineBook({
         textAnchor="middle"
         dominantBaseline="middle"
         fill={ink}
-        fontSize="8.5"
+        fontSize="9.2"
         fontFamily="Georgia, serif"
       >
         {book.title.length > 16 ? `${book.title.slice(0, 15)}…` : book.title}
@@ -492,29 +493,29 @@ function FaceBook({
         onSelect();
       }}
     >
-      <rect x={x + 6} y={y + 8} width={68} height={92} fill="rgba(20,12,8,0.28)" />
-      <polygon points={`${x + 64},${y + 4} ${x + 74},${y + 10} ${x + 74},${y + 98} ${x + 64},${y + 92}`} fill={`url(#${uid}-page)`} />
+      <rect x={x + 6} y={y + 8} width={74} height={100} fill="rgba(20,12,8,0.28)" />
+      <polygon points={`${x + 70},${y + 4} ${x + 80},${y + 10} ${x + 80},${y + 106} ${x + 70},${y + 100}`} fill={`url(#${uid}-page)`} />
       {book.sprayedEdge !== "none" && (
-        <polygon points={`${x + 64},${y + 4} ${x + 74},${y + 10} ${x + 74},${y + 16} ${x + 64},${y + 10}`} fill={edgeFill(book.sprayedEdge)} />
+        <polygon points={`${x + 70},${y + 4} ${x + 80},${y + 10} ${x + 80},${y + 16} ${x + 70},${y + 10}`} fill={edgeFill(book.sprayedEdge)} />
       )}
       {book.coverUrl ? (
-        <image href={book.coverUrl} x={x} y={y} width={64} height={92} preserveAspectRatio="xMidYMid slice" />
+        <image href={book.coverUrl} x={x} y={y} width={70} height={100} preserveAspectRatio="xMidYMid slice" />
       ) : (
-        <rect x={x} y={y} width={64} height={92} fill={book.palette[0]} />
+        <rect x={x} y={y} width={70} height={100} fill={book.palette[0]} />
       )}
-      <rect x={x} y={y} width={64} height={92} fill={`url(#${uid}-sheen)`} />
-      <rect x={x} y={y} width="3" height="92" fill="rgba(40,24,12,0.28)" />
-      <rect x={x + 3} y={y} width="1.2" height="92" fill="rgba(255,255,255,0.18)" />
+      <rect x={x} y={y} width={70} height={100} fill={`url(#${uid}-sheen)`} />
+      <rect x={x} y={y} width="3" height="100" fill="rgba(40,24,12,0.28)" />
+      <rect x={x + 3} y={y} width="1.2" height="100" fill="rgba(255,255,255,0.18)" />
       {book.pageTabs !== "none" && (TAB_COLORS[book.pageTabs] ?? []).slice(0, 3).map((color, index) => (
-        <rect key={color} x={x + 66} y={y + 18 + index * 12} width="7" height="8" rx="1" fill={color} />
+        <rect key={color} x={x + 72} y={y + 18 + index * 12} width="7" height="8" rx="1" fill={color} />
       ))}
       {book.favoriteSeal && (
         <g>
-          <circle cx={x + 54} cy={y + 12} r="8" fill="#d4af37" stroke="#f7e7b0" strokeWidth="1.2" />
-          <text x={x + 54} y={y + 15} textAnchor="middle" fontSize="8" fill="#6d4c12">★</text>
+          <circle cx={x + 58} cy={y + 12} r="8" fill="#d4af37" stroke="#f7e7b0" strokeWidth="1.2" />
+          <text x={x + 58} y={y + 15} textAnchor="middle" fontSize="8" fill="#6d4c12">★</text>
         </g>
       )}
-      {selected && <rect x={x} y={y} width={74} height={98} fill="none" stroke="#8c4a32" strokeWidth="3" />}
+      {selected && <rect x={x} y={y} width={80} height={106} fill="none" stroke="#8c4a32" strokeWidth="3" />}
     </g>
   );
 }
@@ -553,15 +554,15 @@ function BookStack({
         const y = base - 10 - index * 8;
         return (
           <g key={layer.itemId}>
-            <rect x={x + 1} y={y} width={34} height={8} rx="1" fill={layer.palette[0] ?? "#6d4c3d"} />
-            <rect x={x + 32} y={y + 1} width={3} height={6} fill={layer.sprayedEdge !== "none" ? edgeFill(layer.sprayedEdge) : "#f3ead8"} />
-            <rect x={x + 2} y={y + 1} width={28} height="1.4" fill="rgba(255,255,255,0.2)" />
+            <rect x={x + 1} y={y} width={36} height={8} rx="1" fill={layer.palette[0] ?? "#6d4c3d"} />
+            <rect x={x + 34} y={y + 1} width={3} height={6} fill={layer.sprayedEdge !== "none" ? edgeFill(layer.sprayedEdge) : "#f3ead8"} />
+            <rect x={x + 2} y={y + 1} width={30} height="1.4" fill="rgba(255,255,255,0.2)" />
           </g>
         );
       })}
       {hold === "mug" && <MugArt x={x + 6} y={top + 8} />}
       {hold === "candle" && <CandleArt uid={uid} x={x + 8} y={top + 8} lighting={lighting} />}
-      {selected && <rect x={x} y={top - 8} width={38} height={base - top + 10} fill="none" stroke="#8c4a32" strokeWidth="2" />}
+      {selected && <rect x={x} y={top - 8} width={40} height={base - top + 10} fill="none" stroke="#8c4a32" strokeWidth="2" />}
     </g>
   );
 }

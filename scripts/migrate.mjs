@@ -32,6 +32,15 @@ try {
       throw error;
     }
   }
+  for (const column of [
+    ["current_page", "INTEGER"],
+    ["total_pages", "INTEGER"],
+    ["started_at", "TEXT"],
+    ["owned", "INTEGER NOT NULL DEFAULT 0"],
+    ["loved", "INTEGER NOT NULL DEFAULT 0"],
+  ]) {
+    await client.query(`ALTER TABLE library_items ADD COLUMN IF NOT EXISTS ${column[0]} ${column[1]}`);
+  }
 } finally {
   await client.end();
 }

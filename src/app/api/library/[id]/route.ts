@@ -26,8 +26,13 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       status?: string;
       rating?: number | null;
       progress?: number;
+      progressPercent?: number;
+      currentPage?: number | null;
+      totalPages?: number | null;
       notes?: string;
       editionId?: string;
+      owned?: boolean;
+      loved?: boolean;
     }>(request);
     const book = await updateLibraryItem(user.id, id, body);
     return json({ book });

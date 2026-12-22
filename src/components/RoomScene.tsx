@@ -5,6 +5,7 @@ import type { BookView } from "@/lib/library";
 import { readableInk, spineWidth } from "@/lib/palette";
 import { shelfTone, wallColor } from "@/lib/room-types";
 import type { RoomView } from "@/lib/shelves";
+import { FramedArt, LampArt, PlantArt, ShelfBoard, TrinketArt, WindowArt } from "./room-art";
 
 type Props = {
   room: RoomView;
@@ -25,13 +26,6 @@ function lightingWash(lighting: string): string {
   return "rgba(255, 248, 230, 0.04)";
 }
 
-function windowScene(view: string, lighting: string): { sky: string; land: string } {
-  if (view === "sea") return { sky: lighting === "evening" ? "#1d2a44" : "#9eb7c9", land: "#6f8ea3" };
-  if (view === "garden") return { sky: lighting === "evening" ? "#243044" : "#c5d5c8", land: "#6d8568" };
-  if (view === "city") return { sky: lighting === "golden" ? "#e7b27a" : lighting === "evening" ? "#1c2433" : "#d5dde4", land: "#8d8478" };
-  return { sky: "transparent", land: "transparent" };
-}
-
 function shelfBase(kind: string, rowIndex: number): number {
   if (kind === "ledge") return SHELF_Y.ledge;
   return rowIndex === 0 ? SHELF_Y.row0 : SHELF_Y.row1;
@@ -41,7 +35,6 @@ export function RoomScene({ room, books, interactive, moveMode, selectedId, onSe
   const wall = wallColor(room.wall);
   const shelf = shelfTone(room.shelfStyle);
   const ink = room.wall === "ink" ? "#f4efe6" : "#1f1a17";
-  const scene = windowScene(room.windowView, room.lighting);
   const drag = useRef<{ id: string; x: number; y: number; shelfId: string; slot: number } | null>(null);
   const [ghost, setGhost] = useState<{ x: number; y: number } | null>(null);
   const placed = useMemo(() => books.filter((book) => book.placement?.roomId === room.id), [books, room.id]);
@@ -84,34 +77,23 @@ export function RoomScene({ room, books, interactive, moveMode, selectedId, onSe
           setGhost(null);
         }}
       >
+        <defs>
+          <linearGradient id="wall-wash" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#ffffff" stopOpacity="0.16" />
+            <stop offset="1" stopColor="#000000" stopOpacity="0.05" />
+          </linearGradient>
+        </defs>
         <rect width="390" height="640" fill={wall} />
-        {room.windowView !== "none" && (
-          <g>
-            <rect x="128" y="28" width="150" height="112" rx="3" fill={scene.sky} stroke={ink} strokeOpacity="0.22" />
-            <rect x="128" y="104" width="150" height="36" fill={scene.land} />
-            <line x1="203" y1="28" x2="203" y2="140" stroke={ink} strokeOpacity="0.22" />
-            <line x1="128" y1="84" x2="278" y2="84" stroke={ink} strokeOpacity="0.22" />
-          </g>
-        )}
-        {room.art !== "none" && (
-          <g>
-            <rect x="28" y="42" width="64" height="80" fill="#f7f1e6" stroke={ink} strokeOpacity="0.28" />
-            {room.art === "abstract" && <circle cx="60" cy="82" r="16" fill="#8c4a32" />}
-            {room.art === "botanical" && <path d="M60 108 C42 82, 48 58, 60 48 C72 58, 78 82, 60 108" fill="#5f6f5a" />}
-            {room.art === "portrait" && (
-              <g>
-                <ellipse cx="60" cy="74" rx="12" ry="15" fill="#c4a484" />
-                <path d="M42 108 C46 90, 74 90, 78 108" fill="#8c4a32" />
-              </g>
-            )}
-          </g>
-        )}
+        <rect width="390" height="640" fill="url(#wall-wash)" />
+        <WindowArt view={room.windowView} lighting={room.lighting} ink={ink} />
+        <FramedArt art={room.art} ink={ink} />
+        {room.lamp === "fairy" && <LampArt kind="fairy" />}
 
         {rows.map((row, rowIndex) => {
           const base = shelfBase(row.kind, rowIndex);
           return (
             <g key={row.id}>
-              <rect x="22" y={base} width="346" height="9" rx="2" fill={shelf.color} stroke={shelf.edge} />
+              <ShelfBoard y={base} color={shelf.color} edge={shelf.edge} />
               {Array.from({ length: row.slotCount }).map((_, slot) => {
                 const book = bookAt(row.id, slot);
                 const width = book ? spineWidth(book.pageCount) * 0.72 : 22;
@@ -136,6 +118,7 @@ export function RoomScene({ room, books, interactive, moveMode, selectedId, onSe
                           onSelectBook?.(book);
                         }}
                       >
+                        <rect x={x + (36 - width) / 2 + 1.5} y={y + 2} width={width} height={height} rx="2" fill="rgba(40,28,18,0.18)" />
                         <rect
                           x={x + (36 - width) / 2}
                           y={y}
@@ -146,6 +129,7 @@ export function RoomScene({ room, books, interactive, moveMode, selectedId, onSe
                           stroke={selectedId === book.itemId ? "#8c4a32" : "rgba(0,0,0,0.15)"}
                           strokeWidth={selectedId === book.itemId ? 2 : 1}
                         />
+                        <rect x={x + (36 - width) / 2} y={y} width="2" height={height} fill="rgba(255,255,255,0.22)" />
                         <text
                           transform={`rotate(-90 ${x + 18} ${y + height / 2})`}
                           x={x + 18}
@@ -169,7 +153,7 @@ export function RoomScene({ room, books, interactive, moveMode, selectedId, onSe
 
         {room.shelves.filter((item) => item.kind === "ledge").map((ledge) => (
           <g key={ledge.id}>
-            <rect x="22" y={SHELF_Y.ledge} width="346" height="10" rx="2" fill={shelf.color} stroke={shelf.edge} />
+            <ShelfBoard y={SHELF_Y.ledge} color={shelf.color} edge={shelf.edge} />
             {Array.from({ length: ledge.slotCount }).map((_, slot) => {
               const book = bookAt(ledge.id, slot);
               const x = 36 + slot * 84;
@@ -191,10 +175,14 @@ export function RoomScene({ room, books, interactive, moveMode, selectedId, onSe
                         onSelectBook?.(book);
                       }}
                     >
+                      <rect x={x + 3} y={y + 4} width={68} height={92} fill="rgba(40,28,18,0.18)" />
                       {book.coverUrl ? (
                         <image href={book.coverUrl} x={x} y={y} width={68} height={92} preserveAspectRatio="xMidYMid slice" />
                       ) : (
                         <rect x={x} y={y} width={68} height={92} fill={book.palette[0]} />
+                      )}
+                      {book.loved && (
+                        <path d={`M${x + 60} ${y - 2} c-2.4 -3.2 -6.4 -0.8 -4.8 2.4 l4.8 4.8 l4.8 -4.8 c1.6 -3.2 -2.4 -5.6 -4.8 -2.4 z`} fill="#8c4a32" stroke="#f7f1e6" strokeWidth="1" />
                       )}
                       {selectedId === book.itemId && <rect x={x} y={y} width={68} height={92} fill="none" stroke="#8c4a32" strokeWidth="3" />}
                     </g>
@@ -206,19 +194,15 @@ export function RoomScene({ room, books, interactive, moveMode, selectedId, onSe
         ))}
 
         <rect x="0" y="556" width="390" height="84" fill={room.wall === "ink" ? "#1c2126" : "#e4d8c4"} />
+        <rect x="0" y="556" width="390" height="10" fill="rgba(80,50,20,0.08)" />
         {room.rug !== "none" && (
           <ellipse cx="195" cy="598" rx="118" ry="24" fill={room.rug === "kilim" ? "#8c4a32" : room.rug === "linen" ? "#d9cbb3" : "#cbb79a"} opacity="0.9" />
         )}
-        {room.lamp === "brass" && <path d="M338 500 C338 468, 312 458, 300 482" stroke="#b08948" strokeWidth="4" fill="none" />}
-        {room.lamp === "paper" && <ellipse cx="328" cy="486" rx="14" ry="18" fill="#f3e6c8" stroke="#c4a574" />}
-        {room.lamp === "ceramic" && <rect x="318" y="486" width="20" height="34" rx="6" fill="#d9c2a3" />}
-        {room.plants === "olive" && <g><rect x="18" y="538" width="10" height="22" fill="#8c4a32" /><circle cx="23" cy="530" r="12" fill="#5f6f5a" /></g>}
-        {room.plants === "fern" && <g><rect x="18" y="542" width="8" height="18" fill="#8c4a32" /><path d="M22 542 C8 528, 12 514, 22 522 C32 514, 36 528, 22 542" fill="#4f6b4a" /></g>}
-        {room.plants === "snake" && <g><rect x="16" y="540" width="12" height="20" fill="#c4a574" /><path d="M20 540 L16 512 L24 540 M26 540 L30 518 L22 540" stroke="#3f5a3c" strokeWidth="3" fill="none" /></g>}
-        {room.trinkets.includes("vase") && <rect x="300" y="500" width="14" height="26" rx="4" fill="#d7cfc2" />}
-        {room.trinkets.includes("candle") && <rect x="286" y="508" width="8" height="18" fill="#f0e2c4" />}
-        {room.trinkets.includes("bust") && <ellipse cx="352" cy="508" rx="9" ry="12" fill="#efe6d6" />}
-        {room.trinkets.includes("winter") && <circle cx="70" cy="512" r="6" fill="#dfe7ea" />}
+        <g transform="translate(0 72)">
+          {room.lamp !== "fairy" && <LampArt kind={room.lamp} />}
+          <PlantArt kind={room.plants} />
+        </g>
+        <TrinketArt ids={room.trinkets} />
         <rect width="390" height="640" fill={lightingWash(room.lighting)} pointerEvents="none" />
       </svg>
       {ghost && <div className="drag-ghost" style={{ left: ghost.x - 14, top: ghost.y - 36 }} />}

@@ -6,6 +6,19 @@ import { fallbackPalette } from "./palette";
 import { createRoomFromTemplate } from "./shelves";
 import { refreshUnlocks } from "./milestones";
 
+const DEMO_SEED = "stage2-v2";
+
+type SeedBook = {
+  key: string;
+  status: string;
+  rating: number | null;
+  owned: boolean;
+  loved: boolean;
+  place: boolean;
+  faceOut?: boolean;
+  progress: number;
+};
+
 type ReaderSeed = {
   email: string;
   username: string;
@@ -13,7 +26,12 @@ type ReaderSeed = {
   bio: string;
   templateId: string;
   roomName: string;
-  books: { key: string; status: string; rating: number | null; place: boolean; faceOut?: boolean }[];
+  windowView: string;
+  art: string;
+  plants: string;
+  lamp: string;
+  trinkets: string[];
+  books: SeedBook[];
   follows: string[];
   watches: string[];
 };
@@ -25,16 +43,39 @@ const READERS: ReaderSeed[] = [
     displayName: "Demo Reader",
     bio: "A sample shelf for trying Bookdrift. Rearrange anything.",
     templateId: "sunlit-loft",
-    roomName: "Favorites",
+    roomName: "Owned & loved",
+    windowView: "golden-hour",
+    art: "botanical",
+    plants: "monstera",
+    lamp: "brass",
+    trinkets: ["stack", "mug", "candle", "cat", "bookends", "globe"],
     books: [
-      { key: "piranesi", status: "finished", rating: 5, place: true, faceOut: true },
-      { key: "klara", status: "finished", rating: 5, place: true, faceOut: true },
-      { key: "circe", status: "reading", rating: 4, place: true },
-      { key: "tomorrow", status: "finished", rating: 4, place: true },
-      { key: "hail-mary", status: "want_to_read", rating: null, place: true },
-      { key: "night-circus", status: "finished", rating: 5, place: true },
-      { key: "sweetgrass", status: "reading", rating: null, place: false },
-      { key: "babel", status: "want_to_read", rating: null, place: false },
+      { key: "piranesi", status: "finished", rating: 5, owned: true, loved: true, place: true, faceOut: true, progress: 100 },
+      { key: "klara", status: "finished", rating: 5, owned: true, loved: true, place: true, faceOut: true, progress: 100 },
+      { key: "tomorrow", status: "finished", rating: 4, owned: true, loved: false, place: true, faceOut: true, progress: 100 },
+      { key: "night-circus", status: "finished", rating: 5, owned: true, loved: true, place: true, faceOut: true, progress: 100 },
+      { key: "educated", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100 },
+      { key: "pride", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100 },
+      { key: "moscow", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100 },
+      { key: "hobbit", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100 },
+      { key: "left-hand", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100 },
+      { key: "dune", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100 },
+      { key: "beloved", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100 },
+      { key: "achilles", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100 },
+      { key: "station-eleven", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100 },
+      { key: "thursday", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100 },
+      { key: "cerulean", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100 },
+      { key: "gatsby", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100 },
+      { key: "addie", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100 },
+      { key: "good-omens", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100 },
+      { key: "neverwhere", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100 },
+      { key: "lincoln", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100 },
+      { key: "circe", status: "reading", rating: 4, owned: true, loved: false, place: false, progress: 38 },
+      { key: "sweetgrass", status: "reading", rating: null, owned: true, loved: false, place: false, progress: 74 },
+      { key: "babel", status: "want_to_read", rating: null, owned: false, loved: false, place: false, progress: 0 },
+      { key: "hail-mary", status: "want_to_read", rating: null, owned: false, loved: false, place: false, progress: 0 },
+      { key: "name-wind", status: "want_to_read", rating: null, owned: true, loved: false, place: false, progress: 0 },
+      { key: "mexican-gothic", status: "want_to_read", rating: null, owned: false, loved: false, place: false, progress: 0 },
     ],
     follows: ["Susanna Clarke", "Kazuo Ishiguro"],
     watches: ["Miss Lambert Steps Aboard Danger", "Modern Classic"],
@@ -46,14 +87,20 @@ const READERS: ReaderSeed[] = [
     bio: "Literary fiction, myth, and one chair by the window.",
     templateId: "birch-alcove",
     roomName: "Window shelf",
+    windowView: "morning-garden",
+    art: "literary",
+    plants: "pothos",
+    lamp: "ceramic",
+    trinkets: ["stack", "mug", "hourglass", "vinyl"],
     books: [
-      { key: "beloved", status: "finished", rating: 5, place: true, faceOut: true },
-      { key: "pachinko", status: "finished", rating: 5, place: true, faceOut: true },
-      { key: "achilles", status: "finished", rating: 5, place: true },
-      { key: "normal-people", status: "finished", rating: 4, place: true },
-      { key: "cloud-cuckoo", status: "reading", rating: null, place: true },
-      { key: "gatsby", status: "finished", rating: 4, place: true },
-      { key: "handmaid", status: "want_to_read", rating: null, place: true },
+      { key: "beloved", status: "finished", rating: 5, owned: true, loved: true, place: true, faceOut: true, progress: 100 },
+      { key: "pachinko", status: "finished", rating: 5, owned: true, loved: true, place: true, faceOut: true, progress: 100 },
+      { key: "achilles", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100 },
+      { key: "normal-people", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100 },
+      { key: "gatsby", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100 },
+      { key: "cloud-cuckoo", status: "reading", rating: null, owned: true, loved: false, place: false, progress: 38 },
+      { key: "handmaid", status: "want_to_read", rating: null, owned: false, loved: false, place: false, progress: 0 },
+      { key: "goldfinch", status: "want_to_read", rating: null, owned: false, loved: false, place: false, progress: 0 },
     ],
     follows: ["Madeline Miller", "Min Jin Lee"],
     watches: ["In One Brief Moment All Eternity"],
@@ -65,15 +112,20 @@ const READERS: ReaderSeed[] = [
     bio: "Science fiction after dark, spines out.",
     templateId: "evening-corner",
     roomName: "Night shelf",
+    windowView: "rainy-twilight",
+    art: "starry",
+    plants: "dried",
+    lamp: "fairy",
+    trinkets: ["candle", "globe", "cat", "bookends"],
     books: [
-      { key: "left-hand", status: "finished", rating: 5, place: true, faceOut: true },
-      { key: "dune", status: "finished", rating: 5, place: true },
-      { key: "kindred", status: "finished", rating: 5, place: true },
-      { key: "parable", status: "finished", rating: 4, place: true },
-      { key: "station-eleven", status: "finished", rating: 5, place: true, faceOut: true },
-      { key: "sea-tranquility", status: "reading", rating: null, place: true },
-      { key: "hail-mary", status: "finished", rating: 4, place: true },
-      { key: "1984", status: "want_to_read", rating: null, place: false },
+      { key: "left-hand", status: "finished", rating: 5, owned: true, loved: true, place: true, faceOut: true, progress: 100 },
+      { key: "dune", status: "finished", rating: 5, owned: true, loved: true, place: true, faceOut: true, progress: 100 },
+      { key: "kindred", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100 },
+      { key: "parable", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100 },
+      { key: "station-eleven", status: "finished", rating: 5, owned: true, loved: true, place: true, faceOut: true, progress: 100 },
+      { key: "hail-mary", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100 },
+      { key: "sea-tranquility", status: "reading", rating: null, owned: true, loved: false, place: false, progress: 74 },
+      { key: "1984", status: "want_to_read", rating: null, owned: false, loved: false, place: false, progress: 0 },
     ],
     follows: ["Octavia E. Butler", "Emily St. John Mandel"],
     watches: ["The Moth Reborn"],
@@ -85,26 +137,32 @@ const READERS: ReaderSeed[] = [
     bio: "Essays, cozy mysteries, and a fern that keeps winning.",
     templateId: "minimal-studio",
     roomName: "Studio wall",
+    windowView: "city-dusk",
+    art: "abstract",
+    plants: "succulent",
+    lamp: "ceramic",
+    trinkets: ["mug", "stack", "vinyl", "candle"],
     books: [
-      { key: "educated", status: "finished", rating: 5, place: true, faceOut: true },
-      { key: "sweetgrass", status: "finished", rating: 5, place: true },
-      { key: "thursday", status: "finished", rating: 4, place: true, faceOut: true },
-      { key: "cerulean", status: "finished", rating: 5, place: true },
-      { key: "chemistry", status: "reading", rating: null, place: true },
-      { key: "atomic", status: "finished", rating: 3, place: true },
-      { key: "sapiens", status: "want_to_read", rating: null, place: false },
+      { key: "educated", status: "finished", rating: 5, owned: true, loved: true, place: true, faceOut: true, progress: 100 },
+      { key: "sweetgrass", status: "finished", rating: 5, owned: true, loved: true, place: true, faceOut: true, progress: 100 },
+      { key: "thursday", status: "finished", rating: 4, owned: true, loved: false, place: true, faceOut: true, progress: 100 },
+      { key: "cerulean", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100 },
+      { key: "atomic", status: "finished", rating: 3, owned: true, loved: false, place: true, progress: 100 },
+      { key: "chemistry", status: "reading", rating: null, owned: true, loved: false, place: false, progress: 38 },
+      { key: "sapiens", status: "want_to_read", rating: null, owned: false, loved: false, place: false, progress: 0 },
+      { key: "midnight-library", status: "want_to_read", rating: null, owned: true, loved: false, place: false, progress: 0 },
     ],
     follows: ["Richard Osman", "Robin Wall Kimmerer"],
     watches: ["Brothers and Sisters"],
   },
 ];
 
-async function ensureCatalog(): Promise<Map<string, { workId: string; editionId: string }>> {
-  const map = new Map<string, { workId: string; editionId: string }>();
+async function ensureCatalog(): Promise<Map<string, { workId: string; editionId: string; pages: number }>> {
+  const map = new Map<string, { workId: string; editionId: string; pages: number }>();
   for (const book of CATALOG) {
     const existing = await queryOne<{ id: string; work_id: string }>("SELECT id, work_id FROM editions WHERE isbn13 = ?", [book.isbn13]);
     if (existing) {
-      map.set(book.key, { workId: existing.work_id, editionId: existing.id });
+      map.set(book.key, { workId: existing.work_id, editionId: existing.id, pages: book.pages });
       continue;
     }
     const workId = newId();
@@ -128,7 +186,7 @@ async function ensureCatalog(): Promise<Map<string, { workId: string; editionId:
         JSON.stringify(fallbackPalette(`${book.title}|${book.authors.join(",")}`)),
       ],
     );
-    map.set(book.key, { workId, editionId });
+    map.set(book.key, { workId, editionId, pages: book.pages });
   }
   return map;
 }
@@ -152,7 +210,7 @@ async function ensureReleases(): Promise<Map<string, string>> {
   return map;
 }
 
-async function ensureLists(catalog: Map<string, { workId: string; editionId: string }>): Promise<void> {
+async function ensureLists(catalog: Map<string, { workId: string; editionId: string; pages: number }>): Promise<void> {
   for (const [index, list] of CURATED.entries()) {
     const existing = await queryOne<{ id: string }>("SELECT id FROM curated_lists WHERE slug = ?", [list.slug]);
     const listId = existing?.id ?? newId();
@@ -199,6 +257,84 @@ async function placeOnRoom(userId: string, roomId: string, itemId: string, faceO
   slotCursor.row += 1;
 }
 
+async function writeBook(userId: string, entry: { workId: string; editionId: string; pages: number }, book: SeedBook): Promise<string> {
+  const existing = await queryOne<{ id: string }>(
+    "SELECT id FROM library_items WHERE user_id = ? AND work_id = ?",
+    [userId, entry.workId],
+  );
+  const stamp = nowIso();
+  const currentPage = book.progress > 0 ? Math.round((book.progress / 100) * entry.pages) : null;
+  if (existing) {
+    await query(
+      `UPDATE library_items SET status = ?, rating = ?, progress = ?, current_page = ?, total_pages = ?, started_at = ?, owned = ?, loved = ?, finished_at = ?, updated_at = ?
+       WHERE id = ?`,
+      [
+        book.status,
+        book.rating,
+        book.progress,
+        currentPage,
+        entry.pages,
+        book.status === "reading" || book.status === "finished" ? stamp : null,
+        book.owned ? 1 : 0,
+        book.loved ? 1 : 0,
+        book.status === "finished" ? stamp : null,
+        stamp,
+        existing.id,
+      ],
+    );
+    return existing.id;
+  }
+  const itemId = newId();
+  await query(
+    `INSERT INTO library_items (id, user_id, work_id, edition_id, status, rating, progress, current_page, total_pages, started_at, owned, loved, notes, custom_shelves, created_at, updated_at, finished_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '[]', ?, ?, ?)`,
+    [
+      itemId,
+      userId,
+      entry.workId,
+      entry.editionId,
+      book.status,
+      book.rating,
+      book.progress,
+      currentPage,
+      entry.pages,
+      book.status === "reading" || book.status === "finished" ? stamp : null,
+      book.owned ? 1 : 0,
+      book.loved ? 1 : 0,
+      stamp,
+      stamp,
+      book.status === "finished" ? stamp : null,
+    ],
+  );
+  return itemId;
+}
+
+async function dressRoom(userId: string, reader: ReaderSeed): Promise<string> {
+  const room = await queryOne<{ id: string }>(
+    "SELECT id FROM rooms WHERE user_id = ? ORDER BY sort_order, created_at LIMIT 1",
+    [userId],
+  );
+  const roomId = room?.id ?? (await createRoomFromTemplate(userId, reader.roomName, reader.templateId));
+  await query(
+    `UPDATE rooms SET name = ?, window_view = ?, art = ?, plants = ?, lamp = ?, trinkets = ? WHERE id = ?`,
+    [reader.roomName, reader.windowView, reader.art, reader.plants, reader.lamp, JSON.stringify(reader.trinkets), roomId],
+  );
+  return roomId;
+}
+
+async function applyReaderShelf(userId: string, reader: ReaderSeed, catalog: Map<string, { workId: string; editionId: string; pages: number }>): Promise<void> {
+  const roomId = await dressRoom(userId, reader);
+  await query("DELETE FROM placements WHERE user_id = ?", [userId]);
+  const cursor = { ledge: 0, row: 0 };
+  for (const book of reader.books) {
+    const entry = catalog.get(book.key);
+    if (!entry) continue;
+    const itemId = await writeBook(userId, entry, book);
+    if (book.place && (book.owned || book.loved)) await placeOnRoom(userId, roomId, itemId, Boolean(book.faceOut), cursor);
+  }
+  await refreshUnlocks(userId);
+}
+
 export async function seedIfNeeded(): Promise<void> {
   const catalog = await ensureCatalog();
   const releases = await ensureReleases();
@@ -214,32 +350,8 @@ export async function seedIfNeeded(): Promise<void> {
        VALUES (?, ?, ?, ?, ?, ?, 1, 1, 1, ?)`,
       [userId, reader.email, reader.username, reader.displayName, passwordHash, reader.bio, nowIso()],
     );
-    const roomId = await createRoomFromTemplate(userId, reader.roomName, reader.templateId);
-    await createRoomFromTemplate(userId, "Current reads", reader.templateId === "evening-corner" ? "sunlit-loft" : "evening-corner");
-    const cursor = { ledge: 0, row: 0 };
-    for (const book of reader.books) {
-      const entry = catalog.get(book.key);
-      if (!entry) continue;
-      const itemId = newId();
-      const stamp = nowIso();
-      await query(
-        `INSERT INTO library_items (id, user_id, work_id, edition_id, status, rating, progress, notes, custom_shelves, created_at, updated_at, finished_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, '', '[]', ?, ?, ?)`,
-        [
-          itemId,
-          userId,
-          entry.workId,
-          entry.editionId,
-          book.status,
-          book.rating,
-          book.status === "finished" ? 100 : book.status === "reading" ? 42 : 0,
-          stamp,
-          stamp,
-          book.status === "finished" ? stamp : null,
-        ],
-      );
-      if (book.place) await placeOnRoom(userId, roomId, itemId, Boolean(book.faceOut), cursor);
-    }
+    await createRoomFromTemplate(userId, reader.roomName, reader.templateId);
+    await createRoomFromTemplate(userId, "Reading nook", reader.templateId === "evening-corner" ? "sunlit-loft" : "evening-corner");
     for (const name of reader.follows) {
       await query(
         "INSERT INTO follows (id, user_id, kind, name, external_id, created_at) VALUES (?, ?, 'author', ?, '', ?)",
@@ -256,7 +368,17 @@ export async function seedIfNeeded(): Promise<void> {
         nowIso(),
       ]);
     }
-    await refreshUnlocks(userId);
   }
-}
 
+  const mark = await queryOne<{ value: string }>("SELECT value FROM meta WHERE key = ?", ["demo_seed"]);
+  if (mark?.value === DEMO_SEED) return;
+  for (const reader of READERS) {
+    const user = await queryOne<{ id: string }>("SELECT id FROM users WHERE username = ?", [reader.username]);
+    if (!user) continue;
+    await applyReaderShelf(user.id, reader, catalog);
+  }
+  await query(
+    "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    ["demo_seed", DEMO_SEED],
+  );
+}

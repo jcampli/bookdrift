@@ -33,6 +33,7 @@ export function YouPage() {
       <h1 className="serif" style={{ fontWeight: 500 }}>{user.displayName}</h1>
       <p className="muted">@{user.username}</p>
       {user.profilePublic && <Link href={`/u/${user.username}`}>Open public room</Link>}
+      <div style={{ marginTop: 8 }}><Link href="/releases">Release calendar</Link></div>
       <label className="muted" style={{ display: "block", marginTop: 16 }}>Display name</label>
       <input className="field" value={user.displayName} onChange={(event) => setUser({ ...user, displayName: event.target.value })} />
       <label className="muted" style={{ display: "block", marginTop: 10 }}>Bio</label>

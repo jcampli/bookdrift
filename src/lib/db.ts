@@ -86,6 +86,7 @@ async function applyMigrations(): Promise<void> {
         client.release();
       }
     }
+    await ensurePostgresLibraryColumns();
     return;
   }
 
@@ -105,6 +106,52 @@ async function applyMigrations(): Promise<void> {
       db.prepare("INSERT INTO schema_migrations (name) VALUES (?)").run(name);
     });
     apply();
+  }
+  ensureSqliteLibraryColumns(db);
+}
+
+const LIBRARY_COLUMNS: { name: string; sqlite: string; postgres: string }[] = [
+  { name: "current_page", sqlite: "INTEGER", postgres: "INTEGER" },
+  { name: "total_pages", sqlite: "INTEGER", postgres: "INTEGER" },
+  { name: "started_at", sqlite: "TEXT", postgres: "TEXT" },
+  { name: "owned", sqlite: "INTEGER NOT NULL DEFAULT 0", postgres: "INTEGER NOT NULL DEFAULT 0" },
+  { name: "loved", sqlite: "INTEGER NOT NULL DEFAULT 0", postgres: "INTEGER NOT NULL DEFAULT 0" },
+];
+
+function ensureSqliteLibraryColumns(db: Database.Database): void {
+  const existing = new Set(
+    (db.prepare("PRAGMA table_info(library_items)").all() as { name: string }[]).map((column) => column.name),
+  );
+  if (!existing.size) return;
+  const addedOwned = !existing.has("owned");
+  for (const column of LIBRARY_COLUMNS) {
+    if (!existing.has(column.name)) db.exec(`ALTER TABLE library_items ADD COLUMN ${column.name} ${column.sqlite}`);
+  }
+  if (addedOwned) {
+    db.exec(`UPDATE library_items SET owned = 1 WHERE status = 'finished' AND owned = 0`);
+    db.exec(`UPDATE library_items SET loved = 1 WHERE rating >= 5 AND loved = 0`);
+  }
+  db.exec(`UPDATE library_items SET total_pages = (
+    SELECT editions.page_count FROM editions WHERE editions.id = library_items.edition_id
+  ) WHERE total_pages IS NULL`);
+  db.exec(`UPDATE library_items SET current_page = CAST(ROUND(progress * COALESCE(total_pages, 0) / 100.0) AS INTEGER)
+    WHERE current_page IS NULL AND total_pages IS NOT NULL AND progress > 0`);
+}
+
+async function ensurePostgresLibraryColumns(): Promise<void> {
+  const pool = getPool();
+  const existing = new Set(
+    (await pool.query<{ column_name: string }>(
+      "SELECT column_name FROM information_schema.columns WHERE table_name = 'library_items'",
+    )).rows.map((row) => row.column_name),
+  );
+  const addedOwned = existing.size > 0 && !existing.has("owned");
+  for (const column of LIBRARY_COLUMNS) {
+    await pool.query(`ALTER TABLE library_items ADD COLUMN IF NOT EXISTS ${column.name} ${column.postgres}`);
+  }
+  if (addedOwned) {
+    await pool.query(`UPDATE library_items SET owned = 1 WHERE status = 'finished' AND owned = 0`);
+    await pool.query(`UPDATE library_items SET loved = 1 WHERE rating >= 5 AND loved = 0`);
   }
 }
 

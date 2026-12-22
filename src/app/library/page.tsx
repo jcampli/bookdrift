@@ -1,5 +1,5 @@
-import { LibraryPage } from "@/components/LibraryPage";
+import { redirect } from "next/navigation";
 
 export default function Page() {
-  return <LibraryPage />;
+  redirect("/tbr");
 }

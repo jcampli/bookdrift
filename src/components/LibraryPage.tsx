@@ -44,7 +44,7 @@ export function LibraryPage() {
 
   async function addHit(hit: Hit) {
     await api("/api/library", { method: "POST", body: JSON.stringify({ hit, status: "want_to_read" }) });
-    setMessage(`Added ${hit.title} to your unplaced library.`);
+    setMessage(`Added ${hit.title} to your TBR.`);
     await reload();
   }
 
@@ -56,7 +56,8 @@ export function LibraryPage() {
 
   return (
     <AppChrome>
-      <h1 className="serif" style={{ fontWeight: 500 }}>Library</h1>
+      <h1 className="serif" style={{ fontWeight: 500 }}>TBR</h1>
+      <p className="muted">Your reading queue, kept off the display shelf until you own or love a book.</p>
       <div style={{ display: "flex", gap: 8 }}>
         <input className="field" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search Open Library and Google Books" onKeyDown={(event) => event.key === "Enter" && search()} />
         <button className="btn" onClick={search}>Search</button>
@@ -95,16 +96,28 @@ export function LibraryPage() {
       )}
 
       <section style={{ marginTop: 18, display: "grid", gap: 8 }}>
-        {books.map((book) => (
-          <div key={book.itemId} className="card" style={{ display: "flex", gap: 10, padding: 10 }}>
+        {books.filter((book) => book.status === "want_to_read").map((book) => (
+          <div key={book.itemId} className="card" style={{ display: "flex", gap: 10, padding: 10, alignItems: "center" }}>
             {book.coverUrl && <img src={book.coverUrl} alt="" width={42} height={64} style={{ objectFit: "cover" }} />}
-            <div>
+            <div style={{ flex: 1 }}>
               <strong className="serif">{book.title}</strong>
-              <div className="muted">{book.authors.join(", ")} · {book.status.replaceAll("_", " ")}{book.rating ? ` · ${book.rating}★` : ""}</div>
-              <div className="muted">{book.placement ? "On a shelf" : "Unplaced"}</div>
+              <div className="muted">{book.authors.join(", ")}{book.owned ? " · Owned" : ""}</div>
+            </div>
+            <div style={{ display: "grid", gap: 6 }}>
+              <button className="btn" onClick={async () => {
+                await api(`/api/library/${book.itemId}`, { method: "PATCH", body: JSON.stringify({ status: "reading" }) });
+                setMessage(`Started ${book.title}.`);
+                await reload();
+              }}>Start Reading</button>
+              <button className="chip" onClick={async () => {
+                await api(`/api/library/${book.itemId}`, { method: "PATCH", body: JSON.stringify({ owned: true }) });
+                setMessage(`${book.title} is marked owned and can join the bookshelf.`);
+                await reload();
+              }}>{book.owned ? "Owned" : "I Own This"}</button>
             </div>
           </div>
         ))}
+        {!books.some((book) => book.status === "want_to_read") && <p className="muted">Your TBR is empty. Search or scan a book to add one.</p>}
       </section>
 
       {scanner && <Scanner isbn={isbn} setIsbn={setIsbn} onLookup={lookup} onClose={() => setScanner(false)} onFound={(value) => { setIsbn(value); }} />}

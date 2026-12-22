@@ -139,13 +139,16 @@ export async function updateRoom(userId: string, roomId: string, patch: Record<s
   if (Array.isArray(patch.trinkets)) {
     const unlocked = await query<{ trinket_id: string }>("SELECT trinket_id FROM unlocks WHERE user_id = ?", [userId]);
     const allowed = new Set([...TRINKETS.filter((item) => item.core).map((item) => item.id), ...unlocked.map((item) => item.trinket_id)]);
-    const next = patch.trinkets.filter((id) => allowed.has(id)).slice(0, 6);
+    const next = patch.trinkets.filter((id) => allowed.has(id)).slice(0, 8);
     await query("UPDATE rooms SET trinkets = ? WHERE id = ? AND user_id = ?", [JSON.stringify(next), roomId, userId]);
   }
 }
 
 export async function placeBook(userId: string, itemId: string, shelfId: string, slotIndex: number, faceOut: boolean): Promise<void> {
-  const item = await queryOne<{ id: string }>("SELECT id FROM library_items WHERE id = ? AND user_id = ?", [itemId, userId]);
+  const item = await queryOne<{ id: string; owned: number; loved: number }>(
+    "SELECT id, owned, loved FROM library_items WHERE id = ? AND user_id = ?",
+    [itemId, userId],
+  );
   const shelf = await queryOne<{ id: string; slot_count: number; kind: string; room_id: string }>(
     `SELECT shelves.id, shelves.slot_count, shelves.kind, shelves.room_id
      FROM shelves JOIN rooms ON rooms.id = shelves.room_id
@@ -155,6 +158,11 @@ export async function placeBook(userId: string, itemId: string, shelfId: string,
   if (!item || !shelf) {
     const error = new Error("Cannot place that book");
     (error as Error & { status: number }).status = 404;
+    throw error;
+  }
+  if (asInt(item.owned) !== 1 && asInt(item.loved) !== 1) {
+    const error = new Error("Only owned or loved books go on the bookshelf.");
+    (error as Error & { status: number }).status = 400;
     throw error;
   }
   if (slotIndex < 0 || slotIndex >= asInt(shelf.slot_count)) {
@@ -225,7 +233,7 @@ export async function autoArrange(userId: string, roomId: string): Promise<numbe
     `SELECT library_items.id, library_items.rating
      FROM library_items
      LEFT JOIN placements ON placements.library_item_id = library_items.id
-     WHERE library_items.user_id = ? AND placements.id IS NULL
+     WHERE library_items.user_id = ? AND placements.id IS NULL AND (library_items.owned = 1 OR library_items.loved = 1)
      ORDER BY COALESCE(library_items.rating, 0) DESC, library_items.created_at`,
     [userId],
   );

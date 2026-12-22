@@ -34,6 +34,8 @@ export async function POST(request: Request) {
         notes: book.notes,
         customShelves: book.shelves,
         progress: book.status === "finished" ? 100 : undefined,
+        totalPages: book.pages,
+        owned: book.status === "finished" || book.status === "reading" ? true : undefined,
       });
       imported += 1;
     }

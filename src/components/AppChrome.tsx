@@ -6,10 +6,10 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 
 const LINKS = [
-  { href: "/", label: "Room" },
-  { href: "/library", label: "Library" },
+  { href: "/reading", label: "Now" },
+  { href: "/tbr", label: "TBR" },
+  { href: "/", label: "Shelf" },
   { href: "/discover", label: "Discover" },
-  { href: "/releases", label: "Releases" },
   { href: "/you", label: "You" },
 ];
 
@@ -42,7 +42,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
     <div className="app-shell">
       <nav className="bottom-nav" aria-label="Primary">
         {LINKS.map((link) => (
-          <Link key={link.href} href={link.href} className={pathname === link.href ? "active" : ""}>
+          <Link key={link.href} href={link.href} className={pathname === link.href || (link.href === "/tbr" && pathname === "/library") ? "active" : ""}>
             <span>{link.label}</span>
           </Link>
         ))}

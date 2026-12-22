@@ -13,10 +13,10 @@ export type RoomTemplate = {
 };
 
 export const TEMPLATES: RoomTemplate[] = [
-  { id: "sunlit-loft", name: "Sunlit Gallery Loft", blurb: "High windows, pale plaster, oak ledges.", wall: "plaster", windowView: "city", lighting: "day", shelfStyle: "oak", rug: "wool", lamp: "brass", plants: "olive", art: "abstract" },
-  { id: "minimal-studio", name: "Minimalist Studio", blurb: "White walls, black steel, one careful object.", wall: "gallery", windowView: "none", lighting: "day", shelfStyle: "steel", rug: "none", lamp: "none", plants: "snake", art: "none" },
-  { id: "birch-alcove", name: "Birch & Linen Alcove", blurb: "Soft linen, birch shelves, garden light.", wall: "linen", windowView: "garden", lighting: "golden", shelfStyle: "birch", rug: "linen", lamp: "paper", plants: "fern", art: "botanical" },
-  { id: "evening-corner", name: "Evening Reading Corner", blurb: "Ink walls, walnut, a lamp for late pages.", wall: "ink", windowView: "sea", lighting: "evening", shelfStyle: "walnut", rug: "kilim", lamp: "ceramic", plants: "olive", art: "portrait" },
+  { id: "sunlit-loft", name: "Sunlit Gallery Loft", blurb: "High windows, pale plaster, oak ledges.", wall: "plaster", windowView: "golden-hour", lighting: "golden", shelfStyle: "oak", rug: "wool", lamp: "brass", plants: "monstera", art: "botanical" },
+  { id: "minimal-studio", name: "Minimalist Studio", blurb: "White walls, black steel, one careful object.", wall: "gallery", windowView: "none", lighting: "day", shelfStyle: "steel", rug: "none", lamp: "ceramic", plants: "succulent", art: "abstract" },
+  { id: "birch-alcove", name: "Birch & Linen Alcove", blurb: "Soft linen, birch shelves, garden light.", wall: "linen", windowView: "morning-garden", lighting: "golden", shelfStyle: "birch", rug: "linen", lamp: "ceramic", plants: "pothos", art: "literary" },
+  { id: "evening-corner", name: "Evening Reading Corner", blurb: "Ink walls, walnut, a lamp for late pages.", wall: "ink", windowView: "rainy-twilight", lighting: "evening", shelfStyle: "walnut", rug: "kilim", lamp: "fairy", plants: "dried", art: "starry" },
 ];
 
 export const WALLS = [
@@ -29,9 +29,10 @@ export const WALLS = [
 ];
 
 export const WINDOWS = [
-  { id: "city", name: "City roofs" },
-  { id: "garden", name: "Garden" },
-  { id: "sea", name: "Sea line" },
+  { id: "golden-hour", name: "Golden hour" },
+  { id: "rainy-twilight", name: "Rainy twilight" },
+  { id: "morning-garden", name: "Morning garden" },
+  { id: "city-dusk", name: "City dusk" },
   { id: "none", name: "No window" },
 ];
 
@@ -58,23 +59,27 @@ export const RUGS = [
 
 export const LAMPS = [
   { id: "none", name: "No lamp" },
-  { id: "brass", name: "Brass arc" },
+  { id: "brass", name: "Brass arc lamp" },
+  { id: "ceramic", name: "Ceramic table lamp" },
+  { id: "fairy", name: "Fairy lights" },
   { id: "paper", name: "Paper lantern" },
-  { id: "ceramic", name: "Ceramic lamp" },
 ];
 
 export const PLANTS = [
   { id: "none", name: "No plant" },
-  { id: "olive", name: "Olive" },
-  { id: "fern", name: "Fern" },
-  { id: "snake", name: "Snake plant" },
+  { id: "monstera", name: "Monstera" },
+  { id: "pothos", name: "Trailing pothos" },
+  { id: "succulent", name: "Terracotta succulent" },
+  { id: "dried", name: "Dried stems" },
 ];
 
 export const ARTS = [
   { id: "none", name: "Bare wall" },
-  { id: "abstract", name: "Abstract" },
-  { id: "botanical", name: "Botanical" },
-  { id: "portrait", name: "Portrait study" },
+  { id: "botanical", name: "Botanical print" },
+  { id: "abstract", name: "Abstract canvas" },
+  { id: "coastal", name: "Coastal landscape" },
+  { id: "starry", name: "Starry night" },
+  { id: "literary", name: "Literary poster" },
 ];
 
 export type Trinket = {
@@ -86,8 +91,15 @@ export type Trinket = {
 };
 
 export const TRINKETS: Trinket[] = [
+  { id: "stack", name: "Vintage book stack", blurb: "Three cloth spines and a silk bookmark.", core: true },
+  { id: "mug", name: "Ceramic mug", blurb: "A warm cup with a curl of steam.", core: true },
+  { id: "hourglass", name: "Hourglass", blurb: "Brass fittings and a slow fall of sand.", core: true },
+  { id: "bookends", name: "Brass bookends", blurb: "A pair of weighted ends for the row.", core: true },
+  { id: "globe", name: "Crystal sphere", blurb: "A snow-globe quiet, lit from within.", core: true },
+  { id: "vinyl", name: "Record sleeve", blurb: "A sleeve leaned against the shelf.", core: true },
+  { id: "candle", name: "Glow candle", blurb: "A short candle with a soft halo.", core: true },
+  { id: "cat", name: "Cat figurine", blurb: "A small cat keeping the ledge.", core: true },
   { id: "vase", name: "Stone vase", blurb: "A quiet cylinder for the ledge.", core: true },
-  { id: "candle", name: "Beeswax candle", blurb: "Unlit, for the evening shelf.", core: true },
   { id: "bust", name: "Small bust", blurb: "A plaster head, gallery scale.", core: true },
   { id: "bowl", name: "Shallow bowl", blurb: "For keys, or nothing at all.", core: true },
   { id: "clock", name: "Desk clock", blurb: "Brass, no ticking drawn.", core: true },

@@ -1,0 +1,75 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { AppChrome } from "./AppChrome";
+import { BookDetailSheet } from "./BookDetailSheet";
+import { ProgressEditor } from "./ProgressEditor";
+import { api } from "./api";
+import type { BookView } from "@/lib/library";
+
+export function ReadingPage() {
+  const [books, setBooks] = useState<BookView[]>([]);
+  const [active, setActive] = useState<BookView | null>(null);
+  const [message, setMessage] = useState("");
+
+  async function reload() {
+    const data = await api<{ books: BookView[] }>("/api/library");
+    setBooks(data.books);
+    setActive((current) => data.books.find((book) => book.itemId === current?.itemId) ?? null);
+  }
+
+  useEffect(() => {
+    reload().catch((error: Error) => setMessage(error.message));
+  }, []);
+
+  const reading = books.filter((book) => book.status === "reading");
+
+  return (
+    <AppChrome>
+      <h1 className="serif" style={{ fontWeight: 500 }}>Currently Reading</h1>
+      <p className="muted">Live progress for the books open on your table.</p>
+      {message && <p>{message}</p>}
+      <div className="reading-list">
+        {reading.map((book) => (
+          <article key={book.itemId} className="card reading-card">
+            <button className="reading-cover" onClick={() => setActive(book)}>
+              {book.coverUrl ? <img src={book.coverUrl} alt="" /> : <span style={{ background: book.palette[0] }} />}
+            </button>
+            <div className="reading-body">
+              <button className="reading-title" onClick={() => setActive(book)}>
+                <strong className="serif">{book.title}</strong>
+                <span className="muted">{book.authors.join(", ")}</span>
+              </button>
+              <ProgressEditor
+                book={book}
+                onSave={async (patch) => {
+                  await api(`/api/library/${book.itemId}`, { method: "PATCH", body: JSON.stringify(patch) });
+                  await reload();
+                }}
+              />
+              {book.progressPercent >= 100 && (
+                <div className="finish-callout">
+                  <button className="btn" onClick={async () => {
+                    await api(`/api/library/${book.itemId}`, { method: "PATCH", body: JSON.stringify({ status: "finished", owned: true }) });
+                    await reload();
+                  }}>Mark finished</button>
+                  <button className="chip" onClick={async () => {
+                    await api(`/api/library/${book.itemId}`, { method: "PATCH", body: JSON.stringify({ status: "finished", owned: true, loved: true }) });
+                    await reload();
+                  }}>Finished and loved</button>
+                </div>
+              )}
+            </div>
+          </article>
+        ))}
+        {!reading.length && <p className="muted">Nothing is in progress. Start a book from your TBR.</p>}
+      </div>
+      {active && (
+        <>
+          <div className="backdrop" onClick={() => setActive(null)} />
+          <BookDetailSheet book={active} onClose={() => setActive(null)} onChanged={reload} />
+        </>
+      )}
+    </AppChrome>
+  );
+}

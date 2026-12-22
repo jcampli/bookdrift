@@ -15,6 +15,13 @@ export type BookView = {
   status: string;
   rating: number | null;
   progress: number;
+  progressPercent: number;
+  currentPage: number | null;
+  totalPages: number | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  owned: boolean;
+  loved: boolean;
   notes: string;
   customShelves: string[];
   isbn13: string | null;
@@ -37,6 +44,12 @@ type ItemRow = {
   status: string;
   rating: number | null;
   progress: number;
+  current_page: number | null;
+  total_pages: number | null;
+  started_at: string | null;
+  finished_at: string | null;
+  owned: number | null;
+  loved: number | null;
   notes: string;
   custom_shelves: string;
   isbn13: string | null;
@@ -53,7 +66,9 @@ type ItemRow = {
 const ITEM_SELECT = `
   SELECT library_items.id AS item_id, works.id AS work_id, library_items.edition_id,
     works.title, works.authors, works.subjects, works.description, works.first_publish_year,
-    library_items.status, library_items.rating, library_items.progress, library_items.notes, library_items.custom_shelves,
+    library_items.status, library_items.rating, library_items.progress, library_items.current_page, library_items.total_pages,
+    library_items.started_at, library_items.finished_at, library_items.owned, library_items.loved,
+    library_items.notes, library_items.custom_shelves,
     editions.isbn13, editions.page_count, editions.cover_url, editions.palette, editions.publisher,
     placements.shelf_id, placements.slot_index, placements.face_out, shelves.room_id
   FROM library_items
@@ -69,6 +84,13 @@ export function publicBook(book: BookView): BookView {
     status: "",
     rating: null,
     progress: 0,
+    progressPercent: 0,
+    currentPage: null,
+    totalPages: null,
+    startedAt: null,
+    finishedAt: null,
+    owned: false,
+    loved: false,
     notes: "",
     customShelves: [],
   };
@@ -89,6 +111,13 @@ export function mapBook(row: ItemRow): BookView {
     status: row.status,
     rating: row.rating,
     progress: asInt(row.progress),
+    progressPercent: asInt(row.progress),
+    currentPage: row.current_page == null ? null : asInt(row.current_page),
+    totalPages: row.total_pages == null ? (row.page_count == null ? null : asInt(row.page_count)) : asInt(row.total_pages),
+    startedAt: row.started_at,
+    finishedAt: row.finished_at,
+    owned: asInt(row.owned) === 1,
+    loved: asInt(row.loved) === 1,
     notes: row.notes,
     customShelves: parseJson<string[]>(row.custom_shelves, []),
     isbn13: row.isbn13,
@@ -190,10 +219,28 @@ export async function addToLibrary(
   }
   const id = newId();
   const stamp = nowIso();
+  const edition = editionId
+    ? await queryOne<{ page_count: number | null }>("SELECT page_count FROM editions WHERE id = ?", [editionId])
+    : null;
+  const finished = status === "finished";
   await query(
-    `INSERT INTO library_items (id, user_id, work_id, edition_id, status, rating, progress, notes, custom_shelves, created_at, updated_at, finished_at)
-     VALUES (?, ?, ?, ?, ?, NULL, 0, '', '[]', ?, ?, NULL)`,
-    [id, userId, workId, editionId, status, stamp, stamp],
+    `INSERT INTO library_items (id, user_id, work_id, edition_id, status, rating, progress, current_page, total_pages, started_at, owned, loved, notes, custom_shelves, created_at, updated_at, finished_at)
+     VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, 0, '', '[]', ?, ?, ?)`,
+    [
+      id,
+      userId,
+      workId,
+      editionId,
+      status,
+      finished ? 100 : 0,
+      finished && edition?.page_count ? edition.page_count : null,
+      edition?.page_count ?? null,
+      status === "reading" ? stamp : null,
+      finished ? 1 : 0,
+      stamp,
+      stamp,
+      finished ? stamp : null,
+    ],
   );
   await refreshUnlocks(userId);
   const book = await getLibraryItem(userId, id);
@@ -208,13 +255,29 @@ export async function updateLibraryItem(
     status?: string;
     rating?: number | null;
     progress?: number;
+    progressPercent?: number;
+    currentPage?: number | null;
+    totalPages?: number | null;
     notes?: string;
     editionId?: string;
     customShelves?: string[];
+    owned?: boolean;
+    loved?: boolean;
   },
 ): Promise<BookView> {
-  const current = await queryOne<{ id: string; status: string }>(
-    "SELECT id, status FROM library_items WHERE id = ? AND user_id = ?",
+  const current = await queryOne<{
+    id: string;
+    status: string;
+    progress: number;
+    current_page: number | null;
+    total_pages: number | null;
+    started_at: string | null;
+    finished_at: string | null;
+    owned: number;
+    loved: number;
+    edition_id: string | null;
+  }>(
+    "SELECT id, status, progress, current_page, total_pages, started_at, finished_at, owned, loved, edition_id FROM library_items WHERE id = ? AND user_id = ?",
     [itemId, userId],
   );
   if (!current) {
@@ -222,34 +285,65 @@ export async function updateLibraryItem(
     (error as Error & { status: number }).status = 404;
     throw error;
   }
-  const status = patch.status ?? current.status;
+  let status = patch.status ?? current.status;
   const allowed = new Set(["reading", "finished", "want_to_read", "dnf"]);
   if (!allowed.has(status)) {
     const error = new Error("Unknown reading status");
     (error as Error & { status: number }).status = 400;
     throw error;
   }
-  const finishedAt = status === "finished" ? nowIso() : null;
+  const editionId = patch.editionId ?? current.edition_id;
+  const edition = editionId
+    ? await queryOne<{ page_count: number | null }>("SELECT page_count FROM editions WHERE id = ?", [editionId])
+    : null;
+  const synced = syncProgress({
+    progressPercent: patch.progressPercent ?? patch.progress,
+    currentPage: patch.currentPage,
+    totalPages: patch.totalPages,
+    previousPercent: asInt(current.progress),
+    previousPage: current.current_page,
+    previousTotal: current.total_pages ?? edition?.page_count ?? null,
+    pageTouched: patch.currentPage !== undefined,
+    percentTouched: patch.progressPercent !== undefined || patch.progress !== undefined,
+    totalTouched: patch.totalPages !== undefined,
+  });
+  if (synced.progressPercent > 0 && status === "want_to_read" && patch.status === undefined) status = "reading";
+  if (status === "finished") {
+    synced.progressPercent = 100;
+    if (synced.totalPages) synced.currentPage = synced.totalPages;
+  }
+  const stamp = nowIso();
+  const startedAt = status === "reading" || status === "finished" ? current.started_at ?? stamp : current.started_at;
+  const finishedAt = status === "finished" ? current.finished_at ?? stamp : status === "reading" || status === "want_to_read" ? null : current.finished_at;
   await query(
     `UPDATE library_items SET
       status = ?,
       rating = COALESCE(?, rating),
-      progress = COALESCE(?, progress),
+      progress = ?,
+      current_page = ?,
+      total_pages = ?,
+      started_at = ?,
+      owned = ?,
+      loved = ?,
       notes = COALESCE(?, notes),
       edition_id = COALESCE(?, edition_id),
       custom_shelves = COALESCE(?, custom_shelves),
       updated_at = ?,
-      finished_at = CASE WHEN ? = 'finished' THEN COALESCE(finished_at, ?) ELSE finished_at END
+      finished_at = ?
      WHERE id = ? AND user_id = ?`,
     [
       status,
       patch.rating === undefined ? null : patch.rating,
-      patch.progress ?? null,
+      synced.progressPercent,
+      synced.currentPage,
+      synced.totalPages,
+      startedAt,
+      patch.owned === undefined ? asInt(current.owned) : patch.owned ? 1 : 0,
+      patch.loved === undefined ? asInt(current.loved) : patch.loved ? 1 : 0,
       patch.notes ?? null,
       patch.editionId ?? null,
       patch.customShelves ? JSON.stringify(patch.customShelves) : null,
-      nowIso(),
-      status,
+      stamp,
       finishedAt,
       itemId,
       userId,
@@ -274,6 +368,45 @@ export async function editionsForWork(workId: string) {
     cover_url: string;
     format: string;
   }>("SELECT id, isbn13, publisher, published_date, page_count, cover_url, format FROM editions WHERE work_id = ? ORDER BY published_date", [workId]);
+}
+
+function clampPercent(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(100, Math.round(value)));
+}
+
+function syncProgress(input: {
+  progressPercent?: number;
+  currentPage?: number | null;
+  totalPages?: number | null;
+  previousPercent: number;
+  previousPage: number | null;
+  previousTotal: number | null;
+  pageTouched: boolean;
+  percentTouched: boolean;
+  totalTouched: boolean;
+}): { progressPercent: number; currentPage: number | null; totalPages: number | null } {
+  const totalPages = input.totalTouched
+    ? input.totalPages && input.totalPages > 0
+      ? Math.round(input.totalPages)
+      : null
+    : input.previousTotal;
+  let progressPercent = input.previousPercent;
+  let currentPage = input.previousPage;
+  if (input.pageTouched) {
+    currentPage = input.currentPage == null ? null : Math.max(0, Math.round(input.currentPage));
+    if (currentPage != null && totalPages) {
+      currentPage = Math.min(currentPage, totalPages);
+      progressPercent = clampPercent((currentPage / totalPages) * 100);
+    }
+  } else if (input.percentTouched && input.progressPercent !== undefined) {
+    progressPercent = clampPercent(input.progressPercent);
+    if (totalPages) currentPage = Math.round((progressPercent / 100) * totalPages);
+  } else if (input.totalTouched && currentPage != null && totalPages) {
+    currentPage = Math.min(currentPage, totalPages);
+    progressPercent = clampPercent((currentPage / totalPages) * 100);
+  }
+  return { progressPercent, currentPage, totalPages };
 }
 
 export function cleanIsbn(value: string): string {

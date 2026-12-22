@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppChrome } from "./AppChrome";
+import { BookDetailSheet } from "./BookDetailSheet";
 import { RoomScene } from "./RoomScene";
+import { DecorThumb } from "./room-art";
 import { api } from "./api";
 import type { BookView } from "@/lib/library";
 import type { RoomView } from "@/lib/shelves";
@@ -21,6 +23,7 @@ export function RoomPage() {
   const [panel, setPanel] = useState<"none" | "decor" | "unplaced" | "book" | "trinkets" | "new">("none");
   const [activeBook, setActiveBook] = useState<BookView | null>(null);
   const [query, setQuery] = useState("");
+  const [shelfFilter, setShelfFilter] = useState<"owned" | "loved">("owned");
   const [error, setError] = useState("");
 
   async function reload() {
@@ -36,9 +39,16 @@ export function RoomPage() {
   }, []);
 
   const room = rooms.find((item) => item.id === roomId) ?? rooms[0];
+  const shelfBooks = useMemo(() => {
+    return books.filter((book) => {
+      if (!book.owned && !book.loved) return false;
+      if (shelfFilter === "loved") return book.loved;
+      return true;
+    });
+  }, [books, shelfFilter]);
   const unplaced = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return books.filter((book) => !book.placement && (!needle || book.title.toLowerCase().includes(needle) || book.authors.join(" ").toLowerCase().includes(needle)));
+    return books.filter((book) => (book.owned || book.loved) && !book.placement && (!needle || book.title.toLowerCase().includes(needle) || book.authors.join(" ").toLowerCase().includes(needle)));
   }, [books, query]);
 
   function selectBook(id: string | null) {
@@ -63,7 +73,9 @@ export function RoomPage() {
   return (
     <AppChrome>
       {error && <p>{error}</p>}
-      <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 10 }}>
+      <h1 className="serif" style={{ fontWeight: 500, marginTop: 0 }}>Bookshelf</h1>
+      <p className="muted" style={{ marginTop: 0 }}>Owned and loved books, arranged in the room.</p>
+      <div className="chip-row">
         {rooms.map((item) => (
           <button key={item.id} className={`chip ${item.id === room?.id ? "on" : ""}`} onClick={() => setRoomId(item.id)}>{item.name}</button>
         ))}
@@ -73,7 +85,7 @@ export function RoomPage() {
       {room && (
         <RoomScene
           room={room}
-          books={books}
+          books={shelfBooks}
           interactive
           moveMode={moveMode}
           selectedId={selectedId}
@@ -89,12 +101,14 @@ export function RoomPage() {
         />
       )}
 
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+      <div className="chip-row" style={{ marginTop: 12 }}>
         <button className={`chip ${moveMode ? "on" : ""}`} onClick={() => { setMoveMode((value) => !value); selectBook(null); }}>
           {moveMode ? "Move mode on" : "Tap to move"}
         </button>
         <button className="chip" onClick={() => setPanel("decor")}>Decorate</button>
-        <button className="chip" onClick={() => setPanel("unplaced")}>Unplaced · {books.filter((book) => !book.placement).length}</button>
+        <button className={`chip ${shelfFilter === "owned" ? "on" : ""}`} onClick={() => setShelfFilter("owned")}>All owned</button>
+        <button className={`chip ${shelfFilter === "loved" ? "on" : ""}`} onClick={() => setShelfFilter("loved")}>Loved favorites</button>
+        <button className={`chip ${panel === "unplaced" ? "on" : ""}`} onClick={() => setPanel("unplaced")}>Unplaced · {books.filter((book) => (book.owned || book.loved) && !book.placement).length}</button>
         <button className="chip" onClick={() => setPanel("trinkets")}>Trinkets</button>
       </div>
       {moveMode && <p className="muted">Tap a book, then tap a slot. Scrolling stays free.</p>}
@@ -120,22 +134,25 @@ export function RoomPage() {
             });
           }} />
           <Zone label="Wall" value={room.wall} options={WALLS} onPick={(wall) => patchRoom({ wall })} />
-          <Zone label="Window" value={room.windowView} options={WINDOWS} onPick={(windowView) => patchRoom({ windowView })} />
+          <PreviewZone label="Window" kind="window" value={room.windowView} options={WINDOWS} onPick={(windowView) => patchRoom({ windowView })} />
           <Zone label="Light" value={room.lighting} options={LIGHTING} onPick={(lighting) => patchRoom({ lighting })} />
           <Zone label="Shelves" value={room.shelfStyle} options={SHELVES} onPick={(shelfStyle) => patchRoom({ shelfStyle })} />
           <Zone label="Rug" value={room.rug} options={RUGS} onPick={(rug) => patchRoom({ rug })} />
-          <Zone label="Lamp" value={room.lamp} options={LAMPS} onPick={(lamp) => patchRoom({ lamp })} />
-          <Zone label="Plants" value={room.plants} options={PLANTS} onPick={(plants) => patchRoom({ plants })} />
-          <Zone label="Art" value={room.art} options={ARTS} onPick={(art) => patchRoom({ art })} />
+          <PreviewZone label="Lamp" kind="lamp" value={room.lamp} options={LAMPS} onPick={(lamp) => patchRoom({ lamp })} />
+          <PreviewZone label="Plants" kind="plant" value={room.plants} options={PLANTS} onPick={(plants) => patchRoom({ plants })} />
+          <PreviewZone label="Pictures" kind="art" value={room.art} options={ARTS} onPick={(art) => patchRoom({ art })} />
           <p className="muted">Shelf objects</p>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <div className="decor-grid">
             {TRINKETS.filter((item) => item.core || trinkets.find((trinket) => trinket.id === item.id)?.unlocked).map((item) => {
               const on = room.trinkets.includes(item.id);
               return (
-                <button key={item.id} className={`chip ${on ? "on" : ""}`} onClick={() => {
+                <button key={item.id} className={`decor-card ${on ? "on" : ""}`} onClick={() => {
                   const next = on ? room.trinkets.filter((id) => id !== item.id) : [...room.trinkets, item.id];
                   patchRoom({ trinkets: next });
-                }}>{item.name}</button>
+                }}>
+                  <DecorThumb kind="trinket" id={item.id} />
+                  <span>{item.name}</span>
+                </button>
               );
             })}
           </div>
@@ -180,7 +197,7 @@ export function RoomPage() {
       )}
 
       {panel === "book" && activeBook && (
-        <BookSheet book={activeBook} onClose={() => setPanel("none")} onChanged={reload} />
+        <BookDetailSheet book={activeBook} onClose={() => setPanel("none")} onChanged={reload} showUnplace />
       )}
 
       {panel === "new" && (
@@ -202,6 +219,22 @@ export function RoomPage() {
   );
 }
 
+function PreviewZone({ label, kind, value, options, onPick }: { label: string; kind: "art" | "plant" | "lamp" | "window"; value: string; options: { id: string; name: string }[]; onPick: (id: string) => void }) {
+  return (
+    <div style={{ marginBottom: 12 }}>
+      <div className="muted" style={{ marginBottom: 6 }}>{label}</div>
+      <div className="decor-grid">
+        {options.map((option) => (
+          <button key={option.id} className={`decor-card ${value === option.id ? "on" : ""}`} onClick={() => onPick(option.id)}>
+            <DecorThumb kind={kind} id={option.id} />
+            <span>{option.name}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Zone({ label, value, options, onPick }: { label: string; value: string; options: { id: string; name: string }[]; onPick: (id: string) => void }) {
   return (
     <div style={{ marginBottom: 12 }}>
@@ -210,59 +243,6 @@ function Zone({ label, value, options, onPick }: { label: string; value: string;
         {options.map((option) => (
           <button key={option.id} className={`chip ${value === option.id ? "on" : ""}`} onClick={() => onPick(option.id)}>{option.name}</button>
         ))}
-      </div>
-    </div>
-  );
-}
-
-function BookSheet({ book, onClose, onChanged }: { book: BookView; onClose: () => void; onChanged: () => Promise<void> }) {
-  const [status, setStatus] = useState(book.status);
-  const [rating, setRating] = useState(book.rating ?? 0);
-  const [notes, setNotes] = useState(book.notes);
-  const [editions, setEditions] = useState<{ id: string; publisher: string; cover_url: string; isbn13: string | null }[]>([]);
-
-  useEffect(() => {
-    api<{ editions: { id: string; publisher: string; cover_url: string; isbn13: string | null }[] }>(`/api/library/${book.itemId}`)
-      .then((data) => setEditions(data.editions))
-      .catch(() => undefined);
-  }, [book.itemId]);
-
-  return (
-    <div className="sheet">
-      <div className="sheet-head"><h2 className="serif">{book.title}</h2><button className="chip" onClick={onClose}>Close</button></div>
-      <p className="muted">{book.authors.join(", ")}</p>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        {["reading", "finished", "want_to_read", "dnf"].map((value) => (
-          <button key={value} className={`chip ${status === value ? "on" : ""}`} onClick={() => setStatus(value)}>{value.replaceAll("_", " ")}</button>
-        ))}
-      </div>
-      <div style={{ display: "flex", gap: 6, margin: "12px 0" }}>
-        {[1, 2, 3, 4, 5].map((value) => (
-          <button key={value} className={`chip ${rating === value ? "on" : ""}`} onClick={() => setRating(value)}>{value}★</button>
-        ))}
-      </div>
-      <textarea className="field" rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Notes" />
-      {editions.length > 1 && (
-        <div style={{ display: "flex", gap: 8, overflowX: "auto", marginTop: 10 }}>
-          {editions.map((edition) => (
-            <button key={edition.id} className="chip" onClick={async () => {
-              await api(`/api/library/${book.itemId}`, { method: "PATCH", body: JSON.stringify({ editionId: edition.id }) });
-              await onChanged();
-            }}>{edition.publisher || edition.isbn13 || "Edition"}</button>
-          ))}
-        </div>
-      )}
-      <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-        <button className="btn" onClick={async () => {
-          await api(`/api/library/${book.itemId}`, { method: "PATCH", body: JSON.stringify({ status, rating: rating || null, notes }) });
-          await onChanged();
-          onClose();
-        }}>Save</button>
-        <button className="btn secondary" onClick={async () => {
-          await api("/api/placements", { method: "POST", body: JSON.stringify({ itemId: book.itemId, unplace: true }) });
-          await onChanged();
-          onClose();
-        }}>Return to unplaced</button>
       </div>
     </div>
   );

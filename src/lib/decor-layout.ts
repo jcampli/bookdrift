@@ -1,3 +1,5 @@
+import { shelfGeometry, shelfSnapSlots, shelfSurfaces, shelfXBounds } from "./shelf-geometry";
+
 export type DecorSurface = "top" | "row0" | "row1" | "ledge" | "floor" | "wall" | "hang";
 
 export type DecorPos = {
@@ -8,16 +10,21 @@ export type DecorPos = {
 
 export type DecorLayout = Record<string, DecorPos>;
 
+export const SHELF_PLANT_IDS = new Set([
+  "shelf-pearls", "shelf-fern", "shelf-pothos", "shelf-succulent",
+]);
+
 export const SHELF_TRINKET_IDS = new Set([
   "mug", "candle", "globe", "snowglobe", "bookends", "stack", "garland",
   "glow-snowglobe", "hearth-wreath", "cocoa-mug", "velvet-pumpkins", "black-tapers",
   "raven-bookends", "cobweb-lantern", "cider-mug", "knit-throw", "acorn-lamp",
   "pastel-vase", "botanical-press", "hourglass", "clock", "first-spine",
-  "golden-wax-seal", "crystal-snow-lantern",
+  "golden-wax-seal", "crystal-snow-lantern", "twinkle-lights", "blossom-branch",
+  "vinyl", "bust", "shelf-pearls", "shelf-fern", "shelf-pothos", "shelf-succulent",
 ]);
 
 export const HANGING_TRINKET_IDS = new Set([
-  "garland", "pine-garland", "twinkle-lights", "maple-garland", "blossom-branch",
+  "garland", "pine-garland", "maple-garland",
 ]);
 
 export const WINDOW_TRINKET_IDS = new Set(["harvest-moon", "garden-window"]);
@@ -81,11 +88,16 @@ export function defaultTrinketPos(id: string, ids: string[]): DecorPos {
   return { x, y: 612, surface: "floor" };
 }
 
-export function resolvePos(layout: DecorLayout | undefined, id: string, fallback: DecorPos): DecorPos {
+export function resolvePos(layout: DecorLayout | undefined, id: string, fallback: DecorPos, shape?: string): DecorPos {
   const saved = layout?.[id];
-  if (!saved || !Number.isFinite(saved.x) || !Number.isFinite(saved.y)) return fallback;
+  const surfaces = shelfSurfaces(shape);
+  if (!saved || !Number.isFinite(saved.x) || !Number.isFinite(saved.y)) {
+    if (fallback.surface === "hang") return { ...fallback, y: shelfGeometry(shape).hangY };
+    const shelf = surfaces.find((item) => item.id === fallback.surface);
+    return shelf ? { ...fallback, y: shelf.y } : fallback;
+  }
   const surface = saved.surface ?? fallback.surface;
-  const shelf = SHELF_SURFACES.find((item) => item.id === surface);
+  const shelf = surfaces.find((item) => item.id === surface);
   return {
     x: saved.x,
     y: shelf ? shelf.y : saved.y,
@@ -116,14 +128,14 @@ export function sanitizeDecorLayout(value: unknown): DecorLayout {
   return layout;
 }
 
-function nearestShelf(y: number): { id: DecorSurface; y: number } {
-  return SHELF_SURFACES.reduce((best, surface) => (
+function nearestShelf(y: number, shape?: string): { id: DecorSurface; y: number } {
+  return shelfSurfaces(shape).reduce((best, surface) => (
     Math.abs(surface.y - y) < Math.abs(best.y - y) ? surface : best
   ));
 }
 
-function snapSlotX(x: number): number {
-  const slots = [42, 86, 130, 174, 218, 262, 306, 350];
+function snapSlotX(x: number, shape?: string): number {
+  const slots = shelfSnapSlots(shape);
   const nearest = slots.reduce((best, slot) => (Math.abs(slot - x) < Math.abs(best - x) ? slot : best));
   return Math.abs(nearest - x) <= 10 ? nearest : x;
 }
@@ -144,10 +156,11 @@ export function clampWall(x: number, y: number): DecorPos {
   };
 }
 
-export function snapShelf(x: number, y: number): DecorPos {
-  const surface = nearestShelf(y);
+export function snapShelf(x: number, y: number, shape?: string): DecorPos {
+  const surface = nearestShelf(y, shape);
+  const bounds = shelfXBounds(shape, surface.y);
   return {
-    x: clamp(snapSlotX(x), 24, 360),
+    x: clamp(snapSlotX(x, shape), bounds.min, bounds.max),
     y: surface.y,
     surface: surface.id,
   };
@@ -157,8 +170,9 @@ export function placeDecor(
   id: string,
   x: number,
   y: number,
-  room: { lamp: string },
+  room: { lamp: string; shelfShape?: string },
 ): DecorPos {
+  const shape = room.shelfShape;
   if (id === "art") return clampWall(x, y);
   if (id === "plant" || id === "rug") return clampFloor(x, y);
   if (id === "lamp") {
@@ -168,13 +182,14 @@ export function placeDecor(
     return clampFloor(x, y, 540, 620);
   }
   if (HANGING_TRINKET_IDS.has(id)) {
-    return { x: clamp(x, 36, 354), y: clamp(y, 158, 220), surface: "hang" };
+    const hangY = shelfGeometry(shape).hangY;
+    return { x: clamp(x, 36, 354), y: clamp(y, hangY - 28, hangY + 28), surface: "hang" };
   }
   if (WINDOW_TRINKET_IDS.has(id)) return clampWall(x, y);
   if (isShelfTrinket(id)) {
     if (y >= 545) return clampFloor(x, y);
-    return snapShelf(x, y);
+    return snapShelf(x, y, shape);
   }
-  if (y < 545) return snapShelf(x, y);
+  if (y < 545) return snapShelf(x, y, shape);
   return clampFloor(x, y);
 }

@@ -10,6 +10,7 @@ import { ProgressEditor } from "./ProgressEditor";
 import { BuddyReads } from "./BuddyReads";
 import { ReadingPlaylists } from "./ReadingPlaylists";
 import Link from "next/link";
+import { PlacementToast, type PlacementNotice } from "./PlacementToast";
 
 type Quote = { id: string; body: string; page: number | null };
 
@@ -54,6 +55,7 @@ export function BookDetailSheet({
   const [noteName, setNoteName] = useState("");
   const [noteBody, setNoteBody] = useState("");
   const [worldNotes, setWorldNotes] = useState<{ id: string; kind: string; name: string; note: string }[]>([]);
+  const [notice, setNotice] = useState<PlacementNotice | null>(null);
 
   useEffect(() => {
     setLive(book);
@@ -91,12 +93,18 @@ export function BookDetailSheet({
   }, [book.itemId]);
 
   async function patch(body: Record<string, unknown>) {
-    const data = await api<{ book: BookView }>(`/api/library/${book.itemId}`, { method: "PATCH", body: JSON.stringify(body) });
+    const becomingOwned = body.owned === true && !owned;
+    const roomId = typeof window !== "undefined" ? window.sessionStorage.getItem("bookdrift-room") : null;
+    const data = await api<{ book: BookView; placement?: { message: string; placed: boolean } | null }>(`/api/library/${book.itemId}`, {
+      method: "PATCH",
+      body: JSON.stringify(becomingOwned ? { ...body, placeOwned: true, roomId } : body),
+    });
     setLive(data.book);
     setStatus(data.book.status);
     setOwned(data.book.owned);
     setLoved(data.book.loved);
     setRating(data.book.rating ?? 0);
+    if (data.placement) setNotice({ message: data.placement.message, placed: data.placement.placed });
     await onChanged();
   }
 
@@ -124,7 +132,10 @@ export function BookDetailSheet({
         ))}
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-        <button className={`chip ${owned ? "on" : ""}`} onClick={() => setOwned((value) => !value)}>{owned ? "Owned" : "Mark owned"}</button>
+        <button className={`chip ${owned ? "on" : ""}`} onClick={() => {
+          if (!owned) void patch({ owned: true });
+          else setOwned(false);
+        }}>{owned ? "Owned" : "Mark owned"}</button>
         <button className={`chip ${loved ? "on" : ""}`} onClick={() => setLoved((value) => !value)}>{loved ? "Loved" : "Mark loved"}</button>
         <button className="chip" onClick={() => setCozy(true)}>Cozy Read</button>
       </div>
@@ -292,6 +303,7 @@ export function BookDetailSheet({
         )}
       </div>
       {cozy && <CozyRead book={live} onClose={() => setCozy(false)} onChanged={onChanged} />}
+      {notice && <PlacementToast notice={notice} onClose={() => setNotice(null)} />}
     </div>
   );
 }

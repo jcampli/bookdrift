@@ -7,6 +7,7 @@ import type { BookView } from "@/lib/library";
 import { TROPES } from "@/lib/flair";
 import Link from "next/link";
 import { TbrJar } from "./TbrJar";
+import { PlacementToast, type PlacementNotice } from "./PlacementToast";
 
 type Hit = {
   title: string;
@@ -32,6 +33,7 @@ export function LibraryPage() {
   const [trope, setTrope] = useState("");
   const [jar, setJar] = useState(false);
   const [view, setView] = useState<"tbr" | "dnf">("tbr");
+  const [notice, setNotice] = useState<PlacementNotice | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function reload() {
@@ -133,8 +135,15 @@ export function LibraryPage() {
                 await reload();
               }}>Start Reading</button>
               <button className="chip" onClick={async () => {
-                await api(`/api/library/${book.itemId}`, { method: "PATCH", body: JSON.stringify({ owned: true }) });
-                setMessage(`${book.title} is marked owned and can join the bookshelf.`);
+                const roomId = window.sessionStorage.getItem("bookdrift-room");
+                const data = await api<{ placement?: { message: string; placed: boolean } | null }>(`/api/library/${book.itemId}`, {
+                  method: "PATCH",
+                  body: JSON.stringify({ owned: true, placeOwned: true, roomId }),
+                });
+                setNotice({
+                  message: data.placement?.message ?? "Saved to Unplaced Books",
+                  placed: Boolean(data.placement?.placed),
+                });
                 await reload();
               }}>{book.owned ? "Owned" : "I Own This"}</button>
             </div>
@@ -144,6 +153,7 @@ export function LibraryPage() {
         {view === "dnf" && !books.some((book) => book.status === "dnf") && <p className="muted">No unfinished books are archived here.</p>}
       </section>
       {jar && <TbrJar books={books} onClose={() => setJar(false)} onChanged={reload} />}
+      {notice && <PlacementToast notice={notice} onClose={() => setNotice(null)} />}
 
       {scanner && <Scanner isbn={isbn} setIsbn={setIsbn} onLookup={lookup} onClose={() => setScanner(false)} onFound={(value) => { setIsbn(value); }} />}
     </AppChrome>

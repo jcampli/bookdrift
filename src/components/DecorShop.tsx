@@ -4,9 +4,37 @@ import { useEffect, useState } from "react";
 import { DECOR_PACKS } from "@/lib/decor-packs";
 import { isNativeStore, productIdForCheckout, purchaseNative } from "@/lib/billing";
 import { TRINKETS } from "@/lib/rooms";
+import { realisticCutout } from "@/lib/realistic";
 import { DecorThumb } from "./room-art";
 import { api } from "./api";
 import type { BillingState } from "./PlusModal";
+
+const PACK_PREVIEWS: Record<string, string[]> = {
+  pack_winter_holiday: ["pine-garland", "glow-snowglobe", "hearth-wreath", "cocoa-mug", "twinkle-lights", "crystal-snow-lantern"],
+  pack_halloween: ["velvet-pumpkins", "black-tapers", "raven-bookends", "cobweb-lantern"],
+  pack_autumn: ["maple-garland", "cider-mug", "knit-throw", "acorn-lamp"],
+  pack_spring: ["blossom-branch", "pastel-vase", "botanical-press"],
+};
+
+function PackShowcase({ packId }: { packId: string }) {
+  const ids = PACK_PREVIEWS[packId] ?? [];
+  return (
+    <div className="pack-showcase" aria-hidden="true">
+      <div className="pack-showcase-wall" />
+      <div className="pack-showcase-shelf">
+        {ids.map((id) => {
+          const cutout = realisticCutout(id);
+          return (
+            <div key={id} className="pack-showcase-item">
+              {cutout ? <img src={cutout.src} alt="" decoding="async" draggable={false} /> : <DecorThumb kind="trinket" id={id} />}
+            </div>
+          );
+        })}
+      </div>
+      <div className="pack-showcase-plank" />
+    </div>
+  );
+}
 
 export function DecorShop({
   billing,
@@ -54,22 +82,25 @@ export function DecorShop({
         {DECOR_PACKS.map((pack) => {
           const owned = billing.plus || billing.packs.includes(pack.id);
           return (
-            <div key={pack.id} className="card" style={{ padding: 12, marginTop: 10 }}>
-              <strong className="serif">{pack.name}</strong>
-              <div className="muted">{pack.blurb}</div>
-              <div className="decor-grid" style={{ marginTop: 8 }}>
-                {pack.items.map((id) => (
-                  <button key={id} className="decor-card" onClick={() => owned && onPlace?.(id)}>
-                    <DecorThumb kind="trinket" id={id} />
-                    <span>{TRINKETS.find((item) => item.id === id)?.name ?? id}</span>
+            <div key={pack.id} className="pack-card">
+              <PackShowcase packId={pack.id} />
+              <div className="pack-card-body">
+                <strong className="serif">{pack.name}</strong>
+                <div className="muted">{pack.blurb}</div>
+                <div className="pack-chips">
+                  {pack.items.map((id) => (
+                    <button key={id} className="pack-chip" onClick={() => owned && onPlace?.(id)}>
+                      <DecorThumb kind="trinket" id={id} />
+                      <span>{TRINKETS.find((item) => item.id === id)?.name ?? id}</span>
+                    </button>
+                  ))}
+                </div>
+                {owned ? <p className="muted">Unlocked{onPlace ? " · tap an object to place it" : ""}</p> : (
+                  <button className="btn" style={{ marginTop: 8 }} onClick={() => unlock(pack.id)}>
+                    Unlock {pack.price}
                   </button>
-                ))}
+                )}
               </div>
-              {owned ? <p className="muted">Unlocked{onPlace ? " · tap an object to place it" : ""}</p> : (
-                <button className="btn" style={{ marginTop: 8 }} onClick={() => unlock(pack.id)}>
-                  Unlock {pack.price}
-                </button>
-              )}
             </div>
           );
         })}

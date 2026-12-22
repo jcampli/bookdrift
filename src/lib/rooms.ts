@@ -57,6 +57,7 @@ export const RUGS = [
   { id: "wool", name: "Wool" },
   { id: "linen", name: "Linen runner" },
   { id: "kilim", name: "Kilim" },
+  { id: "sage-plush", name: "Sage Moroccan Rug" },
 ];
 
 export const LAMPS = [
@@ -97,8 +98,8 @@ export const TRINKETS: Trinket[] = [
   { id: "mug", name: "Ceramic mug", blurb: "A warm cup with a curl of steam.", core: true },
   { id: "hourglass", name: "Hourglass", blurb: "Brass fittings and a slow fall of sand.", core: true },
   { id: "bookends", name: "Brass bookends", blurb: "A pair of weighted ends for the row.", core: true },
-  { id: "globe", name: "Crystal sphere", blurb: "A snow-globe quiet, lit from within.", core: true },
-  { id: "vinyl", name: "Record sleeve", blurb: "A sleeve leaned against the shelf.", core: true },
+  { id: "globe", name: "Antique Globe", blurb: "A brass globe on a walnut stand.", core: true },
+  { id: "vinyl", name: "Walnut Turntable", blurb: "A walnut deck with a quiet LP.", core: true },
   { id: "candle", name: "Glow candle", blurb: "A short candle with a soft halo.", core: true },
   { id: "garland", name: "Evergreen garland", blurb: "A winter garland for the top shelf.", core: true },
   { id: "snowglobe", name: "Snow globe", blurb: "A glass globe with a quiet flurry.", core: true },
@@ -121,7 +122,7 @@ export const TRINKETS: Trinket[] = [
   { id: "glow-snowglobe", name: "Glowing snow globe", blurb: "A lit globe with a quiet flurry.", core: false, unlock: "Winter & Christmas Cozy Pack" },
   { id: "hearth-wreath", name: "Hearth wreath", blurb: "A crackling wreath for the ledge.", core: false, unlock: "Winter & Christmas Cozy Pack" },
   { id: "cocoa-mug", name: "Hot cocoa mug", blurb: "A steaming mug of cocoa.", core: false, unlock: "Winter & Christmas Cozy Pack" },
-  { id: "twinkle-lights", name: "Twinkle lights", blurb: "Warm lights along the shelf.", core: false, unlock: "Winter & Christmas Cozy Pack" },
+  { id: "twinkle-lights", name: "Frosted Mini Spruce", blurb: "A frosted tabletop spruce with warm lights.", core: false, unlock: "Winter & Christmas Cozy Pack" },
   { id: "velvet-pumpkins", name: "Velvet pumpkins", blurb: "A pair of velvet pumpkins.", core: false, unlock: "Spooky Halloween Pack" },
   { id: "black-tapers", name: "Black tapers", blurb: "Flickering black candles.", core: false, unlock: "Spooky Halloween Pack" },
   { id: "raven-bookends", name: "Raven bookends", blurb: "Gothic raven ends for the row.", core: false, unlock: "Spooky Halloween Pack" },
@@ -131,13 +132,19 @@ export const TRINKETS: Trinket[] = [
   { id: "cider-mug", name: "Spiced cider mug", blurb: "A warm mug of cider.", core: false, unlock: "Autumn Harvest Pack" },
   { id: "knit-throw", name: "Knit reading throw", blurb: "A folded throw for the ledge.", core: false, unlock: "Autumn Harvest Pack" },
   { id: "acorn-lamp", name: "Golden acorn lamp", blurb: "A small lamp with an acorn glow.", core: false, unlock: "Autumn Harvest Pack" },
-  { id: "blossom-branch", name: "Cherry blossom branch", blurb: "A branch of pale blossoms.", core: false, unlock: "Spring Bloom Pack" },
+  { id: "blossom-branch", name: "Cherry blossom branch", blurb: "Blossoms standing in a ceramic pitcher.", core: false, unlock: "Spring Bloom Pack" },
   { id: "pastel-vase", name: "Pastel ceramic vase", blurb: "A soft vase for the ledge.", core: false, unlock: "Spring Bloom Pack" },
   { id: "garden-window", name: "Sunlit garden window", blurb: "Garden light for the room.", core: false, unlock: "Spring Bloom Pack" },
   { id: "botanical-press", name: "Botanical press frame", blurb: "Pressed leaves in a small frame.", core: false, unlock: "Spring Bloom Pack" },
   { id: "golden-wax-seal", name: "Golden wax seal", blurb: "A rare seal for finishing a bingo line.", core: false, unlock: "Complete a Reading Bingo line" },
   { id: "crystal-snow-lantern", name: "Crystal snow lantern", blurb: "A glass lantern lit by a finished bingo line.", core: false, unlock: "Complete a Reading Bingo line" },
+  { id: "shelf-pearls", name: "String of Pearls", blurb: "A trailing shelf plant in speckled ceramic.", core: true },
+  { id: "shelf-fern", name: "Brass Potted Fern", blurb: "A miniature fern in a brass planter.", core: true },
+  { id: "shelf-pothos", name: "Shelf pothos", blurb: "Trailing pothos for a wooden shelf.", core: true },
+  { id: "shelf-succulent", name: "Shelf succulent", blurb: "A terracotta succulent for the shelf.", core: true },
 ];
+
+export const SHELF_PLANTS = TRINKETS.filter((item) => item.id.startsWith("shelf-"));
 
 export const PACK_TRINKET_IDS = TRINKETS.filter((item) => item.unlock?.includes("Pack")).map((item) => item.id);
 

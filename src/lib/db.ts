@@ -150,6 +150,7 @@ const PLACEMENT_COLUMNS: { name: string; sqlite: string; postgres: string }[] = 
 
 const ROOM_COLUMNS: { name: string; sqlite: string; postgres: string }[] = [
   { name: "decor_layout", sqlite: "TEXT NOT NULL DEFAULT '{}'", postgres: "TEXT NOT NULL DEFAULT '{}'" },
+  { name: "shelf_shape", sqlite: "TEXT NOT NULL DEFAULT 'classic'", postgres: "TEXT NOT NULL DEFAULT 'classic'" },
 ];
 
 const EXTRA_TABLES = `

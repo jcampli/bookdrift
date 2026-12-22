@@ -19,6 +19,7 @@ import { EDGE_COLORS, TAB_COLORS } from "@/lib/flair";
 import { hashString, readableInk, spineWidth } from "@/lib/palette";
 import { lightingMode, shelfTone, wallColor } from "@/lib/room-types";
 import { candleGlowPoint, realisticCutout } from "@/lib/realistic";
+import { ledgeSlotWidth, ledgeSlotX, rowSlotWidth, rowSlotX, shelfBaseY, shelfGeometry } from "@/lib/shelf-geometry";
 import type { RoomView } from "@/lib/shelves";
 import { FramedArt, LampArt, LightingWash, PlantArt, RoomDefs, RugArt, ShelfBoard, ShelfCase, TrinketArt, WindowArt } from "./room-art";
 
@@ -36,13 +37,7 @@ type Props = {
   onBookTap?: (book: BookView) => void;
 };
 
-const SHELF_Y = { row0: 298, row1: 414, ledge: 538 };
 const MATERIALS = ["cloth", "linen", "matte", "leather", "foil"] as const;
-
-function shelfBase(kind: string, rowIndex: number): number {
-  if (kind === "ledge") return SHELF_Y.ledge;
-  return rowIndex === 0 ? SHELF_Y.row0 : SHELF_Y.row1;
-}
 
 function bookMetrics(book: BookView) {
   const hash = hashString(book.title + book.itemId);
@@ -67,7 +62,7 @@ function svgPoint(svg: SVGSVGElement, clientX: number, clientY: number) {
 }
 
 function candleGlow(id: string, pos: DecorPos, shelf: boolean) {
-  if (id === "candle") return candleGlowPoint(id, pos);
+  if (id === "candle" || id === "acorn-lamp") return candleGlowPoint(id, pos);
   if (!shelf) return { x: pos.x + 8.5, y: pos.y - 20 };
   return { x: pos.x + 1.45 * 8.5, y: pos.y - 1.45 * 20 };
 }
@@ -117,13 +112,15 @@ export const RoomScene = memo(function RoomScene({
   const placed = useMemo(() => books.filter((book) => book.placement?.roomId === room.id), [books, room.id]);
   const rows = room.shelves.filter((item) => item.kind === "row");
   const layout = room.decorLayout ?? {};
-  const plantPos = resolvePos(layout, "plant", PLANT_DEFAULT);
-  const lampPos = resolvePos(layout, "lamp", lampDefault(room.lamp));
-  const rugPos = resolvePos(layout, "rug", RUG_DEFAULT);
-  const artPos = resolvePos(layout, "art", ART_DEFAULT);
+  const shape = room.shelfShape || "classic";
+  const geom = shelfGeometry(shape);
+  const plantPos = resolvePos(layout, "plant", PLANT_DEFAULT, shape);
+  const lampPos = resolvePos(layout, "lamp", lampDefault(room.lamp), shape);
+  const rugPos = resolvePos(layout, "rug", RUG_DEFAULT, shape);
+  const artPos = resolvePos(layout, "art", ART_DEFAULT, shape);
   const glow = lampGlowCenter(room.lamp, lampPos);
-  const candleId = room.trinkets.includes("candle") ? "candle" : room.trinkets.includes("black-tapers") ? "black-tapers" : null;
-  const candlePos = candleId ? resolvePos(layout, candleId, defaultTrinketPos(candleId, room.trinkets)) : null;
+  const candleId = room.trinkets.includes("candle") ? "candle" : room.trinkets.includes("black-tapers") ? "black-tapers" : room.trinkets.includes("acorn-lamp") ? "acorn-lamp" : null;
+  const candlePos = candleId ? resolvePos(layout, candleId, defaultTrinketPos(candleId, room.trinkets), shape) : null;
   const live = useRef({ interactive, moveMode, selectedDecorId, room, candleId, onSelectDecor, onMoveDecor, onDropSlot, onSelectBook });
   live.current = { interactive, moveMode, selectedDecorId, room, candleId, onSelectDecor, onMoveDecor, onDropSlot, onSelectBook };
   const releaseDrag = useRef<{ el: SVGGElement; glow: SVGElement | null } | null>(null);
@@ -347,7 +344,10 @@ export const RoomScene = memo(function RoomScene({
             )}
           </g>
         )}
-        <ShelfCase uid={uid} shelf={shelf} shelfStyle={room.shelfStyle} />
+        <ShelfCase uid={uid} shelf={shelf} shelfStyle={room.shelfStyle} shelfShape={shape} />
+        {shape === "floating" && (
+          <ShelfBoard uid={uid} y={geom.top} shelf={shelf} shelfStyle={room.shelfStyle} shelfShape={shape} />
+        )}
         {room.lamp === "fairy" && (
           <g data-decor="lamp" data-decor-x={lampPos.x} data-decor-y={lampPos.y} onPointerDown={(event) => beginDecor("lamp", event)} style={{ cursor: moveMode ? "grab" : undefined }}>
             <LampArt uid={uid} kind="fairy" lighting={room.lighting} x={lampPos.x} y={lampPos.y} />
@@ -356,13 +356,14 @@ export const RoomScene = memo(function RoomScene({
         )}
 
         {rows.map((row, rowIndex) => {
-          const base = shelfBase(row.kind, rowIndex);
+          const base = shelfBaseY(shape, row.kind, rowIndex);
+          const slotW = rowSlotWidth(shape, rowIndex);
           return (
             <g key={row.id}>
-              <ShelfBoard uid={uid} y={base} shelf={shelf} shelfStyle={room.shelfStyle} />
+              <ShelfBoard uid={uid} y={base} shelf={shelf} shelfStyle={room.shelfStyle} shelfShape={shape} />
               {Array.from({ length: row.slotCount }).map((_, slot) => {
                 const book = bookAt(row.id, slot);
-                const x = 22 + slot * 44;
+                const x = rowSlotX(shape, rowIndex, slot);
                 return (
                   <g
                     key={`${row.id}-${slot}`}
@@ -371,13 +372,14 @@ export const RoomScene = memo(function RoomScene({
                     onClick={() => activate(book, row.id, slot)}
                     style={{ cursor: "pointer" }}
                   >
-                    <rect x={x} y={base - 98} width={40} height={98} fill="transparent" />
+                    <rect x={x} y={base - 98} width={slotW} height={98} fill="transparent" />
                     {book?.placement?.stacked ? (
                       <BookStack
                         uid={uid}
                         book={book}
                         companions={(book.placement.stackIds ?? []).map((id) => byId.get(id)).filter((item): item is BookView => Boolean(item))}
                         x={x}
+                        slotWidth={slotW}
                         base={base}
                         selected={selectedId === book.itemId}
                         interactive={interactive}
@@ -392,6 +394,7 @@ export const RoomScene = memo(function RoomScene({
                         uid={uid}
                         book={book}
                         x={x}
+                        slotWidth={slotW}
                         base={base}
                         selected={selectedId === book.itemId}
                         interactive={interactive}
@@ -403,7 +406,7 @@ export const RoomScene = memo(function RoomScene({
                       />
                     ) : null}
                     {moveMode && book && (
-                      <rect x={x} y={base - 98} width={40} height={98} fill="none" stroke={selectedId === book.itemId ? "#c47a3a" : "rgba(140,74,50,0.4)"} strokeDasharray="3 2" pointerEvents="none" />
+                      <rect x={x} y={base - 98} width={slotW} height={98} fill="none" stroke={selectedId === book.itemId ? "#c47a3a" : "rgba(140,74,50,0.4)"} strokeDasharray="3 2" pointerEvents="none" />
                     )}
                   </g>
                 );
@@ -414,11 +417,12 @@ export const RoomScene = memo(function RoomScene({
 
         {room.shelves.filter((item) => item.kind === "ledge").map((ledge) => (
           <g key={ledge.id}>
-            <ShelfBoard uid={uid} y={SHELF_Y.ledge} shelf={shelf} shelfStyle={room.shelfStyle} />
+            <ShelfBoard uid={uid} y={geom.ledge} shelf={shelf} shelfStyle={room.shelfStyle} shelfShape={shape} />
             {Array.from({ length: ledge.slotCount }).map((_, slot) => {
               const book = bookAt(ledge.id, slot);
-              const x = 42 + slot * 82;
-              const y = SHELF_Y.ledge - 104;
+              const x = ledgeSlotX(shape, slot);
+              const y = geom.ledge - 104;
+              const faceW = ledgeSlotWidth(shape);
               return (
                 <g
                   key={`${ledge.id}-${slot}`}
@@ -427,7 +431,7 @@ export const RoomScene = memo(function RoomScene({
                   onClick={() => activate(book, ledge.id, slot)}
                   style={{ cursor: "pointer" }}
                 >
-                  <rect x={x} y={y} width={78} height={104} fill="transparent" />
+                  <rect x={x} y={y} width={faceW} height={104} fill="transparent" />
                   {book && (
                     <FaceBook
                       uid={uid}
@@ -444,7 +448,7 @@ export const RoomScene = memo(function RoomScene({
                     />
                   )}
                   {moveMode && book && (
-                    <rect x={x} y={y} width={80} height={106} fill="none" stroke={selectedId === book.itemId ? "#c47a3a" : "rgba(140,74,50,0.4)"} strokeDasharray="3 2" pointerEvents="none" />
+                    <rect x={x} y={y} width={faceW + 2} height={106} fill="none" stroke={selectedId === book.itemId ? "#c47a3a" : "rgba(140,74,50,0.4)"} strokeDasharray="3 2" pointerEvents="none" />
                   )}
                 </g>
               );
@@ -483,6 +487,7 @@ export const RoomScene = memo(function RoomScene({
           ids={room.trinkets}
           lighting={room.lighting}
           layout={layout}
+          shelfShape={shape}
           moveMode={Boolean(moveMode && interactive)}
           selectedId={selectedDecorId}
           onItemPointerDown={beginDecor}
@@ -506,7 +511,7 @@ export const RoomScene = memo(function RoomScene({
         {moveMode && (
           <g pointerEvents="none" opacity="0.7">
             <rect x="8" y="12" width="374" height="140" rx="8" fill="none" stroke="#f4e2b8" strokeDasharray="5 4" opacity="0.55" />
-            {[168, 298, 414, 538].map((y) => (
+            {[geom.top, geom.row0, geom.row1, geom.ledge].map((y) => (
               <line key={y} x1="20" y1={y} x2="370" y2={y} stroke="#f6e2b0" strokeDasharray="4 4" strokeWidth="1.2" />
             ))}
             <rect x="12" y="556" width="366" height="72" rx="8" fill="rgba(244,226,184,0.08)" stroke="#f4e2b8" strokeDasharray="5 4" />
@@ -519,11 +524,12 @@ export const RoomScene = memo(function RoomScene({
 });
 
 const SpineBook = memo(function SpineBook({
-  uid, book, x, base, selected, interactive, moveMode, onSelect, drag, shelfId, slot,
+  uid, book, x, slotWidth = 40, base, selected, interactive, moveMode, onSelect, drag, shelfId, slot,
 }: {
   uid: string;
   book: BookView;
   x: number;
+  slotWidth?: number;
   base: number;
   selected: boolean;
   interactive?: boolean;
@@ -533,9 +539,12 @@ const SpineBook = memo(function SpineBook({
   shelfId: string;
   slot: number;
 }) {
-  const { width, height, material } = bookMetrics(book);
+  const metrics = bookMetrics(book);
+  const width = Math.min(metrics.width, Math.max(12, slotWidth - 4));
+  const height = metrics.height;
+  const material = metrics.material;
   const y = base - height;
-  const left = x + (40 - width) / 2;
+  const left = x + (slotWidth - width) / 2;
   const fill = book.palette[0] ?? "#6d4c3d";
   const ink = material === "foil" ? "#f0d78c" : readableInk(fill);
   return (
@@ -654,12 +663,13 @@ const FaceBook = memo(function FaceBook({
 });
 
 const BookStack = memo(function BookStack({
-  uid, book, companions, x, base, selected, interactive, moveMode, onSelect, drag, shelfId, slot,
+  uid, book, companions, x, slotWidth = 40, base, selected, interactive, moveMode, onSelect, drag, shelfId, slot,
 }: {
   uid: string;
   book: BookView;
   companions: BookView[];
   x: number;
+  slotWidth?: number;
   base: number;
   selected: boolean;
   interactive?: boolean;
@@ -684,14 +694,14 @@ const BookStack = memo(function BookStack({
         const y = base - 10 - index * 8;
         return (
           <g key={layer.itemId}>
-            <rect x={x + 1} y={y} width={36} height={8} rx="1" fill={layer.palette[0] ?? "#6d4c3d"} />
-            <rect x={x + 1} y={y} width={36} height={8} rx="1" fill={`url(#${uid}-weave)`} opacity="0.28" />
-            <rect x={x + 34} y={y + 1} width={3} height={6} fill={layer.sprayedEdge !== "none" ? edgeFill(layer.sprayedEdge) : "#f3ead8"} />
+            <rect x={x + 1} y={y} width={slotWidth - 4} height={8} rx="1" fill={layer.palette[0] ?? "#6d4c3d"} />
+            <rect x={x + 1} y={y} width={slotWidth - 4} height={8} rx="1" fill={`url(#${uid}-weave)`} opacity="0.28" />
+            <rect x={x + slotWidth - 6} y={y + 1} width={3} height={6} fill={layer.sprayedEdge !== "none" ? edgeFill(layer.sprayedEdge) : "#f3ead8"} />
             <rect x={x + 2} y={y + 1} width={30} height="1.4" fill="rgba(255,255,255,0.2)" />
           </g>
         );
       })}
-      {selected && <rect x={x} y={top - 8} width={40} height={base - top + 10} fill="none" stroke="#8c4a32" strokeWidth="2" />}
+      {selected && <rect x={x} y={top - 8} width={slotWidth} height={base - top + 10} fill="none" stroke="#8c4a32" strokeWidth="2" />}
     </g>
   );
 });

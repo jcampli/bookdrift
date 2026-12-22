@@ -15,6 +15,7 @@ import {
   type DecorLayout,
 } from "@/lib/decor-layout";
 import { lightingMode } from "@/lib/room-types";
+import { shelfGeometry, shelfShape } from "@/lib/shelf-geometry";
 import { FLOOR_HARDWOOD, WALL_PLASTER, realisticCutout, woodTexture } from "@/lib/realistic";
 import { RealisticCutout, RealisticThumb } from "./realistic-art";
 
@@ -423,8 +424,8 @@ function Leaf({ x, y, rx, ry, rot, fill, vein }: { x: number; y: number; rx: num
 export function PlantArt({ uid = "plant", kind, x = PLANT_DEFAULT.x, y = PLANT_DEFAULT.y, lighting = "day" }: { uid?: string; kind: string; x?: number; y?: number; lighting?: string }) {
   const plant = kind === "olive" ? "monstera" : kind === "fern" ? "pothos" : kind === "snake" ? "succulent" : kind;
   if (plant === "none") return null;
-  if (realisticCutout(plant)) {
-    return <RealisticCutout id={plant} x={x} y={y + 8} lighting={lighting} anchor="bottom" align="center" />;
+  if (realisticCutout(plant) || realisticCutout(kind)) {
+    return <RealisticCutout id={realisticCutout(kind) ? kind : plant} x={x} y={y + 8} lighting={lighting} anchor="bottom" align="center" />;
   }
   const dx = x - PLANT_DEFAULT.x;
   const dy = y - PLANT_DEFAULT.y;
@@ -509,7 +510,7 @@ export function LampArt({ uid, kind, lighting, x, y }: { uid: string; kind: stri
   const py = y ?? fallback.y;
   const dx = px - fallback.x;
   const dy = py - fallback.y;
-  if (realisticCutout(kind) && (kind === "brass" || kind === "ceramic")) {
+  if (realisticCutout(kind) && (kind === "brass" || kind === "ceramic" || kind === "paper")) {
     return <RealisticCutout id={kind} x={px} y={py + 6} lighting={lighting} anchor="bottom" align="center" />;
   }
   if (kind === "brass") {
@@ -1109,6 +1110,7 @@ export const TrinketArt = memo(function TrinketArt({
   ids,
   lighting,
   layout,
+  shelfShape: shape,
   moveMode,
   selectedId,
   onItemPointerDown,
@@ -1117,6 +1119,7 @@ export const TrinketArt = memo(function TrinketArt({
   ids: string[];
   lighting: string;
   layout?: DecorLayout;
+  shelfShape?: string;
   moveMode?: boolean;
   selectedId?: string | null;
   onItemPointerDown?: (id: string, event: ReactPointerEvent<SVGGElement>) => void;
@@ -1124,7 +1127,7 @@ export const TrinketArt = memo(function TrinketArt({
   return (
     <g>
       {ids.map((id) => {
-        const pos = resolvePos(layout, id, defaultTrinketPos(id, ids));
+        const pos = resolvePos(layout, id, defaultTrinketPos(id, ids), shape);
         const shelf = isShelfTrinket(id);
         const hanging = HANGING_TRINKET_IDS.has(id);
         const windowed = WINDOW_TRINKET_IDS.has(id);
@@ -1151,7 +1154,12 @@ export const TrinketArt = memo(function TrinketArt({
             {id === "harvest-moon" && <HarvestMoon lighting={lighting} x={pos.x} y={pos.y} />}
             {id === "garden-window" && <GardenWindowGlow lighting={lighting} x={pos.x} y={pos.y} />}
             {!hanging && !windowed && realisticCutout(id) && (
-              <RealisticCutout id={id} x={pos.x} y={pos.y} lighting={lighting} anchor="bottom" align="center" />
+              <>
+                {(id === "crystal-snow-lantern" || id === "cobweb-lantern" || id === "twinkle-lights") && (lightingMode(lighting) === "night" || lightingMode(lighting) === "golden") && (
+                  <circle cx={pos.x} cy={pos.y - (realisticCutout(id)?.height ?? 40) * 0.62} r={lightingMode(lighting) === "night" ? 22 : 16} fill={`url(#${uid}-lamp-glow)`} opacity={lightingMode(lighting) === "night" ? 0.55 : 0.32} />
+                )}
+                <RealisticCutout id={id} x={pos.x} y={pos.y} lighting={lighting} anchor="bottom" align="center" />
+              </>
             )}
             {!hanging && !windowed && !realisticCutout(id) && shelf && (
               <g transform={`translate(${pos.x} ${pos.y}) scale(1.45) translate(${-pos.x} ${-pos.y})`}>
@@ -1188,8 +1196,70 @@ export const TrinketArt = memo(function TrinketArt({
   );
 });
 
-export function ShelfCase({ uid, shelf, shelfStyle = "oak" }: { uid: string; shelf: { color: string; edge: string; grain: string; recess: string }; shelfStyle?: string }) {
+function woodFill(uid: string, wood: string | null, shelf: { color: string }): string {
+  return wood ? `url(#${uid}-woodtex)` : shelf.color;
+}
+
+function ladderSpan(y: number): { left: number; right: number } {
+  const t = Math.min(1, Math.max(0, (y - 150) / 400));
+  return { left: 78 - t * 54, right: 312 + t * 54 };
+}
+
+export function ShelfCase({ uid, shelf, shelfStyle = "oak", shelfShape: shapeId = "classic" }: { uid: string; shelf: { color: string; edge: string; grain: string; recess: string }; shelfStyle?: string; shelfShape?: string }) {
   const wood = woodTexture(shelfStyle);
+  const fill = woodFill(uid, wood, shelf);
+  const shape = shelfShape(shapeId);
+  const geom = shelfGeometry(shape);
+
+  if (shape === "floating") {
+    return <g />;
+  }
+
+  if (shape === "ladder") {
+    const top = ladderSpan(geom.caseTop);
+    const bot = ladderSpan(geom.caseBottom);
+    return (
+      <g>
+        <polygon points={`${top.left}, ${geom.caseTop} ${top.right}, ${geom.caseTop} ${bot.right}, ${geom.caseBottom} ${bot.left}, ${geom.caseBottom}`} fill={wood ? `url(#${uid}-woodtex-back)` : shelf.recess} />
+        <polygon points={`${top.left}, ${geom.caseTop} ${top.right}, ${geom.caseTop} ${bot.right}, ${geom.caseBottom} ${bot.left}, ${geom.caseBottom}`} fill="rgba(18,10,6,0.34)" />
+        <polygon points={`${top.left - 10}, ${geom.caseTop - 8} ${top.left + 4}, ${geom.caseTop - 8} ${bot.left + 4}, ${geom.caseBottom + 6} ${bot.left - 12}, ${geom.caseBottom + 6}`} fill={fill} />
+        <polygon points={`${top.right - 4}, ${geom.caseTop - 8} ${top.right + 10}, ${geom.caseTop - 8} ${bot.right + 12}, ${geom.caseBottom + 6} ${bot.right - 4}, ${geom.caseBottom + 6}`} fill={fill} />
+        <polygon points={`${top.left - 10}, ${geom.caseTop - 8} ${top.left - 6}, ${geom.caseTop - 8} ${bot.left - 8}, ${geom.caseBottom + 6} ${bot.left - 12}, ${geom.caseBottom + 6}`} fill="rgba(255,236,200,0.22)" />
+      </g>
+    );
+  }
+
+  if (shape === "arched") {
+    return (
+      <g>
+        <path d={`M18 ${geom.caseBottom} V188 Q18 118 195 108 Q372 118 372 188 V${geom.caseBottom} Z`} fill={fill} />
+        <path d={`M30 ${geom.caseBottom - 8} V196 Q30 136 195 126 Q360 136 360 196 V${geom.caseBottom - 8} Z`} fill={wood ? `url(#${uid}-woodtex-back)` : shelf.recess} />
+        <path d={`M30 ${geom.caseBottom - 8} V196 Q30 136 195 126 Q360 136 360 196 V${geom.caseBottom - 8} Z`} fill="rgba(18,10,6,0.36)" />
+        <path d={`M30 ${geom.caseBottom - 8} V196 Q30 136 195 126 Q360 136 360 196 V${geom.caseBottom - 8} Z`} fill={`url(#${uid}-bay-side)`} />
+        {[geom.row0 - 16, geom.row1 - 16, geom.ledge - 16].map((y) => (
+          <rect key={y} x="30" y={y} width="330" height="16" fill={`url(#${uid}-bay-lip)`} />
+        ))}
+        <path d="M22 188 Q22 124 195 112 Q368 124 368 188" fill="none" stroke="rgba(255,236,200,0.28)" strokeWidth="3" />
+      </g>
+    );
+  }
+
+  if (shape === "cube") {
+    return (
+      <g>
+        <rect x="8" y="154" width="374" height="396" rx="3" fill={fill} />
+        <rect x="18" y="166" width="122" height="372" fill={wood ? `url(#${uid}-woodtex-back)` : shelf.recess} />
+        <rect x="150" y="166" width="222" height="372" fill={wood ? `url(#${uid}-woodtex-back)` : shelf.recess} />
+        <rect x="18" y="166" width="122" height="372" fill="rgba(18,10,6,0.34)" />
+        <rect x="150" y="166" width="222" height="372" fill="rgba(18,10,6,0.34)" />
+        <rect x="140" y="154" width="12" height="396" fill={fill} />
+        <rect x="8" y="154" width="374" height="12" fill={fill} />
+        <rect x="8" y="542" width="374" height="10" fill={fill} />
+        <rect x="8" y="154" width="3" height="396" fill="rgba(255,236,200,0.2)" />
+      </g>
+    );
+  }
+
   if (!wood) {
     return (
       <g>
@@ -1230,8 +1300,62 @@ export function ShelfCase({ uid, shelf, shelfStyle = "oak" }: { uid: string; she
   );
 }
 
-export function ShelfBoard({ uid, y, shelf, shelfStyle = "oak" }: { uid: string; y: number; shelf: { color: string; edge: string; grain: string }; shelfStyle?: string }) {
+export function ShelfBoard({ uid, y, shelf, shelfStyle = "oak", shelfShape: shapeId = "classic" }: { uid: string; y: number; shelf: { color: string; edge: string; grain: string }; shelfStyle?: string; shelfShape?: string }) {
   const wood = woodTexture(shelfStyle);
+  const fill = woodFill(uid, wood, shelf);
+  const shape = shelfShape(shapeId);
+  const geom = shelfGeometry(shape);
+  if (shape === "floating") {
+    return (
+      <g>
+        <rect x="20" y={y + 16} width="350" height="12" fill="rgba(20,12,8,0.32)" />
+        <rect x="16" y={y - 4} width="358" height="20" rx="1.4" fill={fill} />
+        <rect x="16" y={y - 4} width="358" height="4" fill="rgba(255,236,200,0.34)" />
+        <rect x="16" y={y + 12} width="358" height="4" fill="rgba(40,22,10,0.38)" />
+      </g>
+    );
+  }
+  if (shape === "ladder") {
+    const span = ladderSpan(y);
+    return (
+      <g>
+        <rect x={span.left} y={y + 12} width={span.right - span.left} height="10" fill="rgba(20,12,8,0.3)" />
+        <rect x={span.left - 4} y={y} width={span.right - span.left + 8} height="14" rx="1.2" fill={fill} />
+        <rect x={span.left - 4} y={y} width={span.right - span.left + 8} height="3.2" fill="rgba(255,236,200,0.34)" />
+      </g>
+    );
+  }
+  if (shape === "arched") {
+    return (
+      <g>
+        <rect x="32" y={y - 18} width="326" height="18" fill={`url(#${uid}-bay-lip)`} />
+        <rect x="30" y={y + 12} width="330" height="10" fill="rgba(20,12,8,0.34)" />
+        <rect x="28" y={y} width="334" height="14" rx="1.2" fill={fill} />
+        <rect x="28" y={y} width="334" height="3.2" fill="rgba(255,236,200,0.34)" />
+      </g>
+    );
+  }
+  if (shape === "cube") {
+    if (y >= geom.ledge - 1) {
+      return (
+        <g>
+          <rect x="16" y={y} width="358" height="14" rx="1.2" fill={fill} />
+          <rect x="16" y={y} width="358" height="3.2" fill="rgba(255,236,200,0.34)" />
+          <rect x="16" y={y + 12} width="358" height="8" fill="rgba(20,12,8,0.28)" />
+        </g>
+      );
+    }
+    return (
+      <g>
+        <rect x="18" y={y} width="122" height="12" fill={fill} />
+        <rect x="150" y={y} width="222" height="12" fill={fill} />
+        <rect x="18" y={y} width="122" height="3" fill="rgba(255,236,200,0.3)" />
+        <rect x="150" y={y} width="222" height="3" fill="rgba(255,236,200,0.3)" />
+        <rect x="18" y={y + 12} width="122" height="8" fill="rgba(20,12,8,0.28)" />
+        <rect x="150" y={y + 12} width="222" height="8" fill="rgba(20,12,8,0.28)" />
+      </g>
+    );
+  }
   if (!wood) {
     return (
       <g>

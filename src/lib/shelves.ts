@@ -3,6 +3,7 @@ import { refreshUnlocks } from "./milestones";
 import { ownedPackItems, assertCanAddRoom } from "./billing-state";
 import { templateById, TRINKETS } from "./rooms";
 import { sanitizeDecorLayout, type DecorLayout } from "./decor-layout";
+import { isShelfShape, shelfShape } from "./shelf-geometry";
 
 export type ShelfView = {
   id: string;
@@ -20,6 +21,7 @@ export type RoomView = {
   windowView: string;
   lighting: string;
   shelfStyle: string;
+  shelfShape: string;
   rug: string;
   lamp: string;
   plants: string;
@@ -78,6 +80,7 @@ export async function listRooms(userId: string): Promise<RoomView[]> {
     window_view: string;
     lighting: string;
     shelf_style: string;
+    shelf_shape?: string;
     rug: string;
     lamp: string;
     plants: string;
@@ -100,6 +103,7 @@ export async function listRooms(userId: string): Promise<RoomView[]> {
       windowView: room.window_view,
       lighting: room.lighting,
       shelfStyle: room.shelf_style,
+      shelfShape: shelfShape(room.shelf_shape),
       rug: room.rug,
       lamp: room.lamp,
       plants: room.plants,
@@ -131,6 +135,7 @@ export async function updateRoom(userId: string, roomId: string, patch: Record<s
     windowView: "window_view",
     lighting: "lighting",
     shelfStyle: "shelf_style",
+    shelfShape: "shelf_shape",
     rug: "rug",
     lamp: "lamp",
     plants: "plants",
@@ -140,6 +145,7 @@ export async function updateRoom(userId: string, roomId: string, patch: Record<s
   for (const [key, column] of Object.entries(fields)) {
     const value = patch[key];
     if (typeof value === "string") {
+      if (key === "shelfShape" && !isShelfShape(value)) continue;
       await query(`UPDATE rooms SET ${column} = ? WHERE id = ? AND user_id = ?`, [value.slice(0, 40), roomId, userId]);
     }
   }
@@ -147,7 +153,7 @@ export async function updateRoom(userId: string, roomId: string, patch: Record<s
     const unlocked = await query<{ trinket_id: string }>("SELECT trinket_id FROM unlocks WHERE user_id = ?", [userId]);
     const packItems = await ownedPackItems(userId);
     const allowed = new Set([...TRINKETS.filter((item) => item.core).map((item) => item.id), ...unlocked.map((item) => item.trinket_id), ...packItems]);
-    const next = patch.trinkets.filter((id) => allowed.has(id)).slice(0, 12);
+    const next = patch.trinkets.filter((id) => allowed.has(id)).slice(0, 20);
     await query("UPDATE rooms SET trinkets = ? WHERE id = ? AND user_id = ?", [JSON.stringify(next), roomId, userId]);
   }
   if ("decorLayout" in patch) {
@@ -224,6 +230,58 @@ export async function placeBook(userId: string, itemId: string, shelfId: string,
     );
   }
   await refreshUnlocks(userId);
+}
+
+export type ShelfPlacementNotice = {
+  placed: boolean;
+  roomId: string | null;
+  roomName: string | null;
+  shelfLabel: string | null;
+  message: string;
+};
+
+export async function shelveOwnedBook(userId: string, itemId: string, roomId?: string | null): Promise<ShelfPlacementNotice> {
+  const existing = await queryOne<{ shelf_id: string; room_id: string; room_name: string; kind: string; sort_order: number }>(
+    `SELECT placements.shelf_id, rooms.id AS room_id, rooms.name AS room_name, shelves.kind, shelves.sort_order
+     FROM placements
+     JOIN shelves ON shelves.id = placements.shelf_id
+     JOIN rooms ON rooms.id = shelves.room_id
+     WHERE placements.library_item_id = ? AND placements.user_id = ?`,
+    [itemId, userId],
+  );
+  if (existing) {
+    const shelfLabel = existing.kind === "ledge" ? "Display ledge" : `Shelf ${existing.sort_order === 1 ? 1 : 2}`;
+    return {
+      placed: true,
+      roomId: existing.room_id,
+      roomName: existing.room_name,
+      shelfLabel,
+      message: `Already on ${existing.room_name} — ${shelfLabel}`,
+    };
+  }
+
+  const rooms = await query<{ id: string; name: string }>(
+    "SELECT id, name FROM rooms WHERE user_id = ? ORDER BY sort_order, created_at",
+    [userId],
+  );
+  const room = rooms.find((item) => item.id === roomId) ?? rooms[0];
+  if (!room) {
+    return { placed: false, roomId: null, roomName: null, shelfLabel: null, message: "Saved to Unplaced Books" };
+  }
+  const slot = await firstOpenSlot(userId, room.id);
+  if (!slot) {
+    return { placed: false, roomId: room.id, roomName: room.name, shelfLabel: null, message: "Saved to Unplaced Books" };
+  }
+  await placeBook(userId, itemId, slot.shelfId, slot.slotIndex, slot.faceOut);
+  const shelf = await queryOne<{ kind: string; sort_order: number }>("SELECT kind, sort_order FROM shelves WHERE id = ?", [slot.shelfId]);
+  const shelfLabel = shelf?.kind === "ledge" ? "Display ledge" : `Shelf ${shelf?.sort_order === 1 ? 1 : 2}`;
+  return {
+    placed: true,
+    roomId: room.id,
+    roomName: room.name,
+    shelfLabel,
+    message: `Added to ${room.name} — ${shelfLabel}`,
+  };
 }
 
 export async function firstOpenSlot(userId: string, roomId: string): Promise<{ shelfId: string; slotIndex: number; faceOut: boolean } | null> {

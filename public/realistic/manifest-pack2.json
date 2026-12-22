@@ -1,0 +1,329 @@
+{
+  "name": "Bookdrift realistic asset pack 2",
+  "version": 2,
+  "basePath": "/realistic/",
+  "notes": "Transparent WebP cutouts, straight-on studio product shots (rugs at low floor perspective), trimmed with 4px padding. Shelf items 320px tall; floor lamps/plants, rugs and garlands 512px max dimension. WebP quality 86. Unpack alongside Pack 1 into public/realistic/.",
+  "stillNotCovered": {
+    "holidayPacks": [
+      "pine-garland",
+      "glow-snowglobe (snow globe; reuse Pack 1 trinket-snowglobe.webp)",
+      "knit-throw",
+      "harvest-moon (wall window)",
+      "garden-window (wall window)"
+    ]
+  },
+  "files": [
+    {
+      "file": "/realistic/winter-wreath.webp",
+      "width": 308,
+      "height": 328,
+      "bytes": 42308,
+      "category": "holiday-winter",
+      "placement": "shelf",
+      "transparent": true,
+      "bookdriftIds": [
+        "hearth-wreath"
+      ],
+      "description": "Lush evergreen pine wreath with crimson velvet bow and pinecones"
+    },
+    {
+      "file": "/realistic/winter-cocoa.webp",
+      "width": 302,
+      "height": 328,
+      "bytes": 19732,
+      "category": "holiday-winter",
+      "placement": "shelf",
+      "transparent": true,
+      "bookdriftIds": [
+        "cocoa-mug"
+      ],
+      "description": "Glazed green ceramic mug of hot cocoa with toasted marshmallows and cinnamon stick"
+    },
+    {
+      "file": "/realistic/winter-tree.webp",
+      "width": 159,
+      "height": 328,
+      "bytes": 22132,
+      "category": "holiday-winter",
+      "placement": "shelf",
+      "transparent": true,
+      "bookdriftIds": [
+        "twinkle-lights"
+      ],
+      "description": "Frosted miniature spruce in aged brass pot with warm fairy lights (tabletop tree; app currently treats twinkle-lights as hanging)"
+    },
+    {
+      "file": "/realistic/winter-lantern.webp",
+      "width": 268,
+      "height": 328,
+      "bytes": 19282,
+      "category": "holiday-winter",
+      "placement": "shelf",
+      "transparent": true,
+      "bookdriftIds": [
+        "crystal-snow-lantern"
+      ],
+      "description": "Antique brass and frosted glass winter lantern with glowing candle and snow-dusted pine sprigs. Suggested for crystal-snow-lantern; NOT for glow-snowglobe, which is a snow globe (Pack 1 trinket-snowglobe.webp can be reused)"
+    },
+    {
+      "file": "/realistic/halloween-pumpkins.webp",
+      "width": 573,
+      "height": 328,
+      "bytes": 35904,
+      "category": "holiday-halloween",
+      "placement": "shelf",
+      "transparent": true,
+      "bookdriftIds": [
+        "velvet-pumpkins"
+      ],
+      "description": "Trio of cream, burnt-orange and sage velvet pumpkins with gilded stems"
+    },
+    {
+      "file": "/realistic/halloween-tapers.webp",
+      "width": 157,
+      "height": 328,
+      "bytes": 10470,
+      "category": "holiday-halloween",
+      "placement": "shelf",
+      "transparent": true,
+      "bookdriftIds": [
+        "black-tapers"
+      ],
+      "description": "Pair of matte black taper candles in antique brass candlesticks, lit"
+    },
+    {
+      "file": "/realistic/halloween-ravens.webp",
+      "width": 351,
+      "height": 328,
+      "bytes": 14412,
+      "category": "holiday-halloween",
+      "placement": "shelf",
+      "transparent": true,
+      "bookdriftIds": [
+        "raven-bookends"
+      ],
+      "description": "Matte-black sculpted raven bookend with carved feather detail"
+    },
+    {
+      "file": "/realistic/halloween-lantern.webp",
+      "width": 152,
+      "height": 328,
+      "bytes": 14660,
+      "category": "holiday-halloween",
+      "placement": "shelf",
+      "transparent": true,
+      "bookdriftIds": [
+        "cobweb-lantern"
+      ],
+      "description": "Ornate black wrought-iron gothic lantern with warm amber candle. For cobweb-lantern; NOT for harvest-moon, which is a wall window (WINDOW_TRINKET_IDS)"
+    },
+    {
+      "file": "/realistic/autumn-garland.webp",
+      "width": 520,
+      "height": 211,
+      "bytes": 33266,
+      "category": "holiday-autumn",
+      "placement": "hanging",
+      "transparent": true,
+      "bookdriftIds": [
+        "maple-garland"
+      ],
+      "description": "Hanging garland of autumn maple and oak leaves in rust, amber and gold"
+    },
+    {
+      "file": "/realistic/autumn-cider.webp",
+      "width": 338,
+      "height": 328,
+      "bytes": 28620,
+      "category": "holiday-autumn",
+      "placement": "shelf",
+      "transparent": true,
+      "bookdriftIds": [
+        "cider-mug"
+      ],
+      "description": "Speckled stoneware mug of spiced cider with cinnamon stick and star anise"
+    },
+    {
+      "file": "/realistic/autumn-acorn-lamp.webp",
+      "width": 165,
+      "height": 328,
+      "bytes": 15336,
+      "category": "holiday-autumn",
+      "placement": "shelf",
+      "transparent": true,
+      "bookdriftIds": [
+        "acorn-lamp"
+      ],
+      "description": "Amber ribbed glass acorn table lamp on brushed brass base, lit"
+    },
+    {
+      "file": "/realistic/spring-blossom.webp",
+      "width": 305,
+      "height": 328,
+      "bytes": 31768,
+      "category": "holiday-spring",
+      "placement": "shelf",
+      "transparent": true,
+      "bookdriftIds": [
+        "blossom-branch"
+      ],
+      "description": "Pink cherry blossom branches in a cream glazed ceramic pitcher (app currently lists blossom-branch as hanging)"
+    },
+    {
+      "file": "/realistic/spring-vase.webp",
+      "width": 308,
+      "height": 328,
+      "bytes": 27786,
+      "category": "holiday-spring",
+      "placement": "shelf",
+      "transparent": true,
+      "bookdriftIds": [
+        "pastel-vase"
+      ],
+      "description": "Pastel blush and sage fluted vase with pink peonies and tulips"
+    },
+    {
+      "file": "/realistic/spring-press.webp",
+      "width": 394,
+      "height": 328,
+      "bytes": 32300,
+      "category": "holiday-spring",
+      "placement": "shelf",
+      "transparent": true,
+      "bookdriftIds": [
+        "botanical-press"
+      ],
+      "description": "Walnut botanical flower press with brass wingnuts and pressed wildflowers"
+    },
+    {
+      "file": "/realistic/rug-kilim.webp",
+      "width": 520,
+      "height": 170,
+      "bytes": 39066,
+      "category": "rug",
+      "placement": "floor",
+      "transparent": true,
+      "bookdriftIds": [
+        "kilim"
+      ],
+      "description": "Vintage Persian kilim rectangular rug, terracotta/navy/cream, low floor perspective"
+    },
+    {
+      "file": "/realistic/rug-linen.webp",
+      "width": 520,
+      "height": 277,
+      "bytes": 60914,
+      "category": "rug",
+      "placement": "floor",
+      "transparent": true,
+      "bookdriftIds": [
+        "linen"
+      ],
+      "description": "Braided jute and oatmeal oval rug, low floor perspective"
+    },
+    {
+      "file": "/realistic/rug-sage.webp",
+      "width": 520,
+      "height": 204,
+      "bytes": 35080,
+      "category": "rug",
+      "placement": "floor",
+      "transparent": true,
+      "bookdriftIds": [
+        "sage-plush"
+      ],
+      "description": "Plush sage-green Moroccan wool rug with cream diamond lattice, low floor perspective (new rug option)"
+    },
+    {
+      "file": "/realistic/plant-dried.webp",
+      "width": 268,
+      "height": 520,
+      "bytes": 37148,
+      "category": "plant",
+      "placement": "floor",
+      "transparent": true,
+      "bookdriftIds": [
+        "dried"
+      ],
+      "description": "Tall fluted terracotta vase with pampas grass and dried eucalyptus"
+    },
+    {
+      "file": "/realistic/plant-pearls.webp",
+      "width": 206,
+      "height": 328,
+      "bytes": 31880,
+      "category": "plant",
+      "placement": "shelf",
+      "transparent": true,
+      "bookdriftIds": [
+        "shelf-pearls"
+      ],
+      "description": "Trailing string-of-pearls in speckled white ceramic pot (shelf plant)"
+    },
+    {
+      "file": "/realistic/plant-fern.webp",
+      "width": 315,
+      "height": 328,
+      "bytes": 45554,
+      "category": "plant",
+      "placement": "shelf",
+      "transparent": true,
+      "bookdriftIds": [
+        "shelf-fern"
+      ],
+      "description": "Miniature Boston fern in aged brushed-brass planter (shelf plant)"
+    },
+    {
+      "file": "/realistic/trinket-globe.webp",
+      "width": 205,
+      "height": 328,
+      "bytes": 23464,
+      "category": "trinket",
+      "placement": "shelf",
+      "transparent": true,
+      "bookdriftIds": [
+        "globe"
+      ],
+      "description": "Antique brass and parchment world globe on turned walnut stand"
+    },
+    {
+      "file": "/realistic/trinket-bust.webp",
+      "width": 196,
+      "height": 328,
+      "bytes": 15576,
+      "category": "trinket",
+      "placement": "shelf",
+      "transparent": true,
+      "bookdriftIds": [
+        "bust"
+      ],
+      "description": "Classical white marble bust on plinth"
+    },
+    {
+      "file": "/realistic/trinket-vinyl.webp",
+      "width": 596,
+      "height": 328,
+      "bytes": 29494,
+      "category": "trinket",
+      "placement": "shelf",
+      "transparent": true,
+      "bookdriftIds": [
+        "vinyl"
+      ],
+      "description": "Retro walnut turntable with black vinyl LP"
+    },
+    {
+      "file": "/realistic/lamp-paper.webp",
+      "width": 208,
+      "height": 520,
+      "bytes": 19098,
+      "category": "lamp",
+      "placement": "floor",
+      "transparent": true,
+      "bookdriftIds": [
+        "paper"
+      ],
+      "description": "Noguchi-style Akari rice-paper floor lamp on thin black wire legs, glowing"
+    }
+  ]
+}

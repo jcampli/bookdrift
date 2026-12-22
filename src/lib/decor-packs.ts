@@ -3,7 +3,7 @@ export const DECOR_PACKS = [
     id: "pack_winter_holiday",
     name: "Winter & Christmas Cozy Pack",
     price: "$1.99",
-    blurb: "Pine garland, snow globe, hearth wreath, cocoa, and twinkle lights.",
+    blurb: "Pine garland, snow globe, hearth wreath, cocoa, and a frosted mini spruce.",
     items: ["pine-garland", "glow-snowglobe", "hearth-wreath", "cocoa-mug", "twinkle-lights"],
   },
   {

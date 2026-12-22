@@ -4,6 +4,7 @@ import { assertSameOrigin, errorResponse, json, readJson } from "@/lib/http";
 import { cleanTropes, isPageTabs, isSprayedEdge } from "@/lib/flair";
 import { editionsForWork, getLibraryItem, updateLibraryItem } from "@/lib/library";
 import { listQuotes } from "@/lib/quotes";
+import { shelveOwnedBook } from "@/lib/shelves";
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
   try {
@@ -49,6 +50,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       loanedTo?: string;
       loanedAt?: string | null;
       reread?: boolean;
+      roomId?: string;
+      placeOwned?: boolean;
     }>(request);
     if (body.sprayedEdge && !isSprayedEdge(body.sprayedEdge)) return json({ error: "Unknown sprayed edge." }, 400);
     if (body.pageTabs && !isPageTabs(body.pageTabs)) return json({ error: "Unknown page tabs." }, 400);
@@ -57,7 +60,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       tropes: body.tropes ? cleanTropes(body.tropes) : undefined,
       reflection: body.reflection?.slice(0, 800),
     });
-    return json({ book });
+    const placement = body.placeOwned && book.owned ? await shelveOwnedBook(user.id, id, body.roomId) : null;
+    const placedBook = placement ? await getLibraryItem(user.id, id) : book;
+    return json({ book: placedBook ?? book, placement });
   } catch (error) {
     return errorResponse(error);
   }

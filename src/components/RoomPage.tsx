@@ -13,7 +13,8 @@ import { api, ApiError } from "./api";
 import type { BookView } from "@/lib/library";
 import type { RoomView } from "@/lib/shelves";
 import type { DecorLayout, DecorPos } from "@/lib/decor-layout";
-import { ARTS, LAMPS, PLANTS, RUGS, SHELVES, TEMPLATES, TRINKETS, WALLS, WINDOWS } from "@/lib/rooms";
+import { ARTS, LAMPS, PLANTS, RUGS, SHELF_PLANTS, SHELVES, TEMPLATES, TRINKETS, WALLS, WINDOWS } from "@/lib/rooms";
+import { SHELF_SHAPES } from "@/lib/shelf-geometry";
 import { AddBookSheet } from "./AddBookSheet";
 import { DecorShop } from "./DecorShop";
 import { PlusModal, type BillingState } from "./PlusModal";
@@ -33,6 +34,7 @@ function applyRoomPatch(room: RoomView, patch: Record<string, unknown>): RoomVie
     ...(typeof patch.windowView === "string" ? { windowView: patch.windowView } : {}),
     ...(typeof patch.lighting === "string" ? { lighting: patch.lighting } : {}),
     ...(typeof patch.shelfStyle === "string" ? { shelfStyle: patch.shelfStyle } : {}),
+    ...(typeof patch.shelfShape === "string" ? { shelfShape: patch.shelfShape } : {}),
     ...(typeof patch.rug === "string" ? { rug: patch.rug } : {}),
     ...(typeof patch.lamp === "string" ? { lamp: patch.lamp } : {}),
     ...(typeof patch.plants === "string" ? { plants: patch.plants } : {}),
@@ -71,7 +73,11 @@ export function RoomPage() {
     setBooks(data.books);
     setTrinkets(data.trinkets);
     setBilling(data.billing);
-    setRoomId((current) => current && data.rooms.some((room) => room.id === current) ? current : data.rooms[0]?.id ?? null);
+    setRoomId((current) => {
+      const next = current && data.rooms.some((room) => room.id === current) ? current : data.rooms[0]?.id ?? null;
+      if (next && typeof window !== "undefined") window.sessionStorage.setItem("bookdrift-room", next);
+      return next;
+    });
   }, []);
 
   useEffect(() => {
@@ -186,7 +192,10 @@ export function RoomPage() {
         <div className="shelf-toolbar">
           <div className="room-tabs" role="tablist" aria-label="Rooms">
             {rooms.map((item) => (
-              <button key={item.id} className={`room-pill ${item.id === room?.id ? "on" : ""}`} onClick={() => setRoomId(item.id)}>{item.name}</button>
+              <button key={item.id} className={`room-pill ${item.id === room?.id ? "on" : ""}`} onClick={() => {
+                setRoomId(item.id);
+                window.sessionStorage.setItem("bookdrift-room", item.id);
+              }}>{item.name}</button>
             ))}
             <button className="icon-btn" aria-label="New room" onClick={() => { setRoomName(""); setPanel("new"); }}>+</button>
             {room && (
@@ -286,17 +295,33 @@ export function RoomPage() {
           <PreviewZone label="Window" kind="window" value={room.windowView} options={WINDOWS} onPick={(windowView) => patchRoom({ windowView })} />
           <Zone label="Light" value={room.lighting} options={LIGHTING} onPick={(lighting) => patchRoom({ lighting })} />
           <Zone label="Shelves" value={room.shelfStyle} options={SHELVES} onPick={(shelfStyle) => patchRoom({ shelfStyle })} />
+          <Zone label="Shelf Shape" value={room.shelfShape || "classic"} options={SHELF_SHAPES.map((item) => ({ id: item.id, name: item.name }))} onPick={(shelfShape) => patchRoom({ shelfShape })} />
           <PreviewZone label="Rug" kind="rug" value={room.rug} options={RUGS} onPick={(rug) => patchRoom({ rug })} />
           <PreviewZone label="Lamp" kind="lamp" value={room.lamp} options={LAMPS} onPick={(lamp) => patchRoom({ lamp })} />
-          <PreviewZone label="Plants" kind="plant" value={room.plants} options={PLANTS} onPick={(plants) => patchRoom({ plants })} />
+          <PreviewZone label="Floor plants" kind="plant" value={room.plants} options={PLANTS} onPick={(plants) => patchRoom({ plants })} />
           <PreviewZone label="Pictures" kind="art" value={room.art} options={ARTS} onPick={(art) => patchRoom({ art })} />
           <div className="toolbar-row" style={{ marginBottom: 12 }}>
             <button className="quiet-btn" onClick={() => patchRoom({ decorLayout: {} })}>Reset decor positions</button>
             <button className="quiet-btn" onClick={() => setPanel("shop")}>Decor Shop</button>
           </div>
+          <p className="muted">Shelf Plants</p>
+          <div className="decor-grid">
+            {SHELF_PLANTS.map((item) => {
+              const on = room.trinkets.includes(item.id);
+              return (
+                <button key={item.id} className={`decor-card ${on ? "on" : ""}`} onClick={() => {
+                  const next = on ? room.trinkets.filter((id) => id !== item.id) : [...room.trinkets, item.id];
+                  patchRoom({ trinkets: next });
+                }}>
+                  <DecorThumb kind="trinket" id={item.id} />
+                  <span>{item.name}</span>
+                </button>
+              );
+            })}
+          </div>
           <p className="muted">Shelf objects</p>
           <div className="decor-grid">
-            {TRINKETS.filter((item) => item.core || trinkets.find((trinket) => trinket.id === item.id)?.unlocked || billing?.packs.includes(packFor(item.id)) || billing?.plus && item.unlock?.includes("Pack")).map((item) => {
+            {TRINKETS.filter((item) => !item.id.startsWith("shelf-") && (item.core || trinkets.find((trinket) => trinket.id === item.id)?.unlocked || billing?.packs.includes(packFor(item.id)) || billing?.plus && item.unlock?.includes("Pack"))).map((item) => {
               const on = room.trinkets.includes(item.id);
               return (
                 <button key={item.id} className={`decor-card ${on ? "on" : ""}`} onClick={() => {

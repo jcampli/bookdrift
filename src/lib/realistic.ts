@@ -20,19 +20,47 @@ const CUTOUTS: Record<string, RealisticCutout> = {
   mug: { src: `${REALISTIC_BASE}/trinket-mug.webp`, width: 36, height: 32 },
   candle: { src: `${REALISTIC_BASE}/trinket-candle.webp`, width: 26, height: 36 },
   snowglobe: { src: `${REALISTIC_BASE}/trinket-snowglobe.webp`, width: 28, height: 38 },
+  "glow-snowglobe": { src: `${REALISTIC_BASE}/trinket-snowglobe.webp`, width: 30, height: 40 },
   bookends: { src: `${REALISTIC_BASE}/trinket-bookends.webp`, width: 50, height: 40 },
   "first-spine": { src: `${REALISTIC_BASE}/trinket-bookends.webp`, width: 44, height: 36 },
   stack: { src: `${REALISTIC_BASE}/trinket-stack.webp`, width: 48, height: 34 },
   cat: { src: `${REALISTIC_BASE}/trinket-cat.webp`, width: 26, height: 44 },
   hourglass: { src: `${REALISTIC_BASE}/trinket-hourglass.webp`, width: 22, height: 40 },
   clock: { src: `${REALISTIC_BASE}/trinket-clock.webp`, width: 26, height: 40 },
+  globe: { src: `${REALISTIC_BASE}/trinket-globe.webp`, width: 28, height: 44 },
+  bust: { src: `${REALISTIC_BASE}/trinket-bust.webp`, width: 26, height: 44 },
+  vinyl: { src: `${REALISTIC_BASE}/trinket-vinyl.webp`, width: 64, height: 36 },
   garland: { src: `${REALISTIC_BASE}/hang-garland.webp`, width: 268, height: 48 },
+  "pine-garland": { src: `${REALISTIC_BASE}/hang-garland.webp`, width: 268, height: 48 },
+  "maple-garland": { src: `${REALISTIC_BASE}/autumn-garland.webp`, width: 268, height: 52 },
+  "hearth-wreath": { src: `${REALISTIC_BASE}/winter-wreath.webp`, width: 42, height: 44 },
+  "cocoa-mug": { src: `${REALISTIC_BASE}/winter-cocoa.webp`, width: 36, height: 40 },
+  "twinkle-lights": { src: `${REALISTIC_BASE}/winter-tree.webp`, width: 28, height: 56 },
+  "crystal-snow-lantern": { src: `${REALISTIC_BASE}/winter-lantern.webp`, width: 34, height: 42 },
+  "velvet-pumpkins": { src: `${REALISTIC_BASE}/halloween-pumpkins.webp`, width: 62, height: 36 },
+  "black-tapers": { src: `${REALISTIC_BASE}/halloween-tapers.webp`, width: 22, height: 46 },
+  "raven-bookends": { src: `${REALISTIC_BASE}/halloween-ravens.webp`, width: 46, height: 42 },
+  "cobweb-lantern": { src: `${REALISTIC_BASE}/halloween-lantern.webp`, width: 22, height: 46 },
+  "cider-mug": { src: `${REALISTIC_BASE}/autumn-cider.webp`, width: 38, height: 38 },
+  "acorn-lamp": { src: `${REALISTIC_BASE}/autumn-acorn-lamp.webp`, width: 24, height: 48 },
+  "blossom-branch": { src: `${REALISTIC_BASE}/spring-blossom.webp`, width: 40, height: 44 },
+  "pastel-vase": { src: `${REALISTIC_BASE}/spring-vase.webp`, width: 40, height: 42 },
+  "botanical-press": { src: `${REALISTIC_BASE}/spring-press.webp`, width: 52, height: 42 },
   monstera: { src: `${REALISTIC_BASE}/plant-monstera.webp`, width: 78, height: 90 },
   pothos: { src: `${REALISTIC_BASE}/plant-pothos.webp`, width: 72, height: 96 },
   succulent: { src: `${REALISTIC_BASE}/plant-succulent.webp`, width: 52, height: 68 },
+  dried: { src: `${REALISTIC_BASE}/plant-dried.webp`, width: 52, height: 100 },
+  "shelf-pearls": { src: `${REALISTIC_BASE}/plant-pearls.webp`, width: 32, height: 50 },
+  "shelf-fern": { src: `${REALISTIC_BASE}/plant-fern.webp`, width: 42, height: 44 },
+  "shelf-pothos": { src: `${REALISTIC_BASE}/plant-pothos.webp`, width: 40, height: 54 },
+  "shelf-succulent": { src: `${REALISTIC_BASE}/plant-succulent.webp`, width: 34, height: 44 },
   brass: { src: `${REALISTIC_BASE}/lamp-brass.webp`, width: 74, height: 122 },
   ceramic: { src: `${REALISTIC_BASE}/lamp-ceramic.webp`, width: 50, height: 84 },
+  paper: { src: `${REALISTIC_BASE}/lamp-paper.webp`, width: 44, height: 110 },
   wool: { src: `${REALISTIC_BASE}/rug-wool.webp`, width: 228, height: 68 },
+  kilim: { src: `${REALISTIC_BASE}/rug-kilim.webp`, width: 228, height: 74 },
+  linen: { src: `${REALISTIC_BASE}/rug-linen.webp`, width: 220, height: 78 },
+  "sage-plush": { src: `${REALISTIC_BASE}/rug-sage.webp`, width: 228, height: 78 },
   botanical: { src: `${REALISTIC_BASE}/art-botanical.webp`, width: 76, height: 100 },
   starry: { src: `${REALISTIC_BASE}/art-starry.webp`, width: 80, height: 98 },
 };
@@ -54,7 +82,7 @@ export function contactShadow(lighting: string): string {
 export function lampGlowPoint(kind: string, pos: { x: number; y: number }): { x: number; y: number } {
   if (kind === "brass") return { x: pos.x + 16, y: pos.y - 98 };
   if (kind === "ceramic") return { x: pos.x, y: pos.y - 62 };
-  if (kind === "paper") return { x: pos.x, y: pos.y - 62 };
+  if (kind === "paper") return { x: pos.x, y: pos.y - 78 };
   if (kind === "fairy") return { x: pos.x, y: pos.y + 4 };
   if (kind === "none") return { x: pos.x, y: pos.y };
   return { x: pos.x, y: pos.y - 70 };
@@ -62,5 +90,6 @@ export function lampGlowPoint(kind: string, pos: { x: number; y: number }): { x:
 
 export function candleGlowPoint(id: string, pos: { x: number; y: number }): { x: number; y: number } {
   if (id === "candle") return { x: pos.x, y: pos.y - 30 };
+  if (id === "acorn-lamp") return { x: pos.x, y: pos.y - 34 };
   return { x: pos.x + 8.5, y: pos.y - 20 };
 }

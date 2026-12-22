@@ -116,7 +116,27 @@ export const TRINKETS: Trinket[] = [
   { id: "spring", name: "Blossom cup", blurb: "A seasonal cup for March through May.", core: false, unlock: "Seasonal: spring" },
   { id: "summer", name: "Shell dish", blurb: "A seasonal shell for June through August.", core: false, unlock: "Seasonal: summer" },
   { id: "autumn", name: "Acorn weight", blurb: "A seasonal weight for September through November.", core: false, unlock: "Seasonal: autumn" },
+  { id: "pine-garland", name: "Pine garland", blurb: "Evergreen boughs for the top shelf.", core: false, unlock: "Winter & Christmas Cozy Pack" },
+  { id: "glow-snowglobe", name: "Glowing snow globe", blurb: "A lit globe with a quiet flurry.", core: false, unlock: "Winter & Christmas Cozy Pack" },
+  { id: "hearth-wreath", name: "Hearth wreath", blurb: "A crackling wreath for the ledge.", core: false, unlock: "Winter & Christmas Cozy Pack" },
+  { id: "cocoa-mug", name: "Hot cocoa mug", blurb: "A steaming mug of cocoa.", core: false, unlock: "Winter & Christmas Cozy Pack" },
+  { id: "twinkle-lights", name: "Twinkle lights", blurb: "Warm lights along the shelf.", core: false, unlock: "Winter & Christmas Cozy Pack" },
+  { id: "velvet-pumpkins", name: "Velvet pumpkins", blurb: "A pair of velvet pumpkins.", core: false, unlock: "Spooky Halloween Pack" },
+  { id: "black-tapers", name: "Black tapers", blurb: "Flickering black candles.", core: false, unlock: "Spooky Halloween Pack" },
+  { id: "raven-bookends", name: "Raven bookends", blurb: "Gothic raven ends for the row.", core: false, unlock: "Spooky Halloween Pack" },
+  { id: "harvest-moon", name: "Harvest moon window", blurb: "An autumn moon in the window.", core: false, unlock: "Spooky Halloween Pack" },
+  { id: "cobweb-lantern", name: "Cobweb lantern", blurb: "A lantern hung with cobwebs.", core: false, unlock: "Spooky Halloween Pack" },
+  { id: "maple-garland", name: "Maple garland", blurb: "Amber maple leaves along the shelf.", core: false, unlock: "Autumn Harvest Pack" },
+  { id: "cider-mug", name: "Spiced cider mug", blurb: "A warm mug of cider.", core: false, unlock: "Autumn Harvest Pack" },
+  { id: "knit-throw", name: "Knit reading throw", blurb: "A folded throw for the ledge.", core: false, unlock: "Autumn Harvest Pack" },
+  { id: "acorn-lamp", name: "Golden acorn lamp", blurb: "A small lamp with an acorn glow.", core: false, unlock: "Autumn Harvest Pack" },
+  { id: "blossom-branch", name: "Cherry blossom branch", blurb: "A branch of pale blossoms.", core: false, unlock: "Spring Bloom Pack" },
+  { id: "pastel-vase", name: "Pastel ceramic vase", blurb: "A soft vase for the ledge.", core: false, unlock: "Spring Bloom Pack" },
+  { id: "garden-window", name: "Sunlit garden window", blurb: "Garden light for the room.", core: false, unlock: "Spring Bloom Pack" },
+  { id: "botanical-press", name: "Botanical press frame", blurb: "Pressed leaves in a small frame.", core: false, unlock: "Spring Bloom Pack" },
 ];
+
+export const PACK_TRINKET_IDS = TRINKETS.filter((item) => item.unlock?.includes("Pack")).map((item) => item.id);
 
 export function templateById(id: string): RoomTemplate {
   return TEMPLATES.find((item) => item.id === id) ?? TEMPLATES[0];

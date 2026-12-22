@@ -7,6 +7,8 @@ import { AppChrome } from "./AppChrome";
 import { ShareStudio } from "./ShareStudio";
 import { api } from "./api";
 import type { BookView } from "@/lib/library";
+import { DecorShop } from "./DecorShop";
+import { PlusModal, type BillingState } from "./PlusModal";
 
 type User = {
   username: string;
@@ -36,6 +38,9 @@ export function YouPage() {
   const [message, setMessage] = useState("");
   const [share, setShare] = useState(false);
   const [goal, setGoal] = useState(30);
+  const [billing, setBilling] = useState<BillingState | null>(null);
+  const [plus, setPlus] = useState(false);
+  const [shop, setShop] = useState(false);
 
   useEffect(() => {
     api<{ user: User }>("/api/auth/me").then((data) => {
@@ -44,6 +49,7 @@ export function YouPage() {
     }).catch(() => undefined);
     api<{ stats: Stats }>("/api/stats").then((data) => setStats(data.stats)).catch(() => undefined);
     api<{ books: BookView[] }>("/api/library").then((data) => setBooks(data.books)).catch(() => undefined);
+    api<{ billing: BillingState }>("/api/billing").then((data) => setBilling(data.billing)).catch(() => undefined);
   }, []);
 
   if (!user) return <AppChrome><p>Loading…</p></AppChrome>;
@@ -74,6 +80,22 @@ export function YouPage() {
         </div>
       </div>
       <button className="chip" style={{ marginTop: 10 }} onClick={() => setShare(true)}>Share Card</button>
+      <div className="card" style={{ padding: 12, marginTop: 14 }}>
+        <strong className="serif">{billing?.plus ? "Bookdrift+" : "Free plan"}</strong>
+        <p className="muted">{billing?.plus ? "Unlimited books and every decor pack." : `${billing?.bookCount ?? books.length} / ${billing?.bookLimit ?? 25} free books`}</p>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button className="btn" onClick={() => setPlus(true)}>Bookdrift+</button>
+          <button className="chip" onClick={() => setShop(true)}>Decor Shop</button>
+          <Link href="/series" className="chip" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Series Progress</Link>
+          {billing?.previewMode && (
+            <button className="chip" onClick={async () => {
+              const data = await api<{ billing: BillingState }>("/api/billing", { method: "POST", body: JSON.stringify({ action: "reset" }) });
+              setBilling(data.billing);
+              setMessage("Reset to Free Plan.");
+            }}>Reset to Free Plan</button>
+          )}
+        </div>
+      </div>
 
       <label className="muted" style={{ display: "block", marginTop: 16 }}>Display name</label>
       <input className="field" value={user.displayName} onChange={(event) => setUser({ ...user, displayName: event.target.value })} />
@@ -114,6 +136,14 @@ export function YouPage() {
         router.replace("/login");
       }}>Sign out</button>
       {share && <ShareStudio books={books} onClose={() => setShare(false)} />}
+      {plus && billing && <PlusModal billing={billing} onClose={() => setPlus(false)} onChanged={async () => {
+        const data = await api<{ billing: BillingState }>("/api/billing");
+        setBilling(data.billing);
+      }} />}
+      {shop && billing && <DecorShop billing={billing} onClose={() => setShop(false)} onChanged={async () => {
+        const data = await api<{ billing: BillingState }>("/api/billing");
+        setBilling(data.billing);
+      }} />}
     </AppChrome>
   );
 }

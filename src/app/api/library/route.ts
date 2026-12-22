@@ -1,8 +1,9 @@
 import { requireUser } from "@/lib/auth";
 import { ensureReady } from "@/lib/boot";
 import { assertSameOrigin, errorResponse, json, readJson } from "@/lib/http";
-import { addToLibrary, listLibrary } from "@/lib/library";
+import { addToLibrary, getLibraryItem, listLibrary, updateLibraryItem } from "@/lib/library";
 import { materializeHit, type SearchHit } from "@/lib/search";
+import { firstOpenSlot, placeBook } from "@/lib/shelves";
 
 export async function GET() {
   try {
@@ -19,14 +20,38 @@ export async function POST(request: Request) {
     assertSameOrigin(request);
     await ensureReady();
     const user = await requireUser();
-    const body = await readJson<{ hit?: SearchHit; workId?: string; editionId?: string; status?: string }>(request);
+    const body = await readJson<{
+      hit?: SearchHit;
+      workId?: string;
+      editionId?: string;
+      status?: string;
+      owned?: boolean;
+      roomId?: string;
+      shelfId?: string;
+      slotIndex?: number;
+    }>(request);
+    let book;
     if (body.workId) {
-      const book = await addToLibrary(user.id, body.workId, body.editionId ?? null, body.status ?? "want_to_read");
-      return json({ book });
+      book = await addToLibrary(user.id, body.workId, body.editionId ?? null, body.status ?? "want_to_read");
+    } else if (body.hit?.title) {
+      const ids = await materializeHit(body.hit);
+      book = await addToLibrary(user.id, ids.workId, ids.editionId, body.status ?? "want_to_read");
+    } else {
+      return json({ error: "Choose a book to add." }, 400);
     }
-    if (!body.hit?.title) return json({ error: "Choose a book to add." }, 400);
-    const ids = await materializeHit(body.hit);
-    const book = await addToLibrary(user.id, ids.workId, ids.editionId, body.status ?? "want_to_read");
+    if (body.owned || body.roomId) {
+      book = await updateLibraryItem(user.id, book.itemId, {
+        owned: true,
+        status: body.status ?? book.status,
+      });
+    }
+    if (body.roomId) {
+      const slot = body.shelfId && typeof body.slotIndex === "number"
+        ? { shelfId: body.shelfId, slotIndex: body.slotIndex, faceOut: false }
+        : await firstOpenSlot(user.id, body.roomId);
+      if (slot) await placeBook(user.id, book.itemId, slot.shelfId, slot.slotIndex, slot.faceOut);
+      book = (await getLibraryItem(user.id, book.itemId)) ?? book;
+    }
     return json({ book });
   } catch (error) {
     return errorResponse(error);

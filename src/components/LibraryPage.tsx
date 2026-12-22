@@ -5,6 +5,7 @@ import { AppChrome } from "./AppChrome";
 import { api } from "./api";
 import type { BookView } from "@/lib/library";
 import { TROPES } from "@/lib/flair";
+import Link from "next/link";
 
 type Hit = {
   title: string;
@@ -60,6 +61,7 @@ export function LibraryPage() {
     <AppChrome>
       <h1 className="serif" style={{ fontWeight: 500 }}>TBR</h1>
       <p className="muted">Your reading queue, kept off the display shelf until you own or love a book.</p>
+      <Link href="/series">Series Progress</Link>
       <div style={{ display: "flex", gap: 8 }}>
         <input className="field" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search Open Library and Google Books" onKeyDown={(event) => event.key === "Enter" && search()} />
         <button className="btn" onClick={search}>Search</button>

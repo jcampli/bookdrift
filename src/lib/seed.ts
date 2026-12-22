@@ -6,7 +6,7 @@ import { fallbackPalette } from "./palette";
 import { createRoomFromTemplate } from "./shelves";
 import { refreshUnlocks } from "./milestones";
 
-const DEMO_SEED = "realism-v3c";
+const DEMO_SEED = "stage3-v1";
 
 type SeedBook = {
   key: string;
@@ -23,6 +23,9 @@ type SeedBook = {
   tropes?: string[];
   quote?: string;
   quotePage?: number;
+  seriesName?: string;
+  seriesNumber?: number;
+  seriesTotal?: number;
 };
 
 type ReaderSeed = {
@@ -75,25 +78,19 @@ const READERS: ReaderSeed[] = [
       { key: "educated", status: "finished", rating: 4.5, owned: true, loved: true, place: true, progress: 100, sprayedEdge: "gold", tropes: ["Tearjerker"] },
       { key: "pride", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100, pageTabs: "pastel", tropes: ["Enemies to Lovers", "Slow Burn"] },
       { key: "moscow", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100, sprayedEdge: "crimson", favoriteSeal: true, tropes: ["Atmospheric"] },
-      { key: "hobbit", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100, tropes: ["Found Family", "Fast-Paced"] },
-      { key: "left-hand", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100, sprayedEdge: "galaxy", tropes: ["Speculative"] },
-      { key: "dune", status: "finished", rating: 4.5, owned: true, loved: true, place: true, progress: 100, sprayedEdge: "gold", tropes: ["Speculative", "Plot Twist"] },
+      { key: "hobbit", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100, tropes: ["Found Family", "Fast-Paced"], seriesName: "Middle-earth", seriesNumber: 1, seriesTotal: 4 },
+      { key: "left-hand", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100, sprayedEdge: "galaxy", tropes: ["Speculative"], seriesName: "Hainish Cycle", seriesNumber: 1, seriesTotal: 6 },
+      { key: "dune", status: "finished", rating: 4.5, owned: true, loved: true, place: true, progress: 100, sprayedEdge: "gold", tropes: ["Speculative", "Plot Twist"], seriesName: "Dune", seriesNumber: 1, seriesTotal: 6 },
       { key: "beloved", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100, sprayedEdge: "crimson", tropes: ["Atmospheric", "Tearjerker"] },
       { key: "achilles", status: "finished", rating: 4.5, owned: true, loved: false, place: true, progress: 100, pageTabs: "berry", tropes: ["Tearjerker", "Slow Burn"] },
       { key: "station-eleven", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100, tropes: ["Atmospheric", "Speculative"] },
-      { key: "thursday", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100, tropes: ["Cozy"] },
       { key: "cerulean", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100, tropes: ["Cozy", "Found Family"] },
-      { key: "gatsby", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100, tropes: ["Atmospheric"] },
-      { key: "addie", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100, sprayedEdge: "botanical", tropes: ["Slow Burn"] },
       { key: "good-omens", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100, tropes: ["Fast-Paced"] },
-      { key: "neverwhere", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100, tropes: ["Atmospheric"] },
-      { key: "lincoln", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100, tropes: ["Plot Twist"] },
       { key: "circe", status: "reading", rating: 4.5, owned: true, loved: false, place: false, progress: 38, tropes: ["Atmospheric", "Slow Burn"], quote: "I thought once that gods are the opposite of death, but I see now they are more dead than anything, for they are unchanging.", quotePage: 121 },
       { key: "sweetgrass", status: "reading", rating: null, owned: true, loved: false, place: false, progress: 74, tropes: ["Cozy"] },
       { key: "babel", status: "want_to_read", rating: null, owned: false, loved: false, place: false, progress: 0, tropes: ["Dark Academia"] },
       { key: "hail-mary", status: "want_to_read", rating: null, owned: false, loved: false, place: false, progress: 0, tropes: ["Fast-Paced", "Speculative"] },
-      { key: "name-wind", status: "want_to_read", rating: null, owned: true, loved: false, place: false, progress: 0, tropes: ["Atmospheric"] },
-      { key: "mexican-gothic", status: "want_to_read", rating: null, owned: false, loved: false, place: false, progress: 0, tropes: ["Atmospheric"] },
+      { key: "name-wind", status: "want_to_read", rating: null, owned: true, loved: false, place: false, progress: 0, tropes: ["Atmospheric"], seriesName: "The Kingkiller Chronicle", seriesNumber: 1, seriesTotal: 3 },
     ],
     follows: ["Susanna Clarke", "Kazuo Ishiguro"],
     watches: ["Miss Lambert Steps Aboard Danger", "Modern Classic"],
@@ -327,6 +324,7 @@ async function writeBook(userId: string, entry: { workId: string; editionId: str
       ],
     );
     await writeQuote(userId, existing.id, book);
+    await writeSeries(existing.id, book);
     return existing.id;
   }
   const itemId = newId();
@@ -357,7 +355,15 @@ async function writeBook(userId: string, entry: { workId: string; editionId: str
     ],
   );
   await writeQuote(userId, itemId, book);
+  await writeSeries(itemId, book);
   return itemId;
+}
+
+async function writeSeries(itemId: string, book: SeedBook): Promise<void> {
+  await query(
+    "UPDATE library_items SET series_name = ?, series_number = ?, series_total = ? WHERE id = ?",
+    [book.seriesName ?? "", book.seriesNumber ?? null, book.seriesTotal ?? null, itemId],
+  );
 }
 
 async function writeQuote(userId: string, itemId: string, book: SeedBook): Promise<void> {
@@ -385,6 +391,14 @@ async function dressRoom(userId: string, reader: ReaderSeed): Promise<string> {
 async function applyReaderShelf(userId: string, reader: ReaderSeed, catalog: Map<string, { workId: string; editionId: string; pages: number }>): Promise<void> {
   const roomId = await dressRoom(userId, reader);
   await query("DELETE FROM placements WHERE user_id = ?", [userId]);
+  const keep = new Set(reader.books.map((book) => catalog.get(book.key)?.workId).filter((id): id is string => Boolean(id)));
+  const extras = await query<{ id: string; work_id: string }>("SELECT id, work_id FROM library_items WHERE user_id = ?", [userId]);
+  for (const extra of extras) {
+    if (!keep.has(extra.work_id)) {
+      await query("DELETE FROM quotes WHERE library_item_id = ?", [extra.id]);
+      await query("DELETE FROM library_items WHERE id = ?", [extra.id]);
+    }
+  }
   const cursor = { ledge: 0, row: 0 };
   for (const book of reader.books) {
     const entry = catalog.get(book.key);
@@ -472,8 +486,67 @@ export async function seedIfNeeded(): Promise<void> {
     if (!user) continue;
     await applyReaderShelf(user.id, reader, catalog);
   }
+  await seedSocial(catalog);
   await query(
     "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
     ["demo_seed", DEMO_SEED],
   );
+}
+
+async function seedSocial(catalog: Map<string, { workId: string; editionId: string; pages: number }>): Promise<void> {
+  const demo = await queryOne<{ id: string }>("SELECT id FROM users WHERE username = 'demo'");
+  const elena = await queryOne<{ id: string }>("SELECT id FROM users WHERE username = 'elena-vasquez'");
+  const jonah = await queryOne<{ id: string }>("SELECT id FROM users WHERE username = 'jonah-reed'");
+  if (!demo || !elena || !jonah) return;
+  const stamp = nowIso();
+  await query("INSERT INTO reader_follows (follower_id, followee_id, created_at) VALUES (?, ?, ?) ON CONFLICT(follower_id, followee_id) DO NOTHING", [demo.id, elena.id, stamp]);
+  await query("INSERT INTO reader_follows (follower_id, followee_id, created_at) VALUES (?, ?, ?) ON CONFLICT(follower_id, followee_id) DO NOTHING", [demo.id, jonah.id, stamp]);
+  const elenaRoom = await queryOne<{ id: string }>("SELECT id FROM rooms WHERE user_id = ? ORDER BY sort_order LIMIT 1", [elena.id]);
+  const demoRoom = await queryOne<{ id: string }>("SELECT id FROM rooms WHERE user_id = ? ORDER BY sort_order LIMIT 1", [demo.id]);
+  if (elenaRoom) {
+    await query("INSERT INTO room_likes (user_id, room_id, created_at) VALUES (?, ?, ?) ON CONFLICT(user_id, room_id) DO NOTHING", [demo.id, elenaRoom.id, stamp]);
+    await query("INSERT INTO room_bookmarks (user_id, room_id, created_at) VALUES (?, ?, ?) ON CONFLICT(user_id, room_id) DO NOTHING", [demo.id, elenaRoom.id, stamp]);
+  }
+  if (demoRoom) {
+    await query("INSERT INTO room_likes (user_id, room_id, created_at) VALUES (?, ?, ?) ON CONFLICT(user_id, room_id) DO NOTHING", [elena.id, demoRoom.id, stamp]);
+    await query("INSERT INTO room_likes (user_id, room_id, created_at) VALUES (?, ?, ?) ON CONFLICT(user_id, room_id) DO NOTHING", [jonah.id, demoRoom.id, stamp]);
+  }
+  await ensureBuddy(catalog.get("circe")?.workId, demo.id, [demo.id, elena.id], "Circe", [
+    { userId: demo.id, body: "The island feels kinder than I expected.", progress: 20, page: 78 },
+    { userId: elena.id, body: "Wait until the last conversation with Hermes.", progress: 72, page: 280 },
+  ]);
+  await ensureBuddy(catalog.get("sea-tranquility")?.workId, jonah.id, [demo.id, jonah.id], "Sea of Tranquility", [
+    { userId: jonah.id, body: "The first timeline shift is quiet and lovely.", progress: 40, page: 102 },
+    { userId: jonah.id, body: "The last movement changes how the opening reads.", progress: 88, page: 224 },
+  ]);
+}
+
+async function ensureBuddy(
+  workId: string | undefined,
+  hostId: string,
+  memberIds: string[],
+  title: string,
+  notes: { userId: string; body: string; progress: number; page: number }[],
+): Promise<void> {
+  if (!workId) return;
+  let read = await queryOne<{ id: string }>("SELECT id FROM buddy_reads WHERE work_id = ? AND host_id = ?", [workId, hostId]);
+  if (!read) {
+    const id = newId();
+    await query("INSERT INTO buddy_reads (id, work_id, host_id, title, created_at) VALUES (?, ?, ?, ?, ?)", [id, workId, hostId, title, nowIso()]);
+    read = { id };
+  }
+  for (const memberId of memberIds) {
+    await query(
+      "INSERT INTO buddy_read_members (buddy_read_id, user_id, joined_at) VALUES (?, ?, ?) ON CONFLICT(buddy_read_id, user_id) DO NOTHING",
+      [read.id, memberId, nowIso()],
+    );
+  }
+  const existingNotes = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM buddy_read_notes WHERE buddy_read_id = ?", [read.id]);
+  if (Number(existingNotes?.n ?? 0) > 0) return;
+  for (const note of notes) {
+    await query(
+      "INSERT INTO buddy_read_notes (id, buddy_read_id, user_id, body, progress_percent, page, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      [newId(), read.id, note.userId, note.body, note.progress, note.page, nowIso()],
+    );
+  }
 }

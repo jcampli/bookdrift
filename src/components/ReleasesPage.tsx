@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { AppChrome } from "./AppChrome";
 import { api } from "./api";
+import Link from "next/link";
+import { SeriesPanel } from "./SeriesPanel";
 
 type Release = {
   id: string;
@@ -63,6 +65,8 @@ export function ReleasesPage() {
         <button className="chip" onClick={() => act({ action: "sync" })}>Sync followed authors</button>
       </div>
       {message && <p className="muted">{message}</p>}
+      <div style={{ marginTop: 12 }}><Link href="/series">Series Progress</Link></div>
+      <div style={{ marginTop: 12 }}><SeriesPanel /></div>
 
       <div className="card" style={{ padding: 12, marginTop: 12 }}>
         <strong>Follow an author or series</strong>

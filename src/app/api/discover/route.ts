@@ -6,6 +6,8 @@ import { listLibrary, tourBook } from "@/lib/library";
 import { listQuotes } from "@/lib/quotes";
 import { recommender } from "@/lib/recommend";
 import { listRooms } from "@/lib/shelves";
+import { followingIds, roomSocial } from "@/lib/social";
+import { openBuddyReads } from "@/lib/buddy";
 
 export async function GET() {
   try {
@@ -44,23 +46,30 @@ export async function GET() {
     const readers = await query<{ id: string; username: string; display_name: string; bio: string }>(
       "SELECT id, username, display_name, bio FROM users WHERE profile_public = 1 ORDER BY display_name",
     );
+    const following = user ? await followingIds(user.id) : new Set<string>();
     const rooms = [];
     for (const reader of readers) {
       const readerRooms = await listRooms(reader.id);
       const books = await listLibrary(reader.id);
       const quotes = await listQuotes(reader.id);
+      const room = readerRooms[0] ?? null;
+      const social = room ? await roomSocial(room.id, user?.id) : { likes: 0, liked: false, bookmarked: false };
       rooms.push({
+        userId: reader.id,
         username: reader.username,
         displayName: reader.display_name,
         bio: reader.bio,
-        room: readerRooms[0] ?? null,
+        following: following.has(reader.id),
+        self: user?.id === reader.id,
+        room,
         books: books.filter((book) => book.placement || books.some((other) => other.placement?.stackIds.includes(book.itemId))).map(tourBook),
         quotes: quotes.slice(0, 4),
+        ...social,
       });
     }
 
     const recommendations = user ? await recommender.recommend(user.id) : [];
-    return json({ lists: detailed, rooms, recommendations });
+    return json({ lists: detailed, rooms, recommendations, buddyReads: user ? await openBuddyReads() : [] });
   } catch (error) {
     return errorResponse(error);
   }

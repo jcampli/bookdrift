@@ -122,12 +122,17 @@ const LIBRARY_COLUMNS: { name: string; sqlite: string; postgres: string }[] = [
   { name: "favorite_seal", sqlite: "INTEGER NOT NULL DEFAULT 0", postgres: "INTEGER NOT NULL DEFAULT 0" },
   { name: "tropes", sqlite: "TEXT NOT NULL DEFAULT '[]'", postgres: "TEXT NOT NULL DEFAULT '[]'" },
   { name: "reflection", sqlite: "TEXT NOT NULL DEFAULT ''", postgres: "TEXT NOT NULL DEFAULT ''" },
+  { name: "series_name", sqlite: "TEXT NOT NULL DEFAULT ''", postgres: "TEXT NOT NULL DEFAULT ''" },
+  { name: "series_number", sqlite: "INTEGER", postgres: "INTEGER" },
+  { name: "series_total", sqlite: "INTEGER", postgres: "INTEGER" },
 ];
 
 const USER_COLUMNS: { name: string; sqlite: string; postgres: string }[] = [
   { name: "yearly_goal", sqlite: "INTEGER NOT NULL DEFAULT 30", postgres: "INTEGER NOT NULL DEFAULT 30" },
   { name: "reading_streak", sqlite: "INTEGER NOT NULL DEFAULT 0", postgres: "INTEGER NOT NULL DEFAULT 0" },
   { name: "last_read_on", sqlite: "TEXT", postgres: "TEXT" },
+  { name: "plan", sqlite: "TEXT NOT NULL DEFAULT 'free'", postgres: "TEXT NOT NULL DEFAULT 'free'" },
+  { name: "decor_packs", sqlite: "TEXT NOT NULL DEFAULT '[]'", postgres: "TEXT NOT NULL DEFAULT '[]'" },
 ];
 
 const PLACEMENT_COLUMNS: { name: string; sqlite: string; postgres: string }[] = [
@@ -151,6 +156,46 @@ CREATE TABLE IF NOT EXISTS reading_sessions (
   minutes INTEGER NOT NULL,
   started_at TEXT NOT NULL,
   ended_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS reader_follows (
+  follower_id TEXT NOT NULL,
+  followee_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (follower_id, followee_id)
+);
+CREATE TABLE IF NOT EXISTS room_likes (
+  user_id TEXT NOT NULL,
+  room_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, room_id)
+);
+CREATE TABLE IF NOT EXISTS room_bookmarks (
+  user_id TEXT NOT NULL,
+  room_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, room_id)
+);
+CREATE TABLE IF NOT EXISTS buddy_reads (
+  id TEXT PRIMARY KEY,
+  work_id TEXT NOT NULL,
+  host_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS buddy_read_members (
+  buddy_read_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  joined_at TEXT NOT NULL,
+  PRIMARY KEY (buddy_read_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS buddy_read_notes (
+  id TEXT PRIMARY KEY,
+  buddy_read_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  body TEXT NOT NULL,
+  progress_percent INTEGER NOT NULL DEFAULT 0,
+  page INTEGER,
+  created_at TEXT NOT NULL
 );
 `;
 
@@ -249,6 +294,10 @@ export async function exec(sql: string): Promise<void> {
     return;
   }
   getSqlite().exec(sql);
+}
+
+export function databaseKind(): "postgres" | "sqlite" {
+  return usePostgres ? "postgres" : "sqlite";
 }
 
 export function newId(): string {

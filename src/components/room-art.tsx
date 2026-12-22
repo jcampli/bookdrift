@@ -359,19 +359,115 @@ export function LampArt({ uid, kind, lighting }: { uid: string; kind: string; li
 
 const TRINKET_X = [52, 92, 132, 172, 212, 252, 292, 332];
 
+const SHELF_TRINKETS = new Set([
+  "mug", "candle", "globe", "snowglobe", "bookends", "stack", "garland",
+  "glow-snowglobe", "hearth-wreath", "cocoa-mug", "velvet-pumpkins", "black-tapers",
+  "raven-bookends", "cobweb-lantern", "cider-mug", "knit-throw", "acorn-lamp",
+  "pastel-vase", "botanical-press",
+]);
+const HANGING_TRINKETS = new Set(["garland", "pine-garland", "twinkle-lights", "maple-garland", "blossom-branch"]);
+
 export function TrinketArt({ uid, ids, lighting }: { uid: string; ids: string[]; lighting: string }) {
-  const shelfIds = ids.filter((id) => ["mug", "candle", "globe", "snowglobe", "bookends", "stack", "garland"].includes(id));
-  const floorIds = ids.filter((id) => !shelfIds.includes(id));
+  const shelfIds = ids.filter((id) => SHELF_TRINKETS.has(id) && !HANGING_TRINKETS.has(id));
+  const floorIds = ids.filter((id) => !SHELF_TRINKETS.has(id) && !HANGING_TRINKETS.has(id) && id !== "harvest-moon" && id !== "garden-window");
   return (
     <g>
       {ids.includes("garland") && <Garland />}
-      {shelfIds.filter((id) => id !== "garland").slice(0, 4).map((id, index) => (
-        <g key={`shelf-${id}-${index}`}>{trinketShape(uid, id, 300 + index * 18, 286, lighting)}</g>
+      {ids.includes("pine-garland") && <PineGarland />}
+      {ids.includes("maple-garland") && <MapleGarland />}
+      {ids.includes("twinkle-lights") && <TwinkleLights lighting={lighting} />}
+      {ids.includes("blossom-branch") && <BlossomBranch />}
+      {ids.includes("harvest-moon") && <HarvestMoon lighting={lighting} />}
+      {ids.includes("garden-window") && <GardenWindowGlow lighting={lighting} />}
+      {shelfIds.slice(0, 6).map((id, index) => (
+        <g key={`shelf-${id}-${index}`} transform={`translate(${232 + index * 36} 286) scale(1.45) translate(${-(232 + index * 36)} -286)`}>
+          {trinketShape(uid, id, 232 + index * 36, 286, lighting)}
+        </g>
       ))}
       {floorIds.slice(0, 8).map((id, index) => {
         const x = TRINKET_X[index] ?? 52 + index * 36;
         return <g key={`${id}-${index}`}>{trinketShape(uid, id, x, 612, lighting)}</g>;
       })}
+    </g>
+  );
+}
+
+function PineGarland() {
+  return (
+    <g>
+      <path d="M24 186 C88 220, 148 172, 214 206 C276 236, 326 180, 368 208" stroke="#1f4a32" strokeWidth="7" fill="none" />
+      <path d="M24 186 C88 220, 148 172, 214 206 C276 236, 326 180, 368 208" stroke="#3f7a4c" strokeWidth="2.4" fill="none" />
+      {[40, 72, 108, 144, 180, 216, 252, 288, 324, 352].map((x, index) => (
+        <g key={x}>
+          <path d={`M${x} ${196 + (index % 2) * 10} l-7 12 l7 -3 l7 3 z`} fill={index % 2 ? "#2f6a40" : "#1f4a32"} />
+          {index % 2 === 0 && <circle cx={x + 2} cy={210 + (index % 2) * 6} r="2.4" fill="#c4453c" />}
+          {index % 3 === 0 && <circle cx={x - 3} cy={204} r="1.6" fill="#e0c27a" />}
+        </g>
+      ))}
+    </g>
+  );
+}
+
+function MapleGarland() {
+  return (
+    <g>
+      <path d="M26 190 C92 218, 154 178, 216 208 C278 234, 328 184, 366 206" stroke="#8c4a22" strokeWidth="3" fill="none" />
+      {[46, 82, 118, 154, 190, 226, 262, 298, 334].map((x, index) => (
+        <path key={x} d={`M${x} ${198 + (index % 2) * 8} l6 -8 l4 6 l8 -2 l-4 8 l6 4 l-8 2 l-2 8 l-6 -6 l-8 2 l4 -8 z`} fill={index % 2 ? "#d4843a" : "#c45c28"} />
+      ))}
+    </g>
+  );
+}
+
+function TwinkleLights({ lighting }: { lighting: string }) {
+  const night = lightingMode(lighting) === "night";
+  return (
+    <g>
+      <path d="M30 182 C100 206, 170 170, 240 198 C300 222, 340 186, 364 196" stroke="#6d5334" strokeWidth="1.4" fill="none" />
+      {[48, 78, 108, 138, 168, 198, 228, 258, 288, 318, 346].map((x, index) => (
+        <g key={x}>
+          <circle className="fairy-bulb" cx={x} cy={190 + (index % 2) * 10} r={night ? 3.4 : 2.6} fill={index % 2 ? "#ffe7a3" : "#ffd27a"} />
+          <circle cx={x} cy={190 + (index % 2) * 10} r={night ? 8 : 5} fill="#ffe7a3" opacity={night ? 0.28 : 0.16} />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+function BlossomBranch() {
+  return (
+    <g>
+      <path d="M42 214 C90 168, 150 176, 198 150" stroke="#6d4c3d" strokeWidth="2.4" fill="none" />
+      <path d="M118 176 C140 160, 168 168, 186 154" stroke="#6d4c3d" strokeWidth="1.6" fill="none" />
+      {[70, 92, 114, 136, 158, 176].map((x, index) => (
+        <g key={x}>
+          <circle cx={x} cy={188 - index * 5} r="5.5" fill="#f4c6d4" />
+          <circle cx={x + 3} cy={186 - index * 5} r="3.2" fill="#f7dce4" />
+          <circle cx={x} cy={188 - index * 5} r="1.3" fill="#e0b15a" />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+function HarvestMoon({ lighting }: { lighting: string }) {
+  const night = lightingMode(lighting) === "night";
+  return (
+    <g>
+      <circle cx="318" cy="78" r={night ? 28 : 22} fill="#f0c27a" opacity={night ? 0.95 : 0.8} />
+      <circle cx="326" cy="72" r="16" fill="#f7e2b0" opacity="0.55" />
+      <circle cx="318" cy="78" r="34" fill="#f0c27a" opacity={night ? 0.18 : 0.1} />
+    </g>
+  );
+}
+
+function GardenWindowGlow({ lighting }: { lighting: string }) {
+  const night = lightingMode(lighting) === "night";
+  return (
+    <g opacity={night ? 0.55 : 0.85}>
+      <rect x="248" y="36" width="86" height="70" rx="4" fill="#d7efc8" opacity="0.35" />
+      <circle cx="292" cy="58" r="10" fill="#ffe7a3" opacity="0.7" />
+      <path d="M256 92 C270 70, 286 78, 300 64 C314 78, 326 70, 328 92" fill="#7d9a62" />
     </g>
   );
 }
@@ -522,6 +618,144 @@ function trinketShape(uid: string, id: string, x: number, y: number, lighting: s
   }
   if (id === "watcher" || id === "importer") {
     return <rect x={x + 4} y={y - 14} width="16" height="12" rx="1" fill="#efe6d6" stroke="#c4b6a4" />;
+  }
+  if (id === "glow-snowglobe") {
+    const night = lightingMode(lighting) === "night";
+    return (
+      <g>
+        <circle cx={x + 14} cy={y - 18} r={night ? 22 : 18} fill="#d7eef8" opacity={night ? 0.5 : 0.32} />
+        <ellipse cx={x + 14} cy={y} rx="13" ry="2.6" fill="rgba(40,28,18,0.2)" />
+        <circle cx={x + 14} cy={y - 18} r="15" fill="#f4fbfe" stroke="#8fb4c6" strokeWidth="1.4" />
+        <circle cx={x + 14} cy={y - 18} r="12.5" fill="#e7f4fb" />
+        <path d={`M${x + 7} ${y - 12} h14 l-2.5 -9 h-9 z`} fill="#8c4a32" />
+        <rect x={x + 11} y={y - 18} width="7" height="6" fill="#f3e6c8" />
+        <rect x={x + 13.5} y={y - 16} width="2" height="4" fill="#6d4c3d" />
+        <circle cx={x + 10} cy={y - 24} r="1.3" fill="#fff" />
+        <circle cx={x + 16} cy={y - 22} r="1.1" fill="#fff" />
+        <circle cx={x + 13} cy={y - 26} r="1" fill="#fff" />
+        <circle cx={x + 18} cy={y - 25} r="0.8" fill="#fff" />
+        <ellipse cx={x + 9} cy={y - 24} rx="3.2" ry="2.2" fill="#fff" opacity="0.7" />
+        <rect x={x + 6} y={y - 5} width="16" height="5" rx="1.2" fill="#6d4c3d" />
+        <rect x={x + 8} y={y - 6.5} width="12" height="2" rx="1" fill="#8d6a32" />
+      </g>
+    );
+  }
+  if (id === "hearth-wreath") {
+    return (
+      <g>
+        <circle cx={x + 12} cy={y - 14} r="11" fill="none" stroke="#2f5a38" strokeWidth="4" />
+        <circle cx={x + 12} cy={y - 14} r="11" fill="none" stroke="#4f7d52" strokeWidth="1.4" />
+        <circle cx={x + 12} cy={y - 22} r="2" fill="#c4453c" />
+        <circle cx={x + 18} cy={y - 12} r="1.6" fill="#e0c27a" />
+        <path className="candle-flame" d={`M${x + 12} ${y - 8} q2 -5 0 -8 q-2 3 0 8`} fill="#e7a23a" />
+      </g>
+    );
+  }
+  if (id === "cocoa-mug") {
+    return (
+      <g>
+        <path className="steam" d={`M${x + 8} ${y - 20} q2 -7 0 -12`} stroke="#efe8dc" strokeWidth="1.3" fill="none" />
+        <path className="steam" d={`M${x + 13} ${y - 20} q2 -8 0 -13`} stroke="#efe8dc" strokeWidth="1.3" fill="none" />
+        <path d={`M${x + 3} ${y - 16} h16 v12 q0 5 -8 5 q-8 0 -8 -5 z`} fill="#6d3b2a" stroke="#4a281c" />
+        <ellipse cx={x + 11} cy={y - 16} rx="8" ry="2.4" fill="#3b2218" />
+        <path d={`M${x + 19} ${y - 12} q7 2 0 9`} stroke="#4a281c" strokeWidth="1.8" fill="none" />
+        <circle cx={x + 9} cy={y - 12} r="1.4" fill="#f4efe6" />
+        <circle cx={x + 13} cy={y - 11} r="1.1" fill="#f4efe6" />
+      </g>
+    );
+  }
+  if (id === "velvet-pumpkins") {
+    return (
+      <g>
+        <ellipse cx={x + 8} cy={y - 7} rx="7" ry="6" fill="#c46a32" />
+        <ellipse cx={x + 16} cy={y - 6} rx="6" ry="5.2" fill="#a34e28" />
+        <path d={`M${x + 8} ${y - 13} v-3`} stroke="#3f6b45" strokeWidth="1.4" />
+        <path d={`M${x + 16} ${y - 11} v-3`} stroke="#3f6b45" strokeWidth="1.4" />
+      </g>
+    );
+  }
+  if (id === "black-tapers") {
+    const night = lightingMode(lighting) === "night";
+    return (
+      <g>
+        <circle cx={x + 8} cy={y - 26} r={night ? 10 : 6} fill="#ffe7b0" opacity={night ? 0.45 : 0.25} />
+        <rect x={x + 6} y={y - 22} width="4" height="22" fill="#1f1a17" />
+        <rect x={x + 14} y={y - 18} width="4" height="18" fill="#2a2420" />
+        <path className="candle-flame" d={`M${x + 8} ${y - 22} q1.6 -5 0 -8 q-1.6 3 0 8`} fill="#e7a23a" />
+        <path className="candle-flame" d={`M${x + 16} ${y - 18} q1.6 -5 0 -8 q-1.6 3 0 8`} fill="#e7a23a" />
+      </g>
+    );
+  }
+  if (id === "raven-bookends") {
+    return (
+      <g>
+        <path d={`M${x + 4} ${y} v-16 q4 -8 10 -4 q-2 6 -6 8 v12`} fill="#1f1a17" />
+        <circle cx={x + 10} cy={y - 16} r="1" fill="#e0c27a" />
+        <path d={`M${x + 20} ${y} v-16 q-4 -8 -10 -4 q2 6 6 8 v12`} fill="#2a2420" />
+        <rect x={x + 10} y={y - 14} width="8" height="14" fill="#6d4c3d" />
+      </g>
+    );
+  }
+  if (id === "cobweb-lantern") {
+    const night = lightingMode(lighting) === "night";
+    return (
+      <g>
+        <circle cx={x + 12} cy={y - 14} r={night ? 14 : 9} fill="#ffe7b0" opacity={night ? 0.4 : 0.22} />
+        <path d={`M${x + 12} ${y - 26} v4`} stroke="#6d5334" />
+        <rect x={x + 6} y={y - 22} width="12" height="16" rx="2" fill="#3b2a24" stroke="#c4a574" />
+        <rect x={x + 8} y={y - 19} width="8" height="10" fill="#f0c27a" opacity="0.8" />
+        <path d={`M${x + 4} ${y - 24} q8 4 16 0`} stroke="#d9d3c8" strokeWidth="0.7" fill="none" />
+        <path d={`M${x + 5} ${y - 20} q7 6 14 1`} stroke="#d9d3c8" strokeWidth="0.6" fill="none" />
+      </g>
+    );
+  }
+  if (id === "cider-mug") {
+    return (
+      <g>
+        <path className="steam" d={`M${x + 9} ${y - 20} q2 -7 0 -12`} stroke="#efe8dc" strokeWidth="1.3" fill="none" />
+        <path d={`M${x + 3} ${y - 16} h16 v12 q0 5 -8 5 q-8 0 -8 -5 z`} fill="#c46a32" stroke="#8c4a22" />
+        <ellipse cx={x + 11} cy={y - 16} rx="8" ry="2.4" fill="#8c4a22" />
+        <path d={`M${x + 19} ${y - 12} q7 2 0 9`} stroke="#8c4a22" strokeWidth="1.8" fill="none" />
+      </g>
+    );
+  }
+  if (id === "knit-throw") {
+    return (
+      <g>
+        <path d={`M${x + 2} ${y - 4} q10 -10 22 -2 q-4 8 -12 8 q-8 0 -10 -6`} fill="#c4a574" />
+        <path d={`M${x + 4} ${y - 6} h16`} stroke="#8c4a32" strokeWidth="1" />
+        <path d={`M${x + 6} ${y - 3} h14`} stroke="#8c4a32" strokeWidth="1" />
+      </g>
+    );
+  }
+  if (id === "acorn-lamp") {
+    const night = lightingMode(lighting) === "night";
+    return (
+      <g>
+        <circle cx={x + 12} cy={y - 16} r={night ? 14 : 9} fill="#ffe7b0" opacity={night ? 0.45 : 0.25} />
+        <ellipse cx={x + 12} cy={y - 16} rx="8" ry="7" fill="#e0b15a" />
+        <path d={`M${x + 6} ${y - 20} h12`} stroke="#8c4a22" />
+        <rect x={x + 10} y={y - 8} width="4" height="8" fill="#6d4c3d" />
+      </g>
+    );
+  }
+  if (id === "pastel-vase") {
+    return (
+      <g>
+        <path d={`M${x + 6} ${y} C${x + 4} ${y - 16}, ${x + 20} ${y - 16}, ${x + 18} ${y} Z`} fill="#f4c6d4" stroke="#d9a3b4" />
+        <ellipse cx={x + 12} cy={y - 16} rx="6" ry="2" fill="#f7dce4" />
+      </g>
+    );
+  }
+  if (id === "botanical-press") {
+    return (
+      <g>
+        <rect x={x + 3} y={y - 22} width="18" height="22" rx="1" fill="#efe6d6" stroke="#8d7048" />
+        <path d={`M${x + 12} ${y - 18} v14`} stroke="#3f6b45" />
+        <ellipse cx={x + 9} cy={y - 12} rx="3" ry="5" fill="#7d9a62" />
+        <ellipse cx={x + 15} cy={y - 10} rx="3" ry="5" fill="#4f7d52" />
+      </g>
+    );
   }
   return <circle cx={x + 10} cy={y - 8} r="5" fill="#d9c2a3" />;
 }
@@ -675,5 +909,23 @@ function TrinketThumb({ id }: { id: string }) {
   if (id === "vinyl") return <g><rect x="24" y="12" width="24" height="28" fill="#2a3036" /><circle cx="36" cy="26" r="7" fill="#1f1a17" /><circle cx="36" cy="26" r="2" fill="#c4a574" /></g>;
   if (id === "candle") return <g><circle cx="36" cy="16" r="6" fill="#ffe7b0" /><rect x="31" y="22" width="10" height="18" fill="#f0e2c4" /></g>;
   if (id === "cat") return <g><ellipse cx="36" cy="34" rx="12" ry="8" fill="#c4a484" /><circle cx="36" cy="22" r="8" fill="#c4a484" /><path d="M29 16 l3 -7 l5 6" fill="#c4a484" /><path d="M43 16 l-3 -7 l-5 6" fill="#c4a484" /></g>;
+  if (id === "pine-garland") return <path d="M10 24 C24 38, 40 14, 54 28 C62 34, 66 22, 64 26" stroke="#1f4a32" strokeWidth="5" fill="none" />;
+  if (id === "glow-snowglobe") return <g><circle cx="36" cy="26" r="12" fill="#eaf6fb" stroke="#b7d0de" /><rect x="28" y="38" width="16" height="4" fill="#6d4c3d" /><circle cx="36" cy="22" r="6" fill="#d7eef8" opacity="0.7" /></g>;
+  if (id === "hearth-wreath") return <g><circle cx="36" cy="28" r="12" fill="none" stroke="#2f5a38" strokeWidth="4" /><circle cx="36" cy="16" r="2.2" fill="#c4453c" /></g>;
+  if (id === "cocoa-mug") return <g><rect x="26" y="22" width="16" height="18" rx="3" fill="#6d3b2a" /><path d="M42 26 q6 2 0 8" stroke="#4a281c" strokeWidth="1.4" fill="none" /><circle cx="32" cy="30" r="1.4" fill="#f4efe6" /></g>;
+  if (id === "twinkle-lights") return <g><path d="M12 24 C28 36, 44 16, 60 26" stroke="#6d5334" fill="none" /><circle cx="22" cy="28" r="2.4" fill="#ffe7a3" /><circle cx="36" cy="22" r="2.4" fill="#ffd27a" /><circle cx="50" cy="28" r="2.4" fill="#ffe7a3" /></g>;
+  if (id === "velvet-pumpkins") return <g><ellipse cx="30" cy="32" rx="9" ry="8" fill="#c46a32" /><ellipse cx="44" cy="34" rx="8" ry="7" fill="#a34e28" /></g>;
+  if (id === "black-tapers") return <g><rect x="30" y="16" width="4" height="26" fill="#1f1a17" /><rect x="40" y="20" width="4" height="22" fill="#2a2420" /><circle cx="32" cy="14" r="3" fill="#e7a23a" /></g>;
+  if (id === "raven-bookends") return <g><path d="M24 42 v-16 q6 -10 12 -4 q-2 8 -8 10 v10" fill="#1f1a17" /><path d="M50 42 v-16 q-6 -10 -12 -4 q2 8 8 10 v10" fill="#2a2420" /></g>;
+  if (id === "harvest-moon") return <circle cx="36" cy="28" r="12" fill="#f0c27a" />;
+  if (id === "cobweb-lantern") return <g><rect x="28" y="18" width="16" height="22" rx="2" fill="#3b2a24" stroke="#c4a574" /><rect x="31" y="22" width="10" height="12" fill="#f0c27a" /></g>;
+  if (id === "maple-garland") return <path d="M12 26 C28 38, 44 16, 60 28" stroke="#c45c28" strokeWidth="4" fill="none" />;
+  if (id === "cider-mug") return <g><rect x="26" y="22" width="16" height="18" rx="3" fill="#c46a32" /><path d="M42 26 q6 2 0 8" stroke="#8c4a22" strokeWidth="1.4" fill="none" /></g>;
+  if (id === "knit-throw") return <path d="M18 34 q18 -16 36 -2 q-6 12 -18 12 q-12 0 -18 -10" fill="#c4a574" />;
+  if (id === "acorn-lamp") return <g><ellipse cx="36" cy="26" rx="10" ry="9" fill="#e0b15a" /><rect x="33" y="35" width="6" height="8" fill="#6d4c3d" /></g>;
+  if (id === "blossom-branch") return <g><path d="M16 40 C30 18, 48 22, 58 14" stroke="#6d4c3d" fill="none" /><circle cx="30" cy="26" r="5" fill="#f4c6d4" /><circle cx="42" cy="20" r="5" fill="#f7dce4" /></g>;
+  if (id === "pastel-vase") return <path d="M28 42 C26 24, 46 24, 44 42 Z" fill="#f4c6d4" stroke="#d9a3b4" />;
+  if (id === "garden-window") return <g><rect x="18" y="12" width="36" height="28" rx="3" fill="#d7efc8" /><circle cx="36" cy="22" r="6" fill="#ffe7a3" /></g>;
+  if (id === "botanical-press") return <g><rect x="24" y="12" width="24" height="30" fill="#efe6d6" stroke="#8d7048" /><ellipse cx="32" cy="28" rx="4" ry="7" fill="#7d9a62" /></g>;
   return <circle cx="36" cy="28" r="10" fill="#d9c2a3" stroke="#8d8478" />;
 }

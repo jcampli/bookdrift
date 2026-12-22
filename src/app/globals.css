@@ -314,6 +314,8 @@ a { color: inherit; }
   z-index: 35;
 }
 
+.spoiler-note { filter: blur(6px); user-select: none; }
+.plus-hero { background: linear-gradient(180deg, #f7efe2, #fbf8f3); }
 .half-stars { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
 .book-preview { display: flex; gap: 12px; align-items: center; margin: 8px 0 14px; }
 .book-preview-cover { position: relative; width: 84px; height: 124px; border-radius: 3px; overflow: hidden; box-shadow: 4px 8px 16px rgba(40,28,18,0.22); }

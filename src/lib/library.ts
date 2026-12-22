@@ -2,6 +2,7 @@ import { asInt, asString, newId, nowIso, parseJson, query, queryOne } from "./db
 import { coverForIsbn } from "./catalog";
 import { fallbackPalette } from "./palette";
 import { refreshUnlocks } from "./milestones";
+import { assertCanAddBook } from "./billing";
 
 export type BookView = {
   itemId: string;
@@ -29,6 +30,9 @@ export type BookView = {
   reflection: string;
   notes: string;
   customShelves: string[];
+  seriesName: string;
+  seriesNumber: number | null;
+  seriesTotal: number | null;
   isbn13: string | null;
   pageCount: number | null;
   coverUrl: string;
@@ -65,6 +69,9 @@ type ItemRow = {
   stack_ids: string | null;
   notes: string;
   custom_shelves: string;
+  series_name: string | null;
+  series_number: number | null;
+  series_total: number | null;
   isbn13: string | null;
   page_count: number | null;
   cover_url: string | null;
@@ -82,7 +89,7 @@ const ITEM_SELECT = `
     library_items.status, library_items.rating, library_items.stars, library_items.progress, library_items.current_page, library_items.total_pages,
     library_items.started_at, library_items.finished_at, library_items.owned, library_items.loved,
     library_items.sprayed_edge, library_items.page_tabs, library_items.favorite_seal, library_items.tropes, library_items.reflection,
-    library_items.notes, library_items.custom_shelves,
+    library_items.notes, library_items.custom_shelves, library_items.series_name, library_items.series_number, library_items.series_total,
     editions.isbn13, editions.page_count, editions.cover_url, editions.palette, editions.publisher,
     placements.shelf_id, placements.slot_index, placements.face_out, placements.stacked, placements.stack_ids, shelves.room_id
   FROM library_items
@@ -153,6 +160,9 @@ export function mapBook(row: ItemRow): BookView {
     reflection: row.reflection ?? "",
     notes: row.notes,
     customShelves: parseJson<string[]>(row.custom_shelves, []),
+    seriesName: row.series_name ?? "",
+    seriesNumber: row.series_number == null ? null : asInt(row.series_number),
+    seriesTotal: row.series_total == null ? null : asInt(row.series_total),
     isbn13: row.isbn13,
     pageCount: row.page_count,
     coverUrl: row.cover_url || (row.isbn13 ? coverForIsbn(row.isbn13) : ""),
@@ -250,6 +260,7 @@ export async function addToLibrary(
     if (!book) throw new Error("Library item missing");
     return book;
   }
+  await assertCanAddBook(userId);
   const id = newId();
   const stamp = nowIso();
   const edition = editionId
@@ -301,6 +312,9 @@ export async function updateLibraryItem(
     favoriteSeal?: boolean;
     tropes?: string[];
     reflection?: string;
+    seriesName?: string;
+    seriesNumber?: number | null;
+    seriesTotal?: number | null;
   },
 ): Promise<BookView> {
   const current = await queryOne<{
@@ -380,6 +394,9 @@ export async function updateLibraryItem(
       notes = COALESCE(?, notes),
       edition_id = COALESCE(?, edition_id),
       custom_shelves = COALESCE(?, custom_shelves),
+      series_name = COALESCE(?, series_name),
+      series_number = COALESCE(?, series_number),
+      series_total = COALESCE(?, series_total),
       updated_at = ?,
       finished_at = ?
      WHERE id = ? AND user_id = ?`,
@@ -401,6 +418,9 @@ export async function updateLibraryItem(
       patch.notes ?? null,
       patch.editionId ?? null,
       patch.customShelves ? JSON.stringify(patch.customShelves) : null,
+      patch.seriesName === undefined ? null : patch.seriesName.slice(0, 80),
+      patch.seriesNumber === undefined ? null : patch.seriesNumber,
+      patch.seriesTotal === undefined ? null : patch.seriesTotal,
       stamp,
       finishedAt,
       itemId,
@@ -409,6 +429,12 @@ export async function updateLibraryItem(
   );
   if (patch.rating === null) {
     await query("UPDATE library_items SET rating = NULL, stars = NULL WHERE id = ? AND user_id = ?", [itemId, userId]);
+  }
+  if (patch.seriesNumber === null) {
+    await query("UPDATE library_items SET series_number = NULL WHERE id = ? AND user_id = ?", [itemId, userId]);
+  }
+  if (patch.seriesTotal === null) {
+    await query("UPDATE library_items SET series_total = NULL WHERE id = ? AND user_id = ?", [itemId, userId]);
   }
   await refreshUnlocks(userId);
   const book = await getLibraryItem(userId, itemId);

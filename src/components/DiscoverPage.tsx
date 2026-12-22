@@ -7,19 +7,25 @@ import { RoomScene } from "./RoomScene";
 import { api } from "./api";
 import type { BookView } from "@/lib/library";
 import type { RoomView } from "@/lib/shelves";
+import { BuddyReads } from "./BuddyReads";
 
 type DiscoverData = {
   lists: { slug: string; title: string; vibe: string; description: string; books: { workId: string; title: string; authors: string[]; coverUrl: string }[] }[];
-  rooms: { username: string; displayName: string; bio: string; room: RoomView | null; books: BookView[]; quotes?: { body: string; page: number | null }[] }[];
+  rooms: { username: string; displayName: string; bio: string; following: boolean; self: boolean; room: RoomView | null; books: BookView[]; quotes?: { body: string; page: number | null }[]; likes: number; liked: boolean; bookmarked: boolean }[];
   recommendations: { workId: string; title: string; authors: string[]; coverUrl: string; reason: string }[];
 };
 
 export function DiscoverPage() {
   const [data, setData] = useState<DiscoverData | null>(null);
   const [message, setMessage] = useState("");
+  const [filter, setFilter] = useState<"all" | "following" | "saved">("all");
+
+  async function reload() {
+    setData(await api<DiscoverData>("/api/discover"));
+  }
 
   useEffect(() => {
-    api<DiscoverData>("/api/discover").then(setData).catch((error: Error) => setMessage(error.message));
+    reload().catch((error: Error) => setMessage(error.message));
   }, []);
 
   useEffect(() => {
@@ -37,17 +43,43 @@ export function DiscoverPage() {
     <AppChrome>
       <h1 className="serif" style={{ fontWeight: 500 }}>Explore</h1>
       {message && <div className="toast" role="status">{message}</div>}
+      <div className="chip-row">
+        <button className={`chip ${filter === "all" ? "on" : ""}`} onClick={() => setFilter("all")}>All rooms</button>
+        <button className={`chip ${filter === "following" ? "on" : ""}`} onClick={() => setFilter("following")}>Following</button>
+        <button className={`chip ${filter === "saved" ? "on" : ""}`} onClick={() => setFilter("saved")}>Saved Rooms</button>
+      </div>
       <section>
         <h2 className="serif">Rooms to wander</h2>
-        {data?.rooms.map((reader) => (
+        {data?.rooms.filter((reader) => filter === "following" ? reader.following : filter === "saved" ? reader.bookmarked : true).map((reader) => (
           <div key={reader.username} className="card" style={{ padding: 12, marginBottom: 12 }}>
             <Link href={`/u/${reader.username}`} className="serif" style={{ fontSize: 22, textDecoration: "none" }}>{reader.displayName}</Link>
             <p className="muted">{reader.room?.name ? `${reader.room.name} · ` : ""}{reader.bio}</p>
+            {!reader.self && (
+              <button className="chip" onClick={async () => {
+                await api("/api/social", { method: "POST", body: JSON.stringify({ action: reader.following ? "unfollow" : "follow", username: reader.username }) });
+                await reload();
+              }}>{reader.following ? "Unfollow" : "Follow"}</button>
+            )}
             {reader.room && <RoomScene room={reader.room} books={reader.books} onBookTap={(book) => add(book.workId, book.title)} />}
+            {reader.room && (
+              <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                <button className="chip" onClick={async () => {
+                  await api("/api/social", { method: "POST", body: JSON.stringify({ action: "like", roomId: reader.room?.id }) });
+                  await reload();
+                }}>{reader.liked ? "Liked" : "Like"} · {reader.likes}</button>
+                <button className="chip" onClick={async () => {
+                  await api("/api/social", { method: "POST", body: JSON.stringify({ action: "bookmark", roomId: reader.room?.id }) });
+                  await reload();
+                }}>{reader.bookmarked ? "Saved" : "Bookmark"}</button>
+              </div>
+            )}
             {reader.quotes?.[0] && <p className="muted">“{reader.quotes[0].body}”</p>}
             <p className="muted">Tap a book to add it to your TBR.</p>
           </div>
         ))}
+      </section>
+      <section style={{ marginTop: 22 }}>
+        <BuddyReads />
       </section>
 
       <section style={{ marginTop: 22 }}>

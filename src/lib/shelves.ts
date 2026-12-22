@@ -1,5 +1,6 @@
 import { asInt, newId, nowIso, parseJson, query, queryOne } from "./db";
 import { refreshUnlocks } from "./milestones";
+import { ownedPackItems, assertCanAddRoom } from "./billing";
 import { templateById, TRINKETS } from "./rooms";
 
 export type ShelfView = {
@@ -27,6 +28,7 @@ export type RoomView = {
 };
 
 export async function createRoomFromTemplate(userId: string, name: string, templateId: string): Promise<string> {
+  await assertCanAddRoom(userId);
   const template = templateById(templateId);
   const roomId = newId();
   const count = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM rooms WHERE user_id = ?", [userId]);
@@ -138,8 +140,9 @@ export async function updateRoom(userId: string, roomId: string, patch: Record<s
   }
   if (Array.isArray(patch.trinkets)) {
     const unlocked = await query<{ trinket_id: string }>("SELECT trinket_id FROM unlocks WHERE user_id = ?", [userId]);
-    const allowed = new Set([...TRINKETS.filter((item) => item.core).map((item) => item.id), ...unlocked.map((item) => item.trinket_id)]);
-    const next = patch.trinkets.filter((id) => allowed.has(id)).slice(0, 8);
+    const packItems = await ownedPackItems(userId);
+    const allowed = new Set([...TRINKETS.filter((item) => item.core).map((item) => item.id), ...unlocked.map((item) => item.trinket_id), ...packItems]);
+    const next = patch.trinkets.filter((id) => allowed.has(id)).slice(0, 12);
     await query("UPDATE rooms SET trinkets = ? WHERE id = ? AND user_id = ?", [JSON.stringify(next), roomId, userId]);
   }
 }
@@ -212,6 +215,50 @@ export async function placeBook(userId: string, itemId: string, shelfId: string,
     );
   }
   await refreshUnlocks(userId);
+}
+
+export async function firstOpenSlot(userId: string, roomId: string): Promise<{ shelfId: string; slotIndex: number; faceOut: boolean } | null> {
+  const shelves = await query<{ id: string; kind: string; slot_count: number }>(
+    `SELECT shelves.id, shelves.kind, shelves.slot_count
+     FROM shelves JOIN rooms ON rooms.id = shelves.room_id
+     WHERE shelves.room_id = ? AND rooms.user_id = ?
+     ORDER BY CASE WHEN shelves.kind = 'row' THEN 0 ELSE 1 END, shelves.sort_order`,
+    [roomId, userId],
+  );
+  for (const shelf of shelves) {
+    const taken = new Set(
+      (await query<{ slot_index: number }>("SELECT slot_index FROM placements WHERE shelf_id = ?", [shelf.id])).map((row) => asInt(row.slot_index)),
+    );
+    for (let slot = 0; slot < asInt(shelf.slot_count); slot += 1) {
+      if (!taken.has(slot)) return { shelfId: shelf.id, slotIndex: slot, faceOut: shelf.kind === "ledge" };
+    }
+  }
+  return null;
+}
+
+export async function deleteRoom(userId: string, roomId: string): Promise<void> {
+  const room = await queryOne<{ id: string }>("SELECT id FROM rooms WHERE id = ? AND user_id = ?", [roomId, userId]);
+  if (!room) {
+    const error = new Error("Room not found");
+    (error as Error & { status: number }).status = 404;
+    throw error;
+  }
+  const count = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM rooms WHERE user_id = ?", [userId]);
+  if (asInt(count?.n) <= 1) {
+    const error = new Error("Keep at least one room.");
+    (error as Error & { status: number }).status = 400;
+    throw error;
+  }
+  const shelves = await query<{ id: string }>("SELECT id FROM shelves WHERE room_id = ?", [roomId]);
+  for (const shelf of shelves) {
+    const placed = await query<{ library_item_id: string }>("SELECT library_item_id FROM placements WHERE shelf_id = ?", [shelf.id]);
+    for (const row of placed) await unplaceBook(userId, row.library_item_id);
+    await query("DELETE FROM placements WHERE shelf_id = ?", [shelf.id]);
+  }
+  await query("DELETE FROM room_likes WHERE room_id = ?", [roomId]);
+  await query("DELETE FROM room_bookmarks WHERE room_id = ?", [roomId]);
+  await query("DELETE FROM shelves WHERE room_id = ?", [roomId]);
+  await query("DELETE FROM rooms WHERE id = ? AND user_id = ?", [roomId, userId]);
 }
 
 export async function unplaceBook(userId: string, itemId: string): Promise<void> {

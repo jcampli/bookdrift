@@ -6,6 +6,8 @@ import { PAGE_TABS, SPRAYED_EDGES, TROPES } from "@/lib/flair";
 import { api } from "./api";
 import { CozyRead } from "./CozyRead";
 import { ProgressEditor } from "./ProgressEditor";
+import { BuddyReads } from "./BuddyReads";
+import Link from "next/link";
 
 type Quote = { id: string; body: string; page: number | null };
 
@@ -40,6 +42,9 @@ export function BookDetailSheet({
   const [cozy, setCozy] = useState(false);
   const [stackPick, setStackPick] = useState<string[]>(book.placement?.stackIds ?? []);
   const [copied, setCopied] = useState("");
+  const [seriesName, setSeriesName] = useState(book.seriesName);
+  const [seriesNumber, setSeriesNumber] = useState(book.seriesNumber?.toString() ?? "");
+  const [seriesTotal, setSeriesTotal] = useState(book.seriesTotal?.toString() ?? "");
 
   useEffect(() => {
     setLive(book);
@@ -53,6 +58,9 @@ export function BookDetailSheet({
     setTropes(book.tropes);
     setReflection(book.reflection);
     setStackPick(book.placement?.stackIds ?? []);
+    setSeriesName(book.seriesName);
+    setSeriesNumber(book.seriesNumber?.toString() ?? "");
+    setSeriesTotal(book.seriesTotal?.toString() ?? "");
   }, [book]);
 
   useEffect(() => {
@@ -152,6 +160,14 @@ export function BookDetailSheet({
           }}>{stackPick.length ? "Save stack" : "Stand the stack back up"}</button>
         </div>
       )}
+      <p className="muted" style={{ marginTop: 12 }}>Series</p>
+      <input className="field" value={seriesName} onChange={(event) => setSeriesName(event.target.value)} placeholder="Series name" />
+      <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+        <input className="field" inputMode="numeric" value={seriesNumber} onChange={(event) => setSeriesNumber(event.target.value)} placeholder="Book #" />
+        <input className="field" inputMode="numeric" value={seriesTotal} onChange={(event) => setSeriesTotal(event.target.value)} placeholder="of #" />
+      </div>
+      {seriesName && <p className="muted">{seriesNumber || "?"} of {seriesTotal || "?"} · <Link href="/series">Series Progress</Link></p>}
+      <div style={{ marginTop: 12 }}><BuddyReads workId={book.workId} /></div>
       <textarea className="field" rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Notes" />
       <textarea className="field" style={{ marginTop: 8 }} rows={3} value={reflection} onChange={(event) => setReflection(event.target.value)} placeholder="Mini-review" />
       <p className="muted" style={{ marginTop: 12 }}>Saved quotes</p>
@@ -190,7 +206,7 @@ export function BookDetailSheet({
       )}
       <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
         <button className="btn" onClick={async () => {
-          await patch({ status, rating: rating || null, notes, owned, loved, sprayedEdge, pageTabs, favoriteSeal, tropes, reflection });
+          await patch({ status, rating: rating || null, notes, owned, loved, sprayedEdge, pageTabs, favoriteSeal, tropes, reflection, seriesName, seriesNumber: seriesNumber ? Number(seriesNumber) : null, seriesTotal: seriesTotal ? Number(seriesTotal) : null });
           onClose();
         }}>Save</button>
         {showUnplace && (

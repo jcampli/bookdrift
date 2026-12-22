@@ -9,10 +9,15 @@ import { TROPES } from "@/lib/flair";
 import { LIGHTING } from "@/lib/rooms";
 import { lightingMode } from "@/lib/room-types";
 import { DecorThumb } from "./room-art";
-import { api } from "./api";
+import { api, ApiError } from "./api";
 import type { BookView } from "@/lib/library";
 import type { RoomView } from "@/lib/shelves";
 import { ARTS, LAMPS, PLANTS, RUGS, SHELVES, TEMPLATES, TRINKETS, WALLS, WINDOWS } from "@/lib/rooms";
+import { AddBookSheet } from "./AddBookSheet";
+import { DecorShop } from "./DecorShop";
+import { PlusModal, type BillingState } from "./PlusModal";
+import { SeriesPanel } from "./SeriesPanel";
+import Link from "next/link";
 
 type TrinketState = { id: string; name: string; unlocked: boolean; unlock?: string; core: boolean };
 
@@ -24,7 +29,11 @@ export function RoomPage() {
   const [moveMode, setMoveMode] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selectedRef = useRef<string | null>(null);
-  const [panel, setPanel] = useState<"none" | "decor" | "unplaced" | "book" | "trinkets" | "new" | "share">("none");
+  const [panel, setPanel] = useState<"none" | "decor" | "unplaced" | "book" | "trinkets" | "new" | "share" | "add" | "shop" | "plus" | "series" | "rename">("none");
+  const [billing, setBilling] = useState<BillingState | null>(null);
+  const [roomName, setRoomName] = useState("");
+  const [renameValue, setRenameValue] = useState("");
+  const [templateId, setTemplateId] = useState(TEMPLATES[0].id);
   const [trope, setTrope] = useState("");
   const [activeBook, setActiveBook] = useState<BookView | null>(null);
   const [query, setQuery] = useState("");
@@ -32,11 +41,12 @@ export function RoomPage() {
   const [error, setError] = useState("");
 
   async function reload() {
-    const data = await api<{ rooms: RoomView[]; books: BookView[]; trinkets: TrinketState[] }>("/api/rooms");
+    const data = await api<{ rooms: RoomView[]; books: BookView[]; trinkets: TrinketState[]; billing: BillingState }>("/api/rooms");
     setRooms(data.rooms);
     setBooks(data.books);
     setTrinkets(data.trinkets);
-    setRoomId((current) => current ?? data.rooms[0]?.id ?? null);
+    setBilling(data.billing);
+    setRoomId((current) => current && data.rooms.some((room) => room.id === current) ? current : data.rooms[0]?.id ?? null);
   }
 
   useEffect(() => {
@@ -90,7 +100,14 @@ export function RoomPage() {
         {rooms.map((item) => (
           <button key={item.id} className={`chip ${item.id === room?.id ? "on" : ""}`} onClick={() => setRoomId(item.id)}>{item.name}</button>
         ))}
-        <button className="chip" onClick={() => setPanel("new")}>New room</button>
+        {room && <button className="chip" aria-label="Rename room" onClick={() => { setRenameValue(room.name); setPanel("rename"); }}>Rename</button>}
+        <button className="chip" onClick={() => { setRoomName(""); setPanel("new"); }}>New room</button>
+      </div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "4px 0 10px" }}>
+        <button className="btn" onClick={() => setPanel("add")}>+ Add Book</button>
+        <button className="chip" onClick={() => setPanel("series")}>Series</button>
+        <button className="chip" onClick={() => setPanel("plus")}>Bookdrift+</button>
+        <Link href="/series" className="chip" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Series Progress</Link>
       </div>
 
       {room && (
@@ -167,9 +184,10 @@ export function RoomPage() {
           <PreviewZone label="Lamp" kind="lamp" value={room.lamp} options={LAMPS} onPick={(lamp) => patchRoom({ lamp })} />
           <PreviewZone label="Plants" kind="plant" value={room.plants} options={PLANTS} onPick={(plants) => patchRoom({ plants })} />
           <PreviewZone label="Pictures" kind="art" value={room.art} options={ARTS} onPick={(art) => patchRoom({ art })} />
+          <button className="chip" style={{ marginBottom: 10 }} onClick={() => setPanel("shop")}>Decor Shop</button>
           <p className="muted">Shelf objects</p>
           <div className="decor-grid">
-            {TRINKETS.filter((item) => item.core || trinkets.find((trinket) => trinket.id === item.id)?.unlocked).map((item) => {
+            {TRINKETS.filter((item) => item.core || trinkets.find((trinket) => trinket.id === item.id)?.unlocked || billing?.packs.includes(packFor(item.id)) || billing?.plus && item.unlock?.includes("Pack")).map((item) => {
               const on = room.trinkets.includes(item.id);
               return (
                 <button key={item.id} className={`decor-card ${on ? "on" : ""}`} onClick={() => {
@@ -232,18 +250,67 @@ export function RoomPage() {
 
       {panel === "new" && (
         <div className="sheet">
-          <h2 className="serif">New room</h2>
+          <div className="sheet-head"><h2 className="serif">New room</h2><button className="chip" onClick={() => setPanel("none")}>Close</button></div>
+          <input className="field" value={roomName} onChange={(event) => setRoomName(event.target.value)} placeholder="Fantasy, Sci-Fi, Favorites..." />
           {TEMPLATES.map((template) => (
-            <button key={template.id} className="card" style={{ display: "block", width: "100%", textAlign: "left", padding: 12, marginBottom: 8 }} onClick={async () => {
-              const data = await api<{ rooms: RoomView[] }>("/api/rooms", { method: "POST", body: JSON.stringify({ name: template.name, templateId: template.id }) });
-              setRooms(data.rooms);
-              setPanel("none");
-            }}>
+            <button key={template.id} className={`card ${templateId === template.id ? "on" : ""}`} style={{ display: "block", width: "100%", textAlign: "left", padding: 12, marginTop: 8 }} onClick={() => setTemplateId(template.id)}>
               <strong className="serif">{template.name}</strong>
               <div className="muted">{template.blurb}</div>
             </button>
           ))}
+          <button className="btn" style={{ marginTop: 12 }} onClick={async () => {
+            try {
+              const template = TEMPLATES.find((item) => item.id === templateId) ?? TEMPLATES[0];
+              const data = await api<{ id: string; rooms: RoomView[] }>("/api/rooms", { method: "POST", body: JSON.stringify({ name: roomName.trim() || template.name, templateId: template.id }) });
+              setRooms(data.rooms);
+              setRoomId(data.id);
+              setPanel("none");
+            } catch (error) {
+              if (error instanceof ApiError && error.code === "ROOM_LIMIT_REACHED") setPanel("plus");
+              else setError(error instanceof Error ? error.message : "Could not create that room.");
+            }
+          }}>Create room</button>
         </div>
+      )}
+
+      {panel === "rename" && room && (
+        <div className="sheet">
+          <div className="sheet-head"><h2 className="serif">Room settings</h2><button className="chip" onClick={() => setPanel("none")}>Close</button></div>
+          <input className="field" value={renameValue} onChange={(event) => setRenameValue(event.target.value)} />
+          <button className="btn" style={{ marginTop: 10 }} onClick={async () => {
+            await patchRoom({ name: renameValue.trim() || room.name });
+            setPanel("none");
+          }}>Save name</button>
+          <button className="btn secondary" style={{ marginTop: 10 }} onClick={async () => {
+            try {
+              const data = await api<{ rooms: RoomView[] }>(`/api/rooms/${room.id}`, { method: "DELETE" });
+              setRooms(data.rooms);
+              setRoomId(data.rooms[0]?.id ?? null);
+              setPanel("none");
+              await reload();
+            } catch (error) {
+              setError(error instanceof Error ? error.message : "Could not delete that room.");
+            }
+          }}>Delete room</button>
+        </div>
+      )}
+
+      {panel === "add" && room && (
+        <AddBookSheet roomId={room.id} roomName={room.name} billing={billing} onClose={() => setPanel("none")} onAdded={reload} onLimit={() => setPanel("plus")} />
+      )}
+      {panel === "shop" && billing && (
+        <DecorShop billing={billing} onClose={() => setPanel("none")} onChanged={reload} onPlace={async (itemId) => {
+          if (!room) return;
+          const next = room.trinkets.includes(itemId) ? room.trinkets : [...room.trinkets, itemId];
+          await patchRoom({ trinkets: next });
+        }} />
+      )}
+      {panel === "plus" && billing && <PlusModal billing={billing} onClose={() => setPanel("none")} onChanged={reload} />}
+      {panel === "series" && (
+        <>
+          <div className="backdrop" onClick={() => setPanel("none")} />
+          <div className="sheet"><SeriesPanel onClose={() => setPanel("none")} onOpenBook={(book) => { setActiveBook(book); setPanel("book"); }} /></div>
+        </>
       )}
     </AppChrome>
   );
@@ -263,6 +330,14 @@ function PreviewZone({ label, kind, value, options, onPick }: { label: string; k
       </div>
     </div>
   );
+}
+
+function packFor(itemId: string): string {
+  if (["pine-garland", "glow-snowglobe", "hearth-wreath", "cocoa-mug", "twinkle-lights"].includes(itemId)) return "pack_winter_holiday";
+  if (["velvet-pumpkins", "black-tapers", "raven-bookends", "harvest-moon", "cobweb-lantern"].includes(itemId)) return "pack_halloween";
+  if (["maple-garland", "cider-mug", "knit-throw", "acorn-lamp"].includes(itemId)) return "pack_autumn";
+  if (["blossom-branch", "pastel-vase", "garden-window", "botanical-press"].includes(itemId)) return "pack_spring";
+  return "";
 }
 
 function Zone({ label, value, options, onPick }: { label: string; value: string; options: { id: string; name: string }[]; onPick: (id: string) => void }) {

@@ -13,7 +13,14 @@ export function errorResponse(error: unknown): NextResponse {
   const status = typeof error === "object" && error && "status" in error ? Number((error as { status: number }).status) : 500;
   const message = error instanceof Error ? error.message : "Something went wrong";
   if (status >= 500) console.error(error);
-  return json({ error: status >= 500 ? "Something went wrong" : message }, status >= 400 ? status : 500);
+  const payload: { error: string; code?: string; limit?: number } = { error: status >= 500 ? "Something went wrong" : message };
+  if (typeof error === "object" && error && "code" in error && typeof (error as { code: unknown }).code === "string") {
+    payload.code = (error as { code: string }).code;
+  }
+  if (typeof error === "object" && error && "limit" in error && typeof (error as { limit: unknown }).limit === "number") {
+    payload.limit = (error as { limit: number }).limit;
+  }
+  return json(payload, status >= 400 ? status : 500);
 }
 
 export function clientIp(request: Request): string {

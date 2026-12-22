@@ -8,13 +8,13 @@ import type { BookView } from "@/lib/library";
 import type { RoomView } from "@/lib/shelves";
 
 export function PublicProfile({ username }: { username: string }) {
-  const [data, setData] = useState<{ profile: { displayName: string; bio: string; username: string }; rooms: RoomView[]; books: BookView[]; quotes?: { body: string; page: number | null }[] } | null>(null);
+  const [data, setData] = useState<{ profile: { displayName: string; bio: string; username: string }; rooms: RoomView[]; books: BookView[]; quotes?: { body: string; page: number | null }[]; following?: boolean; self?: boolean; social?: { roomId: string; likes: number; liked: boolean; bookmarked: boolean }[] } | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [roomId, setRoomId] = useState<string | null>(null);
 
   useEffect(() => {
-    api<{ profile: { displayName: string; bio: string; username: string }; rooms: RoomView[]; books: BookView[]; quotes?: { body: string; page: number | null }[] }>(`/api/profile/${username}`)
+    api<{ profile: { displayName: string; bio: string; username: string }; rooms: RoomView[]; books: BookView[]; quotes?: { body: string; page: number | null }[]; following?: boolean; self?: boolean; social?: { roomId: string; likes: number; liked: boolean; bookmarked: boolean }[] }>(`/api/profile/${username}`)
       .then((payload) => {
         setData(payload);
         setRoomId(payload.rooms[0]?.id ?? null);
@@ -37,6 +37,17 @@ export function PublicProfile({ username }: { username: string }) {
             <h1 className="serif">{data.profile.displayName}</h1>
             <p className="muted">@{data.profile.username}</p>
             <p>{data.profile.bio}</p>
+            {!data.self && (
+              <button className="chip" onClick={async () => {
+                try {
+                  await api("/api/social", { method: "POST", body: JSON.stringify({ action: data.following ? "unfollow" : "follow", username: data.profile.username }) });
+                  const payload = await api<typeof data>(`/api/profile/${username}`);
+                  setData(payload);
+                } catch {
+                  setMessage("Sign in to follow this reader.");
+                }
+              }}>{data.following ? "Unfollow" : "Follow"}</button>
+            )}
             <div style={{ display: "flex", gap: 8, overflowX: "auto", marginBottom: 10 }}>
               {data.rooms.map((item) => (
                 <button key={item.id} className={`chip ${item.id === room?.id ? "on" : ""}`} onClick={() => setRoomId(item.id)}>{item.name}</button>
@@ -55,6 +66,26 @@ export function PublicProfile({ username }: { username: string }) {
                   }
                 }}
               />
+            )}
+            {room && data.social && (
+              <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                <button className="chip" onClick={async () => {
+                  try {
+                    await api("/api/social", { method: "POST", body: JSON.stringify({ action: "like", roomId: room.id }) });
+                    setData(await api(`/api/profile/${username}`));
+                  } catch {
+                    setMessage("Sign in to like this room.");
+                  }
+                }}>{data.social.find((item) => item.roomId === room.id)?.liked ? "Liked" : "Like"} · {data.social.find((item) => item.roomId === room.id)?.likes ?? 0}</button>
+                <button className="chip" onClick={async () => {
+                  try {
+                    await api("/api/social", { method: "POST", body: JSON.stringify({ action: "bookmark", roomId: room.id }) });
+                    setData(await api(`/api/profile/${username}`));
+                  } catch {
+                    setMessage("Sign in to save this room.");
+                  }
+                }}>{data.social.find((item) => item.roomId === room.id)?.bookmarked ? "Saved" : "Bookmark"}</button>
+              </div>
             )}
             {data.quotes?.[0] && <p className="muted">“{data.quotes[0].body}”{data.quotes[0].page ? ` · p. ${data.quotes[0].page}` : ""}</p>}
             {message && <p className="muted">{message}</p>}

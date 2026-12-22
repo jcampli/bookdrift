@@ -8,6 +8,7 @@ import { api } from "./api";
 import type { BookView } from "@/lib/library";
 import type { RoomView } from "@/lib/shelves";
 import { BuddyReads } from "./BuddyReads";
+import { SafetyMenu } from "./SafetyMenu";
 
 type DiscoverData = {
   lists: { slug: string; title: string; vibe: string; description: string; books: { workId: string; title: string; authors: string[]; coverUrl: string }[] }[];
@@ -53,7 +54,18 @@ export function DiscoverPage() {
         <h2 className="serif">Rooms to wander</h2>
         {data?.rooms.filter((reader) => filter === "following" ? reader.following : filter === "saved" ? reader.bookmarked : true).map((reader) => (
           <div key={reader.username} className="card" style={{ padding: 12, marginBottom: 12 }}>
-            <Link href={`/u/${reader.username}`} className="serif" style={{ fontSize: 22, textDecoration: "none" }}>{reader.displayName}</Link>
+            <div className="reader-head">
+              <Link href={`/u/${reader.username}`} className="serif" style={{ fontSize: 22, textDecoration: "none" }}>{reader.displayName}</Link>
+              {!reader.self && (
+                <SafetyMenu
+                  username={reader.username}
+                  targetType="room"
+                  targetId={reader.room?.id}
+                  onMessage={setMessage}
+                  onBlocked={() => reload().catch(() => undefined)}
+                />
+              )}
+            </div>
             <p className="muted">{reader.room?.name ? `${reader.room.name} · ` : ""}{reader.bio}</p>
             {!reader.self && (
               <button className="chip" onClick={async () => {

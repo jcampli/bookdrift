@@ -1,99 +1,76 @@
-import { asInt, parseJson, query, queryOne } from "./db";
-import { DECOR_PACKS } from "./decor-packs";
+import { nativePlatform } from "./native";
 
-export { DECOR_PACKS };
+export const IAP_PRODUCTS = {
+  plusMonthly: "bookdrift_plus_monthly",
+  plusAnnual: "bookdrift_plus_annual",
+  decorWinter: "decor_pack_winter",
+  decorHalloween: "decor_pack_halloween",
+  decorAutumn: "decor_pack_autumn",
+  decorSpring: "decor_pack_spring",
+} as const;
 
-export function freeBookLimit(): number {
-  const parsed = Number(process.env.FREE_BOOK_LIMIT ?? "25");
-  return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : 25;
+export type IapProductId = (typeof IAP_PRODUCTS)[keyof typeof IAP_PRODUCTS];
+
+export const CHECKOUT_KIND_TO_PRODUCT: Record<string, IapProductId> = {
+  plus_month: IAP_PRODUCTS.plusMonthly,
+  plus_year: IAP_PRODUCTS.plusAnnual,
+  pack_winter_holiday: IAP_PRODUCTS.decorWinter,
+  pack_halloween: IAP_PRODUCTS.decorHalloween,
+  pack_autumn: IAP_PRODUCTS.decorAutumn,
+  pack_spring: IAP_PRODUCTS.decorSpring,
+};
+
+export type BillingPlatform = "web" | "ios" | "android";
+
+export function billingPlatform(): BillingPlatform {
+  return nativePlatform();
 }
 
-export function freeRoomLimit(): number {
-  const parsed = Number(process.env.FREE_ROOM_LIMIT ?? "3");
-  return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : 5;
+export function isNativeStore(): boolean {
+  const platform = billingPlatform();
+  return platform === "ios" || platform === "android";
 }
 
-export function stripeConfigured(): boolean {
-  return Boolean(process.env.STRIPE_SECRET_KEY?.trim());
+export type NativePurchaseResult = {
+  ok: boolean;
+  restored?: boolean;
+  message: string;
+};
+
+type NativeBillingAdapter = {
+  purchase?: (productId: IapProductId) => Promise<NativePurchaseResult>;
+  restore?: () => Promise<NativePurchaseResult>;
+};
+
+function nativeAdapter(): NativeBillingAdapter | null {
+  if (typeof window === "undefined") return null;
+  return (window as Window & { BookdriftBilling?: NativeBillingAdapter }).BookdriftBilling ?? null;
 }
 
-export async function billingState(userId: string) {
-  const user = await queryOne<{ plan: string | null; decor_packs: string | null }>(
-    "SELECT plan, decor_packs FROM users WHERE id = ?",
-    [userId],
-  );
-  const books = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM library_items WHERE user_id = ?", [userId]);
-  const rooms = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM rooms WHERE user_id = ?", [userId]);
-  const plus = (user?.plan ?? "free") === "plus";
-  const packs = plus ? DECOR_PACKS.map((pack) => pack.id) : parseJson<string[]>(user?.decor_packs, []);
+export async function purchaseNative(productId: IapProductId): Promise<NativePurchaseResult> {
+  const adapter = nativeAdapter();
+  if (adapter?.purchase) return adapter.purchase(productId);
+  const store = billingPlatform() === "ios" ? "App Store" : "Google Play";
   return {
-    plan: plus ? "plus" : "free",
-    plus,
-    bookCount: asInt(books?.n),
-    bookLimit: plus ? null : freeBookLimit(),
-    roomCount: asInt(rooms?.n),
-    roomLimit: plus ? null : freeRoomLimit(),
-    packs,
-    stripeConfigured: stripeConfigured(),
-    previewMode: !stripeConfigured(),
+    ok: false,
+    message: `${store} billing is not linked in this build yet. Purchases stay in the app store and never open a web checkout.`,
   };
 }
 
-export async function assertCanAddBook(userId: string): Promise<void> {
-  const state = await billingState(userId);
-  if (state.plus || state.bookLimit == null) return;
-  if (state.bookCount >= state.bookLimit) {
-    const error = new Error(`Free shelves hold ${state.bookLimit} books.`) as Error & { status: number; code: string; limit: number };
-    error.status = 402;
-    error.code = "BOOK_LIMIT_REACHED";
-    error.limit = state.bookLimit;
-    throw error;
+export async function restorePurchases(): Promise<NativePurchaseResult> {
+  if (!isNativeStore()) {
+    return { ok: true, restored: true, message: "Purchases on the web stay with this account." };
   }
+  const adapter = nativeAdapter();
+  if (adapter?.restore) return adapter.restore();
+  const store = billingPlatform() === "ios" ? "App Store" : "Google Play";
+  return {
+    ok: false,
+    restored: false,
+    message: `Restore Purchases will use ${store} once in-app billing is linked in this build.`,
+  };
 }
 
-export async function assertCanAddRoom(userId: string): Promise<void> {
-  const state = await billingState(userId);
-  if (state.plus || state.roomLimit == null) return;
-  if (state.roomCount >= state.roomLimit) {
-    const error = new Error(`Free accounts can keep ${state.roomLimit} rooms.`) as Error & { status: number; code: string };
-    error.status = 402;
-    error.code = "ROOM_LIMIT_REACHED";
-    throw error;
-  }
-}
-
-export async function ownedPackItems(userId: string): Promise<Set<string>> {
-  const state = await billingState(userId);
-  const items = new Set<string>();
-  for (const pack of DECOR_PACKS) {
-    if (state.packs.includes(pack.id)) pack.items.forEach((item) => items.add(item));
-  }
-  return items;
-}
-
-export async function activatePlus(userId: string): Promise<void> {
-  await query("UPDATE users SET plan = 'plus' WHERE id = ?", [userId]);
-}
-
-export async function unlockPack(userId: string, packId: string): Promise<void> {
-  if (!DECOR_PACKS.some((pack) => pack.id === packId)) {
-    const error = new Error("Unknown decor pack.");
-    (error as Error & { status: number }).status = 400;
-    throw error;
-  }
-  const user = await queryOne<{ decor_packs: string | null }>("SELECT decor_packs FROM users WHERE id = ?", [userId]);
-  const packs = new Set(parseJson<string[]>(user?.decor_packs, []));
-  packs.add(packId);
-  await query("UPDATE users SET decor_packs = ? WHERE id = ?", [JSON.stringify([...packs]), userId]);
-}
-
-export async function resetFreePlan(userId: string): Promise<void> {
-  await query("UPDATE users SET plan = 'free', decor_packs = '[]' WHERE id = ?", [userId]);
-}
-
-export function packPriceId(kind: string): string | undefined {
-  if (kind === "plus_month") return process.env.STRIPE_PRICE_PLUS_MONTH?.trim();
-  if (kind === "plus_year") return process.env.STRIPE_PRICE_PLUS_YEAR?.trim();
-  if (kind.startsWith("pack_")) return process.env.STRIPE_PRICE_DECOR_PACK?.trim();
-  return undefined;
+export function productIdForCheckout(kind: string): IapProductId | null {
+  return CHECKOUT_KIND_TO_PRODUCT[kind] ?? null;
 }

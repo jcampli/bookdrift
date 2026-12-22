@@ -6,6 +6,7 @@ import { listLibrary, tourBook } from "@/lib/library";
 import { listQuotes } from "@/lib/quotes";
 import { listRooms } from "@/lib/shelves";
 import { followingIds, roomSocial } from "@/lib/social";
+import { isBlocked } from "@/lib/moderation";
 
 export async function GET(_request: Request, context: { params: Promise<{ username: string }> }) {
   try {
@@ -20,6 +21,7 @@ export async function GET(_request: Request, context: { params: Promise<{ userna
     }>("SELECT id, username, display_name, bio, profile_public FROM users WHERE username = ?", [username.toLowerCase()]);
     if (!user || asInt(user.profile_public) !== 1) return json({ error: "This room is private." }, 404);
     const viewer = await getSessionUser();
+    if (viewer && (await isBlocked(viewer.id, user.id))) return json({ error: "This room is unavailable." }, 404);
     const rooms = await listRooms(user.id);
     const social = [];
     for (const room of rooms) social.push({ roomId: room.id, ...(await roomSocial(room.id, viewer?.id)) });

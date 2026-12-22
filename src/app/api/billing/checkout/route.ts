@@ -1,5 +1,5 @@
 import { requireUser } from "@/lib/auth";
-import { activatePlus, billingState, DECOR_PACKS, packPriceId, stripeConfigured, unlockPack } from "@/lib/billing";
+import { activatePlus, billingState, DECOR_PACKS, nativeCheckoutBlocked, packPriceId, stripeConfigured, unlockPack } from "@/lib/billing-state";
 import { ensureReady } from "@/lib/boot";
 import { assertSameOrigin, errorResponse, json, readJson } from "@/lib/http";
 
@@ -13,6 +13,9 @@ export async function POST(request: Request) {
     assertSameOrigin(request);
     await ensureReady();
     const user = await requireUser();
+    if (nativeCheckoutBlocked(request)) {
+      return json({ error: "Purchases in the app use the App Store or Google Play.", native: true }, 409);
+    }
     const body = await readJson<{ kind?: string }>(request);
     const kind = body.kind ?? "";
     const pack = DECOR_PACKS.find((item) => item.id === kind);

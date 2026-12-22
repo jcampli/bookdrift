@@ -5,7 +5,7 @@ export { BOOK_FORMATS, isBookFormat, type BookFormat } from "./book-format";
 import { coverForIsbn } from "./catalog";
 import { fallbackPalette } from "./palette";
 import { refreshUnlocks } from "./milestones";
-import { assertCanAddBook } from "./billing";
+import { assertCanAddBook } from "./billing-state";
 
 export type BookView = {
   itemId: string;

@@ -29,6 +29,18 @@ export function clientIp(request: Request): string {
   return "unknown";
 }
 
+export function sessionRateKey(request: Request): string {
+  const cookie = request.headers.get("cookie") ?? "";
+  const match = cookie.match(/(?:^|;\s*)bookdrift_session=([^;]+)/);
+  return match?.[1]?.slice(0, 24) || "anon";
+}
+
+export function rateLimitRequest(request: Request, action: string, limit: number, windowMs: number): boolean {
+  const ipOk = rateLimit(`${action}:ip:${clientIp(request)}`, limit, windowMs);
+  const sessionOk = rateLimit(`${action}:session:${sessionRateKey(request)}`, limit, windowMs);
+  return ipOk && sessionOk;
+}
+
 export function rateLimit(key: string, limit: number, windowMs: number): boolean {
   const now = Date.now();
   const current = buckets.get(key);

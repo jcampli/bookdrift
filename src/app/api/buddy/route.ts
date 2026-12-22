@@ -9,7 +9,7 @@ export async function GET(request: Request) {
     const user = await requireUser();
     const id = new URL(request.url).searchParams.get("id");
     if (id) return json({ read: await buddyReadDetail(id, user.id) });
-    return json({ reads: await listBuddyReads(user.id), open: await openBuddyReads() });
+    return json({ reads: await listBuddyReads(user.id), open: await openBuddyReads(user.id) });
   } catch (error) {
     return errorResponse(error);
   }

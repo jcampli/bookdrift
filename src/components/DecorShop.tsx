@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { DECOR_PACKS } from "@/lib/decor-packs";
+import { isNativeStore, productIdForCheckout, purchaseNative } from "@/lib/billing";
 import { TRINKETS } from "@/lib/rooms";
 import { DecorThumb } from "./room-art";
 import { api } from "./api";
@@ -17,7 +19,21 @@ export function DecorShop({
   onChanged: () => Promise<void>;
   onPlace?: (itemId: string) => void;
 }) {
+  const [native, setNative] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    setNative(isNativeStore());
+  }, []);
+
   async function unlock(packId: string) {
+    if (native) {
+      const productId = productIdForCheckout(packId);
+      if (!productId) return;
+      const result = await purchaseNative(productId);
+      setNotice(result.message);
+      return;
+    }
     const data = await api<{ url?: string }>("/api/billing/checkout", { method: "POST", body: JSON.stringify({ kind: packId }) });
     if (data.url) {
       window.location.href = data.url;
@@ -32,7 +48,9 @@ export function DecorShop({
       <div className="sheet">
         <div className="sheet-head"><h2 className="serif">Decor Shop</h2><button className="chip" onClick={onClose}>Close</button></div>
         <p className="muted">Core shelf objects stay free. Holiday packs are $1.99, or included with Bookdrift+.</p>
-        {billing.previewMode && <p className="muted">Preview Mode (Stripe not connected yet)</p>}
+        {native && <p className="muted">Packs are billed by the App Store or Google Play.</p>}
+        {!native && !billing.stripeConfigured && <p className="muted">Sandbox checkout is on until payments are connected.</p>}
+        {notice && <p className="muted">{notice}</p>}
         {DECOR_PACKS.map((pack) => {
           const owned = billing.plus || billing.packs.includes(pack.id);
           return (
@@ -49,7 +67,7 @@ export function DecorShop({
               </div>
               {owned ? <p className="muted">Unlocked{onPlace ? " · tap an object to place it" : ""}</p> : (
                 <button className="btn" style={{ marginTop: 8 }} onClick={() => unlock(pack.id)}>
-                  {billing.previewMode ? "Preview Mode (Stripe not connected yet)" : `Unlock ${pack.price}`}
+                  Unlock {pack.price}
                 </button>
               )}
             </div>

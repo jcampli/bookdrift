@@ -8,6 +8,7 @@ import { recommender } from "@/lib/recommend";
 import { listRooms } from "@/lib/shelves";
 import { followingIds, roomSocial } from "@/lib/social";
 import { openBuddyReads } from "@/lib/buddy";
+import { blockedIds } from "@/lib/moderation";
 
 export async function GET() {
   try {
@@ -47,8 +48,10 @@ export async function GET() {
       "SELECT id, username, display_name, bio FROM users WHERE profile_public = 1 ORDER BY display_name",
     );
     const following = user ? await followingIds(user.id) : new Set<string>();
+    const blocked = user ? await blockedIds(user.id) : new Set<string>();
     const rooms = [];
     for (const reader of readers) {
+      if (blocked.has(reader.id)) continue;
       const readerRooms = await listRooms(reader.id);
       const books = await listLibrary(reader.id);
       const quotes = await listQuotes(reader.id);
@@ -69,7 +72,7 @@ export async function GET() {
     }
 
     const recommendations = user ? await recommender.recommend(user.id) : [];
-    return json({ lists: detailed, rooms, recommendations, buddyReads: user ? await openBuddyReads() : [] });
+    return json({ lists: detailed, rooms, recommendations, buddyReads: user ? await openBuddyReads(user.id) : [] });
   } catch (error) {
     return errorResponse(error);
   }

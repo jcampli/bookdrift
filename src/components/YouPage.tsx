@@ -12,6 +12,7 @@ import { PlusModal, type BillingState } from "./PlusModal";
 import { ReadingPlaylists } from "./ReadingPlaylists";
 import { ReadingBingo } from "./ReadingBingo";
 import { ReadingStats } from "./ReadingStats";
+import { isNativeStore, restorePurchases } from "@/lib/billing";
 
 type User = {
   username: string;
@@ -53,6 +54,10 @@ export function YouPage() {
   const [shop, setShop] = useState(false);
   const [bingo, setBingo] = useState(false);
   const [wrapped, setWrapped] = useState(false);
+  const [blocked, setBlocked] = useState<{ username: string; displayName: string }[]>([]);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState("");
+  const [native, setNative] = useState(false);
 
   useEffect(() => {
     api<{ user: User }>("/api/auth/me").then((data) => {
@@ -62,6 +67,8 @@ export function YouPage() {
     api<{ stats: Stats }>("/api/stats").then((data) => setStats(data.stats)).catch(() => undefined);
     api<{ books: BookView[] }>("/api/library").then((data) => setBooks(data.books)).catch(() => undefined);
     api<{ billing: BillingState }>("/api/billing").then((data) => setBilling(data.billing)).catch(() => undefined);
+    api<{ blocked: { username: string; displayName: string }[] }>("/api/moderation").then((data) => setBlocked(data.blocked)).catch(() => undefined);
+    setNative(isNativeStore());
   }, []);
 
   if (!user) return <AppChrome><p>Loading…</p></AppChrome>;
@@ -118,12 +125,23 @@ export function YouPage() {
           <button className="btn" onClick={() => setPlus(true)}>Bookdrift+</button>
           <button className="quiet-btn" onClick={() => setShop(true)}>Decor Shop</button>
           <Link href="/series" className="quiet-btn" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Series</Link>
-          {billing?.previewMode && (
+          <button className="quiet-btn" onClick={async () => {
+            if (native) {
+              const result = await restorePurchases();
+              setMessage(result.message);
+              return;
+            }
+            await api("/api/billing/restore", { method: "POST", body: "{}" });
+            const data = await api<{ billing: BillingState }>("/api/billing");
+            setBilling(data.billing);
+            setMessage("Purchases on this account are up to date.");
+          }}>Restore Purchases</button>
+          {billing?.previewMode && !native && (
             <button className="chip" onClick={async () => {
               const data = await api<{ billing: BillingState }>("/api/billing", { method: "POST", body: JSON.stringify({ action: "reset" }) });
               setBilling(data.billing);
-              setMessage("Reset to Free Plan.");
-            }}>Reset to Free Plan</button>
+              setMessage("Returned to the free plan.");
+            }}>Return to free plan</button>
           )}
         </div>
       </div>
@@ -150,22 +168,73 @@ export function YouPage() {
       }}>Save settings</button>
 
       <div className="card" style={{ padding: 12, marginTop: 18 }}>
-        <strong>Email digest preview</strong>
-        <p className="muted">Works with no mail keys. Sending uses Resend or SMTP when those env vars are set.</p>
+        <strong>Weekly reading letter</strong>
+        <p className="muted">A quiet note with what you finished and what is coming next.</p>
         <button className="chip" onClick={async () => {
           const data = await api<{ digest: { subject: string; text: string; provider: string; configured: boolean } }>("/api/digest");
           setDigest(data.digest);
-        }}>Preview email digest</button>
+        }}>Preview this week’s letter</button>
         {digest && (
-          <pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit" }}>{digest.subject}{"\n\n"}{digest.text}{"\n\n"}Provider: {digest.provider}</pre>
+          <pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit" }}>{digest.subject}{"\n\n"}{digest.text}</pre>
         )}
       </div>
+
+      <section className="card account-privacy" style={{ padding: 12, marginTop: 18 }}>
+        <strong className="serif">Account & Privacy</strong>
+        <p className="muted">Manage legal pages, blocked readers, and account deletion.</p>
+        <div className="you-links">
+          <Link href="/privacy" className="more-row"><span>Privacy Policy</span></Link>
+          <Link href="/terms" className="more-row"><span>Terms of Service</span></Link>
+          <Link href="/support" className="more-row"><span>Support & FAQ</span></Link>
+        </div>
+        <strong style={{ display: "block", marginTop: 14 }}>Blocked readers</strong>
+        {blocked.length === 0 && <p className="muted">You have not blocked anyone.</p>}
+        {blocked.map((reader) => (
+          <div key={reader.username} className="more-row blocked-row" style={{ marginTop: 8 }}>
+            <span>{reader.displayName} · @{reader.username}</span>
+            <button className="chip" onClick={async () => {
+              await api("/api/moderation", { method: "POST", body: JSON.stringify({ action: "unblock", username: reader.username }) });
+              const data = await api<{ blocked: { username: string; displayName: string }[] }>("/api/moderation");
+              setBlocked(data.blocked);
+              setMessage(`Unblocked ${reader.displayName}.`);
+            }}>Unblock</button>
+          </div>
+        ))}
+        <button className="btn secondary" style={{ marginTop: 14, width: "100%" }} onClick={() => { setDeleteConfirm(""); setDeleteOpen(true); }}>Delete Account</button>
+        {user.username === "demo" && (
+          <p className="muted" style={{ marginTop: 8 }}>The guest demo shelf stays available for reviewers. Create an account to manage deletion.</p>
+        )}
+      </section>
 
       {message && <p className="muted">{message}</p>}
       <button className="btn secondary" style={{ marginTop: 16 }} onClick={async () => {
         await api("/api/auth/logout", { method: "POST", body: "{}" });
         router.replace("/login");
       }}>Sign out</button>
+      {deleteOpen && (
+        <>
+          <div className="backdrop" onClick={() => setDeleteOpen(false)} />
+          <div className="sheet">
+            <div className="sheet-head"><h2 className="serif">Delete Account</h2><button className="chip" onClick={() => setDeleteOpen(false)}>Close</button></div>
+            <p>{user.username === "demo" ? "The guest demo shelf stays available. Create an account if you want a personal shelf you can delete." : "This permanently deletes your account, shelves, books, rooms, quotes, notes, follows, buddy reads, and sessions."}</p>
+            {user.username !== "demo" && (
+              <>
+                <label className="muted" htmlFor="delete-confirm">Type DELETE to confirm</label>
+                <input id="delete-confirm" className="field" value={deleteConfirm} onChange={(event) => setDeleteConfirm(event.target.value)} />
+                <button className="btn" style={{ width: "100%", marginTop: 12 }} disabled={deleteConfirm.trim().toUpperCase() !== "DELETE"} onClick={async () => {
+                  try {
+                    await api("/api/auth/delete", { method: "POST", body: JSON.stringify({ confirm: deleteConfirm }) });
+                    router.replace("/login");
+                  } catch (error) {
+                    setMessage(error instanceof Error ? error.message : "Could not delete this account.");
+                    setDeleteOpen(false);
+                  }
+                }}>Permanently delete account</button>
+              </>
+            )}
+          </div>
+        </>
+      )}
       {share && <ShareStudio books={books} onClose={() => setShare(false)} />}
       {wrapped && <ShareStudio books={books} initialKind="wrapped" onClose={() => setWrapped(false)} />}
       {bingo && <ReadingBingo books={books} onClose={() => setBingo(false)} />}

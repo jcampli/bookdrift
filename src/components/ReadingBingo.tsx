@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { BookView } from "@/lib/library";
 import { api } from "./api";
+import { haptic } from "@/lib/native";
 
 type Square = {
   id: string;
@@ -60,6 +61,7 @@ export function ReadingBingo({
               {books.map((book) => (
                 <button key={book.itemId} className="more-row" onClick={async () => {
                   const next = await api<BingoState>("/api/bingo", { method: "POST", body: JSON.stringify({ squareId: picked.id, bookItemId: book.itemId }) });
+                  void haptic("success");
                   setState(next);
                   setPicked(null);
                 }}>

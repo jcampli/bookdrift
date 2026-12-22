@@ -71,7 +71,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
   if (!ready) {
     return (
       <div className="app-shell">
-        <div className="main" style={{ paddingTop: 48 }}>
+        <div className="main" style={{ paddingTop: "calc(48px + env(safe-area-inset-top))" }}>
           <div className="brand">Bookdrift</div>
           <p className="muted">Opening the shelf…</p>
         </div>

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { BookView } from "@/lib/library";
 import { TROPES } from "@/lib/flair";
 import { api } from "./api";
+import { haptic } from "@/lib/native";
 
 const SLIP_COLORS = ["#f3d2b8", "#d7e3d4", "#f0e2b8", "#e7cfc4", "#d5dde8", "#ead7c8"];
 
@@ -37,6 +38,7 @@ export function TbrJar({
 
   function draw() {
     if (!eligible.length) return;
+    void haptic("medium");
     setDrawing(true);
     setDrawn(null);
     window.setTimeout(() => {

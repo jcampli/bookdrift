@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { activatePlus, unlockPack } from "@/lib/billing";
+import { activatePlus, unlockPack } from "@/lib/billing-state";
 import { ensureReady } from "@/lib/boot";
 import { json } from "@/lib/http";
 

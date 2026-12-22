@@ -7,9 +7,17 @@
     "build": "next build && node scripts/migrate.mjs && node scripts/prepare-standalone.mjs",
     "start": "node .next/standalone/server.js",
     "typecheck": "tsc --noEmit",
-    "seed": "tsx scripts/seed.ts"
+    "seed": "tsx scripts/seed.ts",
+    "cap:sync": "npx cap sync",
+    "cap:ios": "npx cap sync ios && npx cap open ios",
+    "cap:android": "npx cap sync android && npx cap open android"
   },
   "dependencies": {
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/haptics": "^8.0.3",
+    "@capacitor/keyboard": "^8.0.6",
+    "@capacitor/splash-screen": "^8.0.3",
+    "@capacitor/status-bar": "^8.0.5",
     "better-sqlite3": "^13.2.0",
     "html5-qrcode": "^2.3.9",
     "next": "^16.5.3",
@@ -19,6 +27,7 @@
     "sharp": "^0.35.6"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.12",

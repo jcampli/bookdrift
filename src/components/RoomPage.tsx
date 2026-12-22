@@ -20,6 +20,7 @@ import { PlusModal, type BillingState } from "./PlusModal";
 import { SeriesPanel } from "./SeriesPanel";
 import { ReadingBingo } from "./ReadingBingo";
 import Link from "next/link";
+import { haptic } from "@/lib/native";
 
 type TrinketState = { id: string; name: string; unlocked: boolean; unlock?: string; core: boolean };
 
@@ -156,6 +157,7 @@ export function RoomPage() {
               await drop(shelfId, slotIndex);
             }}
             onBookTap={(book) => {
+              void haptic("light");
               setActiveBook(book);
               setPanel("book");
             }}
@@ -167,7 +169,7 @@ export function RoomPage() {
         <div className="action-dock">
           <button className="dock-btn primary" onClick={() => setPanel("add")}>+ Add Book</button>
           <button className="dock-btn" onClick={() => setPanel("decor")}>Decorate</button>
-          <button className={`dock-btn ${moveMode ? "on" : ""}`} onClick={() => { setMoveMode((value) => !value); selectBook(null); setSelectedDecorId(null); }}>
+          <button className={`dock-btn ${moveMode ? "on" : ""}`} onClick={() => { void haptic("medium"); setMoveMode((value) => !value); selectBook(null); setSelectedDecorId(null); }}>
             {moveMode ? "Done" : "Move"}
           </button>
           <button className="dock-btn" onClick={() => setPanel("more")}>

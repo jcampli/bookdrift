@@ -2,9 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import { SafetyMenu } from "./SafetyMenu";
 
 type BuddyNote = {
   id: string;
+  userId: string;
+  username?: string;
   displayName: string;
   body: string;
   progressPercent: number;
@@ -27,6 +30,7 @@ export function BuddyReads({ workId }: { workId?: string }) {
   const [active, setActive] = useState<BuddyRead | null>(null);
   const [note, setNote] = useState("");
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
+  const [message, setMessage] = useState("");
 
   async function reload() {
     const data = await api<{ reads: BuddyRead[]; open: { id: string; title: string }[] }>("/api/buddy");
@@ -52,6 +56,7 @@ export function BuddyReads({ workId }: { workId?: string }) {
   return (
     <div>
       <h2 className="serif">Buddy Reads</h2>
+      {message && <p className="muted">{message}</p>}
       {workId && <button className="chip" onClick={start}>Start a buddy read</button>}
       <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
         {reads.map((read) => (
@@ -86,11 +91,25 @@ export function BuddyReads({ workId }: { workId?: string }) {
             {active.notes.map((item) => {
               const hidden = item.spoiler && !revealed[item.id];
               return (
-                <button key={item.id} className="card" style={{ textAlign: "left", padding: 10 }} onClick={() => hidden && setRevealed((current) => ({ ...current, [item.id]: true }))}>
-                  <div className="muted">{item.displayName} · {item.progressPercent}%{item.page ? ` · p. ${item.page}` : ""}</div>
-                  <div className={hidden ? "spoiler-note" : ""}>{hidden ? "Spoiler ahead of your place" : item.body}</div>
-                  {hidden && <div className="muted">Reveal spoiler</div>}
-                </button>
+                <div key={item.id} className="card" style={{ textAlign: "left", padding: 10 }}>
+                  <div className="reader-head">
+                    <button className="note-open" onClick={() => hidden && setRevealed((current) => ({ ...current, [item.id]: true }))}>
+                      <div className="muted">{item.displayName} · {item.progressPercent}%{item.page ? ` · p. ${item.page}` : ""}</div>
+                      <div className={hidden ? "spoiler-note" : ""}>{hidden ? "Spoiler ahead of your place" : item.body}</div>
+                      {hidden && <div className="muted">Reveal spoiler</div>}
+                    </button>
+                    {item.username && (
+                      <SafetyMenu
+                        username={item.username}
+                        userId={item.userId}
+                        targetType="buddy_note"
+                        targetId={item.id}
+                        onMessage={setMessage}
+                        onBlocked={() => reload().catch(() => undefined)}
+                      />
+                    )}
+                  </div>
+                </div>
               );
             })}
           </div>

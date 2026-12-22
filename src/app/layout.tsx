@@ -3,6 +3,9 @@ import { Fraunces, Outfit } from "next/font/google";
 import "./globals.css";
 import { RegisterSW } from "@/components/RegisterSW";
 import { APP_NAME } from "@/lib/brand";
+import { AppErrorBoundary } from "@/components/AppErrorBoundary";
+import { NativeBoot } from "@/components/NativeBoot";
+import { OfflineBanner } from "@/components/OfflineBanner";
 
 const serif = Fraunces({ subsets: ["latin"], variable: "--font-serif" });
 const sans = Outfit({ subsets: ["latin"], variable: "--font-sans" });
@@ -40,7 +43,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <meta name="mobile-web-app-capable" content="yes" />
       </head>
       <body className={`${serif.variable} ${sans.variable}`}>
-        {children}
+        <AppErrorBoundary>
+          <OfflineBanner />
+          <NativeBoot />
+          {children}
+        </AppErrorBoundary>
         <RegisterSW />
       </body>
     </html>

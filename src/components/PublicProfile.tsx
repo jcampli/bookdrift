@@ -6,6 +6,7 @@ import { RoomScene } from "./RoomScene";
 import { api } from "./api";
 import type { BookView } from "@/lib/library";
 import type { RoomView } from "@/lib/shelves";
+import { SafetyMenu } from "./SafetyMenu";
 
 export function PublicProfile({ username }: { username: string }) {
   const [data, setData] = useState<{ profile: { displayName: string; bio: string; username: string }; rooms: RoomView[]; books: BookView[]; quotes?: { body: string; page: number | null }[]; following?: boolean; self?: boolean; social?: { roomId: string; likes: number; liked: boolean; bookmarked: boolean }[] } | null>(null);
@@ -34,7 +35,18 @@ export function PublicProfile({ username }: { username: string }) {
         {error && <p>{error}</p>}
         {data && (
           <>
-            <h1 className="serif">{data.profile.displayName}</h1>
+            <div className="reader-head">
+              <h1 className="serif">{data.profile.displayName}</h1>
+              {!data.self && (
+                <SafetyMenu
+                  username={data.profile.username}
+                  targetType="profile"
+                  targetId={data.profile.username}
+                  onMessage={setMessage}
+                  onBlocked={() => setError("This room is unavailable.")}
+                />
+              )}
+            </div>
             <p className="muted">@{data.profile.username}</p>
             <p>{data.profile.bio}</p>
             {!data.self && (

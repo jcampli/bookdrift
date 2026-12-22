@@ -1,5 +1,5 @@
 import { requireUser } from "@/lib/auth";
-import { billingState, DECOR_PACKS, resetFreePlan } from "@/lib/billing";
+import { billingState, DECOR_PACKS, resetFreePlan } from "@/lib/billing-state";
 import { ensureReady } from "@/lib/boot";
 import { assertSameOrigin, errorResponse, json, readJson } from "@/lib/http";
 

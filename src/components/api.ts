@@ -10,11 +10,22 @@ export class ApiError extends Error {
   }
 }
 
+function requestPlatform(): string {
+  if (typeof window === "undefined") return "web";
+  const cap = (window as Window & { Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string } }).Capacitor;
+  if (cap?.isNativePlatform?.()) {
+    const platform = cap.getPlatform?.();
+    if (platform === "ios" || platform === "android") return platform;
+  }
+  return "web";
+}
+
 export async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
     ...init,
     headers: {
       ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+      "X-Bookdrift-Platform": requestPlatform(),
       ...(init?.headers ?? {}),
     },
   });

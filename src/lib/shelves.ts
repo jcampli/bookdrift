@@ -1,6 +1,6 @@
 import { asInt, newId, nowIso, parseJson, query, queryOne } from "./db";
 import { refreshUnlocks } from "./milestones";
-import { ownedPackItems, assertCanAddRoom } from "./billing";
+import { ownedPackItems, assertCanAddRoom } from "./billing-state";
 import { templateById, TRINKETS } from "./rooms";
 import { sanitizeDecorLayout, type DecorLayout } from "./decor-layout";
 

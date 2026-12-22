@@ -12,3 +12,6 @@ tsconfig.tsbuildinfo
 .pglite
 .DS_Store
 npm-debug.log*
+ios
+android
+.capacitor

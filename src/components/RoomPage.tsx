@@ -14,6 +14,7 @@ import type { BookView } from "@/lib/library";
 import type { RoomView } from "@/lib/shelves";
 import type { DecorLayout, DecorPos } from "@/lib/decor-layout";
 import { ARTS, LAMPS, PLANTS, RUGS, SHELF_PLANTS, SHELVES, TEMPLATES, TRINKETS, WALLS, WINDOWS } from "@/lib/rooms";
+import { DISPLAY_MODES } from "@/lib/flair";
 import { SHELF_SHAPES } from "@/lib/shelf-geometry";
 import { AddBookSheet } from "./AddBookSheet";
 import { DecorShop } from "./DecorShop";
@@ -39,6 +40,8 @@ function applyRoomPatch(room: RoomView, patch: Record<string, unknown>): RoomVie
     ...(typeof patch.lamp === "string" ? { lamp: patch.lamp } : {}),
     ...(typeof patch.plants === "string" ? { plants: patch.plants } : {}),
     ...(typeof patch.art === "string" ? { art: patch.art } : {}),
+    ...(Array.isArray(patch.gallery) ? { gallery: patch.gallery as RoomView["gallery"], art: (patch.gallery as RoomView["gallery"])[0]?.art === "photo" ? "botanical" : (patch.gallery as RoomView["gallery"])[0]?.art ?? "none" } : {}),
+    ...(typeof patch.fairyLights === "boolean" ? { fairyLights: patch.fairyLights } : {}),
     ...(typeof patch.templateId === "string" ? { templateId: patch.templateId } : {}),
     ...(Array.isArray(patch.trinkets) ? { trinkets: patch.trinkets.filter((id): id is string => typeof id === "string") } : {}),
     ...(patch.decorLayout && typeof patch.decorLayout === "object" ? { decorLayout: patch.decorLayout as DecorLayout } : {}),
@@ -119,9 +122,11 @@ export function RoomPage() {
     const itemId = selectedRef.current;
     if (!itemId || !room) return;
     const faceOut = room.shelves.find((shelf) => shelf.id === shelfId)?.kind === "ledge";
+    const moving = books.find((book) => book.itemId === itemId);
+    const displayMode = moving?.placement?.displayMode ?? (faceOut ? "face" : "spine");
     setBooks((current) => current.map((book) => {
       if (book.itemId === itemId) {
-        return { ...book, placement: { shelfId, slotIndex, faceOut, stacked: false, stackIds: [], roomId: room.id } };
+        return { ...book, placement: { shelfId, slotIndex, faceOut: displayMode === "face", displayMode, stacked: false, stackIds: [], roomId: room.id } };
       }
       if (book.placement?.shelfId === shelfId && book.placement.slotIndex === slotIndex) {
         return { ...book, placement: null };
@@ -130,12 +135,12 @@ export function RoomPage() {
     }));
     selectBook(null);
     try {
-      await api("/api/placements", { method: "POST", body: JSON.stringify({ itemId, shelfId, slotIndex, faceOut }) });
+      await api("/api/placements", { method: "POST", body: JSON.stringify({ itemId, shelfId, slotIndex, faceOut: displayMode === "face", displayMode }) });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not place that book.");
       await reload();
     }
-  }, [reload, room, selectBook]);
+  }, [books, reload, room, selectBook]);
 
   const patchRoom = useCallback(async (patch: Record<string, unknown>) => {
     if (!room) return;
@@ -232,6 +237,21 @@ export function RoomPage() {
         )}
 
         {moveMode && <p className="muted move-hint">Drag a piece, or tap it and then tap where it should go.</p>}
+        {moveMode && selectedId && room && (
+          <div className="chip-row" style={{ padding: "0 12px 8px" }}>
+            {DISPLAY_MODES.map((mode) => (
+              <button key={mode.id} className={`chip ${books.find((book) => book.itemId === selectedId)?.placement?.displayMode === mode.id ? "on" : ""}`} onClick={async () => {
+                await api("/api/placements", { method: "POST", body: JSON.stringify({ itemId: selectedId, displayMode: mode.id }) });
+                await reload();
+              }}>{mode.name}</button>
+            ))}
+            <button className="chip" onClick={async () => {
+              const book = books.find((item) => item.itemId === selectedId);
+              await api("/api/placements", { method: "POST", body: JSON.stringify({ itemId: selectedId, stacked: !book?.placement?.stacked, stackIds: book?.placement?.stackIds ?? [] }) });
+              await reload();
+            }}>{books.find((book) => book.itemId === selectedId)?.placement?.stacked ? "Stand up" : "Lay flat"}</button>
+          </div>
+        )}
 
         <div className="action-dock">
           <button className="dock-btn primary" onClick={() => setPanel("add")}>+ Add Book</button>
@@ -292,14 +312,89 @@ export function RoomPage() {
             });
           }} />
           <Zone label="Wall" value={room.wall} options={WALLS} onPick={(wall) => patchRoom({ wall })} />
-          <PreviewZone label="Window" kind="window" value={room.windowView} options={WINDOWS} onPick={(windowView) => patchRoom({ windowView })} />
+          <PreviewZone label="Window View" kind="window" value={room.windowView} options={WINDOWS} onPick={(windowView) => patchRoom({ windowView })} />
+          <div className="toolbar-row" style={{ marginBottom: 12 }}>
+            <button className={`chip ${room.fairyLights ? "on" : ""}`} onClick={() => patchRoom({ fairyLights: !room.fairyLights })}>{room.fairyLights ? "Twinkling Fairy Lights on" : "Twinkling Fairy Lights"}</button>
+          </div>
           <Zone label="Light" value={room.lighting} options={LIGHTING} onPick={(lighting) => patchRoom({ lighting })} />
           <Zone label="Shelves" value={room.shelfStyle} options={SHELVES} onPick={(shelfStyle) => patchRoom({ shelfStyle })} />
           <Zone label="Shelf Shape" value={room.shelfShape || "classic"} options={SHELF_SHAPES.map((item) => ({ id: item.id, name: item.name }))} onPick={(shelfShape) => patchRoom({ shelfShape })} />
           <PreviewZone label="Rug" kind="rug" value={room.rug} options={RUGS} onPick={(rug) => patchRoom({ rug })} />
           <PreviewZone label="Lamp" kind="lamp" value={room.lamp} options={LAMPS} onPick={(lamp) => patchRoom({ lamp })} />
           <PreviewZone label="Floor plants" kind="plant" value={room.plants} options={PLANTS} onPick={(plants) => patchRoom({ plants })} />
-          <PreviewZone label="Pictures" kind="art" value={room.art} options={ARTS} onPick={(art) => patchRoom({ art })} />
+          <PreviewZone label="Pictures" kind="art" value={room.gallery?.[0]?.art === "photo" ? "botanical" : room.art} options={ARTS} onPick={(art) => {
+            const current = room.gallery?.length ? [...room.gallery] : [];
+            if (art === "none") {
+              patchRoom({ gallery: current.slice(1), art: current[1]?.art === "photo" ? "botanical" : current[1]?.art ?? "none" });
+              return;
+            }
+            const next = current.length ? [{ ...current[0], id: "art", art, photo: undefined }, ...current.slice(1)] : [{ id: "art", art }];
+            patchRoom({ gallery: next, art });
+          }} />
+          <p className="muted">Gallery wall</p>
+          <div className="chip-row" style={{ marginBottom: 8 }}>
+            {(room.gallery ?? []).map((frame, index) => (
+              <button key={frame.id} className="chip" onClick={() => {
+                const next = (room.gallery ?? []).filter((item) => item.id !== frame.id).map((item, itemIndex) => ({ ...item, id: itemIndex === 0 ? "art" : `frame-${itemIndex + 1}` }));
+                patchRoom({ gallery: next });
+              }}>Remove frame {index + 1}</button>
+            ))}
+            {(room.gallery?.length ?? 0) < 4 && (
+              <button className="chip" onClick={() => {
+                const current = room.gallery ?? [];
+                const art = ARTS.find((item) => item.id !== "none" && !current.some((frame) => frame.art === item.id))?.id ?? "moon";
+                patchRoom({ gallery: [...current, { id: current.length ? `frame-${current.length + 1}` : "art", art }] });
+              }}>Add frame</button>
+            )}
+          </div>
+          {(room.gallery ?? []).map((frame, index) => (
+            <div key={frame.id} style={{ marginBottom: 10 }}>
+              <p className="muted">Frame {index + 1}</p>
+              <div className="decor-grid">
+                {ARTS.filter((item) => item.id !== "none").map((option) => (
+                  <button key={option.id} className={`decor-card ${frame.art === option.id ? "on" : ""}`} onClick={() => {
+                    const next = (room.gallery ?? []).map((item) => item.id === frame.id ? { id: item.id, art: option.id } : item);
+                    patchRoom({ gallery: next });
+                  }}>
+                    <DecorThumb kind="art" id={option.id} />
+                    <span>{option.name}</span>
+                  </button>
+                ))}
+              </div>
+              <label className="quiet-btn" style={{ display: "inline-flex", marginTop: 6 }}>
+                Upload Your Own Photo
+                <input type="file" accept="image/*" hidden onChange={async (event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (!file) return;
+                  try {
+                    const photo = await compressPhoto(file);
+                    const data = await api<{ rooms: RoomView[] }>(`/api/rooms/${room.id}/photo`, { method: "POST", body: JSON.stringify({ photo, frameId: frame.id }) });
+                    setRooms(data.rooms);
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : "Could not frame that photo.");
+                  }
+                }} />
+              </label>
+            </div>
+          ))}
+          {!(room.gallery?.length) && (
+            <label className="quiet-btn" style={{ display: "inline-flex", marginBottom: 12 }}>
+              Upload Your Own Photo
+              <input type="file" accept="image/*" hidden onChange={async (event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (!file) return;
+                try {
+                  const photo = await compressPhoto(file);
+                  const data = await api<{ rooms: RoomView[] }>(`/api/rooms/${room.id}/photo`, { method: "POST", body: JSON.stringify({ photo }) });
+                  setRooms(data.rooms);
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : "Could not frame that photo.");
+                }
+              }} />
+            </label>
+          )}
           <div className="toolbar-row" style={{ marginBottom: 12 }}>
             <button className="quiet-btn" onClick={() => patchRoom({ decorLayout: {} })}>Reset decor positions</button>
             <button className="quiet-btn" onClick={() => setPanel("shop")}>Decor Shop</button>
@@ -466,6 +561,26 @@ function PreviewZone({ label, kind, value, options, onPick }: { label: string; k
       </div>
     </div>
   );
+}
+
+async function compressPhoto(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 480 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Could not read that photo.");
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  let quality = 0.72;
+  let photo = canvas.toDataURL("image/jpeg", quality);
+  while (photo.length > 170000 && quality > 0.4) {
+    quality -= 0.1;
+    photo = canvas.toDataURL("image/jpeg", quality);
+  }
+  if (photo.length > 180000) throw new Error("Choose a smaller photo.");
+  return photo;
 }
 
 function packFor(itemId: string): string {

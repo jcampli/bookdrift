@@ -1,0 +1,173 @@
+{
+  "name": "Bookdrift realistic asset pack 3",
+  "version": 3,
+  "basePath": "/realistic/",
+  "notes": "Pets and framed art are transparent WebP cutouts (GrabCut, trimmed, 4px padding, quality 86): sitting pets 320px tall, sleeping rug pets 380px wide, framed art 520px tall. Window views are full-bleed opaque 640x480 WebP quality 84, no background removal. Unpack alongside Packs 1 and 2 into public/realistic/.",
+  "files": [
+    {
+      "id": "trinket-dog",
+      "file": "/realistic/trinket-dog.webp",
+      "width": 179,
+      "height": 328,
+      "bytes": 17118,
+      "category": "pet",
+      "placement": "shelf-or-floor",
+      "transparent": true,
+      "format": "webp",
+      "bookdriftIds": [
+        "trinket-dog"
+      ],
+      "description": "Sitting golden retriever puppy figurine, front view, matching the trinket-cat style"
+    },
+    {
+      "id": "trinket-corgi",
+      "file": "/realistic/trinket-corgi.webp",
+      "width": 169,
+      "height": 328,
+      "bytes": 16638,
+      "category": "pet",
+      "placement": "shelf-or-floor",
+      "transparent": true,
+      "format": "webp",
+      "bookdriftIds": [
+        "trinket-corgi"
+      ],
+      "description": "Sitting Pembroke Welsh corgi figurine, front view, ginger-and-white coat"
+    },
+    {
+      "id": "pet-sleeping-dog",
+      "file": "/realistic/pet-sleeping-dog.webp",
+      "width": 388,
+      "height": 235,
+      "bytes": 27222,
+      "category": "pet",
+      "placement": "rug-floor",
+      "transparent": true,
+      "format": "webp",
+      "bookdriftIds": [
+        "pet-sleeping-dog"
+      ],
+      "description": "Golden retriever curled up asleep, for placing on rugs"
+    },
+    {
+      "id": "pet-sleeping-cat",
+      "file": "/realistic/pet-sleeping-cat.webp",
+      "width": 388,
+      "height": 247,
+      "bytes": 32912,
+      "category": "pet",
+      "placement": "rug-floor",
+      "transparent": true,
+      "format": "webp",
+      "bookdriftIds": [
+        "pet-sleeping-cat"
+      ],
+      "description": "Orange tabby cat curled up asleep in a ball, for placing on rugs"
+    },
+    {
+      "id": "window-rainy-city",
+      "file": "/realistic/window-rainy-city.webp",
+      "width": 640,
+      "height": 480,
+      "bytes": 94642,
+      "category": "window-view",
+      "placement": "window-background",
+      "transparent": false,
+      "format": "webp",
+      "bookdriftIds": [
+        "window-rainy-city"
+      ],
+      "description": "Rainy city skyline at twilight with glowing windows and raindrops on glass"
+    },
+    {
+      "id": "window-snowy-cabin",
+      "file": "/realistic/window-snowy-cabin.webp",
+      "width": 640,
+      "height": 480,
+      "bytes": 87662,
+      "category": "window-view",
+      "placement": "window-background",
+      "transparent": false,
+      "format": "webp",
+      "bookdriftIds": [
+        "window-snowy-cabin"
+      ],
+      "description": "Snow-covered pine forest with falling snow and a warm cabin light at dusk"
+    },
+    {
+      "id": "window-autumn-woods",
+      "file": "/realistic/window-autumn-woods.webp",
+      "width": 640,
+      "height": 480,
+      "bytes": 144394,
+      "category": "window-view",
+      "placement": "window-background",
+      "transparent": false,
+      "format": "webp",
+      "bookdriftIds": [
+        "window-autumn-woods"
+      ],
+      "description": "Golden sunlit autumn forest with amber, rust and crimson maples"
+    },
+    {
+      "id": "window-coastal-sunset",
+      "file": "/realistic/window-coastal-sunset.webp",
+      "width": 640,
+      "height": 480,
+      "bytes": 35908,
+      "category": "window-view",
+      "placement": "window-background",
+      "transparent": false,
+      "format": "webp",
+      "bookdriftIds": [
+        "window-coastal-sunset"
+      ],
+      "description": "Pastel peach and lavender ocean sunset over gentle waves"
+    },
+    {
+      "id": "window-starry-meadow",
+      "file": "/realistic/window-starry-meadow.webp",
+      "width": 640,
+      "height": 480,
+      "bytes": 38514,
+      "category": "window-view",
+      "placement": "window-background",
+      "transparent": false,
+      "format": "webp",
+      "bookdriftIds": [
+        "window-starry-meadow"
+      ],
+      "description": "Deep-indigo starry night with Milky Way over silhouetted hills"
+    },
+    {
+      "id": "art-library",
+      "file": "/realistic/art-library.webp",
+      "width": 388,
+      "height": 528,
+      "bytes": 45946,
+      "category": "wall-art",
+      "placement": "wall",
+      "transparent": true,
+      "format": "webp",
+      "bookdriftIds": [
+        "art-library"
+      ],
+      "description": "Oil painting of a candlelit antique library in a thin walnut frame"
+    },
+    {
+      "id": "art-moon",
+      "file": "/realistic/art-moon.webp",
+      "width": 360,
+      "height": 528,
+      "bytes": 35868,
+      "category": "wall-art",
+      "placement": "wall",
+      "transparent": true,
+      "format": "webp",
+      "bookdriftIds": [
+        "art-moon"
+      ],
+      "description": "Dark-navy celestial moon phases botanical print in a thin brushed-brass frame"
+    }
+  ]
+}

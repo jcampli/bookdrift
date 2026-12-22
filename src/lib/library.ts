@@ -1,5 +1,6 @@
 import { asInt, asString, newId, nowIso, parseJson, query, queryOne } from "./db";
 import { isBookFormat, type BookFormat } from "./book-format";
+import { resolveDisplayMode, type DisplayMode } from "./flair";
 
 export { BOOK_FORMATS, isBookFormat, type BookFormat } from "./book-format";
 import { coverForIsbn } from "./catalog";
@@ -27,6 +28,8 @@ export type BookView = {
   owned: boolean;
   loved: boolean;
   sprayedEdge: string;
+  sprayedEdgeColor: string;
+  editionTag: string;
   pageTabs: string;
   favoriteSeal: boolean;
   tropes: string[];
@@ -48,7 +51,7 @@ export type BookView = {
   rereadDates: string[];
   loanedTo: string;
   loanedAt: string | null;
-  placement: { shelfId: string; slotIndex: number; faceOut: boolean; stacked: boolean; stackIds: string[]; roomId: string } | null;
+  placement: { shelfId: string; slotIndex: number; faceOut: boolean; displayMode: DisplayMode; stacked: boolean; stackIds: string[]; roomId: string } | null;
 };
 
 type ItemRow = {
@@ -71,6 +74,8 @@ type ItemRow = {
   loved: number | null;
   stars: number | null;
   sprayed_edge: string | null;
+  sprayed_edge_color: string | null;
+  edition_tag: string | null;
   page_tabs: string | null;
   favorite_seal: number | null;
   tropes: string | null;
@@ -97,6 +102,7 @@ type ItemRow = {
   shelf_id: string | null;
   slot_index: number | null;
   face_out: number | null;
+  display_mode: string | null;
   room_id: string | null;
 };
 
@@ -105,12 +111,12 @@ const ITEM_SELECT = `
     works.title, works.authors, works.subjects, works.description, works.first_publish_year,
     library_items.status, library_items.rating, library_items.stars, library_items.progress, library_items.current_page, library_items.total_pages,
     library_items.started_at, library_items.finished_at, library_items.owned, library_items.loved,
-    library_items.sprayed_edge, library_items.page_tabs, library_items.favorite_seal, library_items.tropes, library_items.reflection,
+    library_items.sprayed_edge, library_items.sprayed_edge_color, library_items.edition_tag, library_items.page_tabs, library_items.favorite_seal, library_items.tropes, library_items.reflection,
     library_items.notes, library_items.custom_shelves, library_items.series_name, library_items.series_number, library_items.series_total,
     editions.isbn13, editions.page_count, editions.cover_url, editions.palette, editions.publisher,
     library_items.format AS book_format, library_items.dnf_page, library_items.dnf_reason,
     library_items.reread_count, library_items.reread_dates, library_items.loaned_to, library_items.loaned_at,
-    placements.shelf_id, placements.slot_index, placements.face_out, placements.stacked, placements.stack_ids, shelves.room_id
+    placements.shelf_id, placements.slot_index, placements.face_out, placements.display_mode, placements.stacked, placements.stack_ids, shelves.room_id
   FROM library_items
   JOIN works ON works.id = library_items.work_id
   LEFT JOIN editions ON editions.id = library_items.edition_id
@@ -132,6 +138,8 @@ export function publicBook(book: BookView): BookView {
     owned: false,
     loved: false,
     sprayedEdge: book.sprayedEdge,
+    sprayedEdgeColor: book.sprayedEdgeColor,
+    editionTag: book.editionTag,
     pageTabs: book.pageTabs,
     favoriteSeal: book.favoriteSeal,
     tropes: [],
@@ -183,6 +191,8 @@ export function mapBook(row: ItemRow): BookView {
     owned: asInt(row.owned) === 1,
     loved: asInt(row.loved) === 1,
     sprayedEdge: row.sprayed_edge || "none",
+    sprayedEdgeColor: row.sprayed_edge_color || "",
+    editionTag: row.edition_tag || "standard",
     pageTabs: row.page_tabs || "none",
     favoriteSeal: asInt(row.favorite_seal) === 1,
     tropes: parseJson<string[]>(row.tropes, []),
@@ -206,7 +216,15 @@ export function mapBook(row: ItemRow): BookView {
     loanedAt: row.loaned_at,
     placement:
       row.shelf_id && row.slot_index !== null && row.room_id
-        ? { shelfId: row.shelf_id, slotIndex: asInt(row.slot_index), faceOut: asInt(row.face_out) === 1, stacked: asInt(row.stacked) === 1, stackIds: parseJson<string[]>(row.stack_ids, []), roomId: row.room_id }
+        ? {
+          shelfId: row.shelf_id,
+          slotIndex: asInt(row.slot_index),
+          faceOut: resolveDisplayMode(row.display_mode, asInt(row.face_out) === 1) === "face",
+          displayMode: resolveDisplayMode(row.display_mode, asInt(row.face_out) === 1),
+          stacked: asInt(row.stacked) === 1,
+          stackIds: parseJson<string[]>(row.stack_ids, []),
+          roomId: row.room_id,
+        }
         : null,
   };
 }
@@ -344,6 +362,8 @@ export async function updateLibraryItem(
     owned?: boolean;
     loved?: boolean;
     sprayedEdge?: string;
+    sprayedEdgeColor?: string;
+    editionTag?: string;
     pageTabs?: string;
     favoriteSeal?: boolean;
     tropes?: string[];
@@ -453,6 +473,8 @@ export async function updateLibraryItem(
       rating = COALESCE(?, rating),
       stars = COALESCE(?, stars),
       sprayed_edge = COALESCE(?, sprayed_edge),
+      sprayed_edge_color = COALESCE(?, sprayed_edge_color),
+      edition_tag = COALESCE(?, edition_tag),
       page_tabs = COALESCE(?, page_tabs),
       favorite_seal = COALESCE(?, favorite_seal),
       tropes = COALESCE(?, tropes),
@@ -484,6 +506,8 @@ export async function updateLibraryItem(
       patch.rating === undefined ? null : patch.rating == null ? null : Math.floor(patch.rating),
       patch.rating === undefined ? null : patch.rating,
       patch.sprayedEdge ?? null,
+      patch.sprayedEdgeColor ?? null,
+      patch.editionTag ?? null,
       patch.pageTabs ?? null,
       patch.favoriteSeal === undefined ? null : patch.favoriteSeal ? 1 : 0,
       patch.tropes ? JSON.stringify(patch.tropes.slice(0, 8)) : null,

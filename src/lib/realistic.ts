@@ -57,12 +57,18 @@ const CUTOUTS: Record<string, RealisticCutout> = {
   brass: { src: `${REALISTIC_BASE}/lamp-brass.webp`, width: 74, height: 122 },
   ceramic: { src: `${REALISTIC_BASE}/lamp-ceramic.webp`, width: 50, height: 84 },
   paper: { src: `${REALISTIC_BASE}/lamp-paper.webp`, width: 44, height: 110 },
-  wool: { src: `${REALISTIC_BASE}/rug-wool.webp`, width: 228, height: 68 },
-  kilim: { src: `${REALISTIC_BASE}/rug-kilim.webp`, width: 228, height: 74 },
-  linen: { src: `${REALISTIC_BASE}/rug-linen.webp`, width: 220, height: 78 },
-  "sage-plush": { src: `${REALISTIC_BASE}/rug-sage.webp`, width: 228, height: 78 },
+  wool: { src: `${REALISTIC_BASE}/rug-wool.webp`, width: 352, height: 132 },
+  kilim: { src: `${REALISTIC_BASE}/rug-kilim.webp`, width: 356, height: 140 },
+  linen: { src: `${REALISTIC_BASE}/rug-linen.webp`, width: 348, height: 148 },
+  "sage-plush": { src: `${REALISTIC_BASE}/rug-sage.webp`, width: 356, height: 148 },
   botanical: { src: `${REALISTIC_BASE}/art-botanical.webp`, width: 76, height: 100 },
   starry: { src: `${REALISTIC_BASE}/art-starry.webp`, width: 80, height: 98 },
+  library: { src: `${REALISTIC_BASE}/art-library.webp`, width: 74, height: 100 },
+  moon: { src: `${REALISTIC_BASE}/art-moon.webp`, width: 70, height: 100 },
+  dog: { src: `${REALISTIC_BASE}/trinket-dog.webp`, width: 28, height: 46 },
+  corgi: { src: `${REALISTIC_BASE}/trinket-corgi.webp`, width: 30, height: 42 },
+  "sleeping-dog": { src: `${REALISTIC_BASE}/pet-sleeping-dog.webp`, width: 78, height: 48 },
+  "sleeping-cat": { src: `${REALISTIC_BASE}/pet-sleeping-cat.webp`, width: 72, height: 46 },
 };
 
 export function woodTexture(style: string): string | null {

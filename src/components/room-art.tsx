@@ -7,6 +7,7 @@ import {
   HANGING_TRINKET_IDS,
   PLANT_DEFAULT,
   RUG_DEFAULT,
+  SLEEPING_PET_IDS,
   WINDOW_TRINKET_IDS,
   defaultTrinketPos,
   isShelfTrinket,
@@ -17,6 +18,7 @@ import {
 import { lightingMode } from "@/lib/room-types";
 import { shelfGeometry, shelfShape } from "@/lib/shelf-geometry";
 import { FLOOR_HARDWOOD, WALL_PLASTER, realisticCutout, woodTexture } from "@/lib/realistic";
+import { WINDOW_SCENES } from "@/lib/rooms";
 import { RealisticCutout, RealisticThumb } from "./realistic-art";
 
 type Ink = string;
@@ -210,6 +212,21 @@ export function RoomDefs({ uid, shelf, shelfStyle = "oak" }: { uid: string; shel
       <clipPath id={`${uid}-window-clip`}>
         <rect x="130" y="30" width="146" height="110" rx="2" />
       </clipPath>
+      <linearGradient id={`${uid}-edge-gold`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#f7e7b0" />
+        <stop offset="0.5" stopColor="#c9a227" />
+        <stop offset="1" stopColor="#f0d78c" />
+      </linearGradient>
+      <linearGradient id={`${uid}-edge-crimson`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#6d2430" />
+        <stop offset="0.55" stopColor="#c45c68" />
+        <stop offset="1" stopColor="#f0c2b8" />
+      </linearGradient>
+      <linearGradient id={`${uid}-edge-sunset`} x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stopColor="#f0c27a" />
+        <stop offset="0.5" stopColor="#e07a5f" />
+        <stop offset="1" stopColor="#6b4c9a" />
+      </linearGradient>
       <MaterialDefs uid={uid} />
     </defs>
   );
@@ -232,13 +249,42 @@ function frame(uid: string, x: number, y: number, w: number, h: number, ink: Ink
 export function WindowArt({ uid, view, lighting, ink }: { uid: string; view: string; lighting: string; ink: Ink }) {
   const kind = view === "city" ? "city-dusk" : view === "garden" ? "morning-garden" : view === "sea" ? "golden-hour" : view;
   const mode = lightingMode(lighting);
+  const scene = WINDOW_SCENES[kind];
   if (kind === "none") return null;
   return (
     <g>
       <rect x="122" y="22" width="162" height="128" rx="5" fill="#d8c4a4" />
       <rect x="124" y="24" width="158" height="122" rx="4" fill="#efe4d2" stroke={ink} strokeOpacity="0.28" />
       <g clipPath={`url(#${uid}-window-clip)`}>
-        {kind === "golden-hour" && (
+        {scene && (
+          <image href={scene} x="130" y="30" width="146" height="110" preserveAspectRatio="xMidYMid slice" />
+        )}
+        {kind === "rainy-city" && Array.from({ length: 8 }).map((_, index) => (
+          <line
+            key={index}
+            className="rain-streak"
+            x1={138 + index * 16}
+            y1={34}
+            x2={132 + index * 16}
+            y2={52}
+            stroke="#d7e6f4"
+            strokeOpacity="0.55"
+            strokeWidth="1.1"
+            style={{ animationDelay: `${index * 0.12}s` }}
+          />
+        ))}
+        {kind === "snowy-cabin" && Array.from({ length: 10 }).map((_, index) => (
+          <circle
+            key={index}
+            className="snow-flake"
+            cx={138 + (index * 13) % 130}
+            cy={36 + (index % 4) * 8}
+            r={index % 2 ? 1.3 : 1.8}
+            fill="#f7fbff"
+            style={{ animationDelay: `${index * 0.35}s` }}
+          />
+        ))}
+        {(kind === "golden-hour" || kind === "default") && !scene && (
           <g>
             <rect x="130" y="30" width="146" height="110" fill={`url(#${uid}-gold-sky)`} />
             <circle cx="236" cy="62" r="16" fill="#ffe7b0" />
@@ -248,7 +294,7 @@ export function WindowArt({ uid, view, lighting, ink }: { uid: string; view: str
             <ellipse cx="168" cy="118" rx="18" ry="6" fill="#f0c27a" opacity="0.35" />
           </g>
         )}
-        {kind === "rainy-twilight" && (
+        {!scene && kind === "rainy-twilight" && (
           <g>
             <rect x="130" y="30" width="146" height="110" fill="#3c4a63" />
             <rect x="130" y="30" width="146" height="48" fill="#2a354c" />
@@ -261,7 +307,7 @@ export function WindowArt({ uid, view, lighting, ink }: { uid: string; view: str
             ))}
           </g>
         )}
-        {kind === "morning-garden" && (
+        {!scene && kind === "morning-garden" && (
           <g>
             <rect x="130" y="30" width="146" height="110" fill="#d7e6f2" />
             <circle cx="156" cy="50" r="12" fill="#fff4cc" />
@@ -274,7 +320,7 @@ export function WindowArt({ uid, view, lighting, ink }: { uid: string; view: str
             <circle cx="236" cy="112" r="8" fill="#6f8f62" />
           </g>
         )}
-        {kind === "city-dusk" && (
+        {!scene && kind === "city-dusk" && (
           <g>
             <rect x="130" y="30" width="146" height="110" fill={`url(#${uid}-dusk-sky)`} />
             <circle cx="248" cy="58" r="9" fill="#f0d2a2" opacity="0.85" />
@@ -302,9 +348,24 @@ export function WindowArt({ uid, view, lighting, ink }: { uid: string; view: str
   );
 }
 
-export function FramedArt({ uid, art, ink, x = ART_DEFAULT.x, y = ART_DEFAULT.y, lighting = "day" }: { uid: string; art: string; ink: Ink; x?: number; y?: number; lighting?: string }) {
+export function FramedArt({ uid, art, ink, x = ART_DEFAULT.x, y = ART_DEFAULT.y, lighting = "day", photo }: { uid: string; art: string; ink: Ink; x?: number; y?: number; lighting?: string; photo?: string }) {
   const kind = art === "portrait" ? "literary" : art;
   if (kind === "none") return null;
+  if (photo) {
+    const clip = `${uid}-photo-${Math.round(x)}-${Math.round(y)}`;
+    return (
+      <g>
+        {frame(uid, x, y, 72, 92, ink)}
+        <defs>
+          <clipPath id={clip}>
+            <rect x={x + 8} y={y + 8} width="56" height="76" />
+          </clipPath>
+        </defs>
+        <image href={photo} x={x + 8} y={y + 8} width="56" height="76" preserveAspectRatio="xMidYMid slice" clipPath={`url(#${clip})`} />
+        <rect x={x + 8} y={y + 8} width="56" height="76" fill="none" stroke="#f0d78c" strokeOpacity="0.45" />
+      </g>
+    );
+  }
   if (realisticCutout(kind)) {
     return <RealisticCutout id={kind} x={x} y={y} lighting={lighting} anchor="top" align="left" shadow={false} />;
   }
@@ -586,11 +647,11 @@ export function RugArt({ uid, kind, x = RUG_DEFAULT.x, y = RUG_DEFAULT.y, lighti
   const dy = y - RUG_DEFAULT.y;
   return (
     <g transform={`translate(${dx} ${dy})`}>
-      <ellipse cx="195" cy="602" rx="122" ry="22" fill="rgba(40,28,18,0.16)" />
-      <ellipse cx="195" cy="598" rx="118" ry="24" fill={kind === "wool" ? `url(#${uid}-rug-wool)` : fill} opacity="0.96" />
-      <ellipse cx="195" cy="598" rx="118" ry="24" fill={`url(#${uid}-weave)`} />
-      <ellipse cx="195" cy="598" rx="96" ry="16" fill="none" stroke={kind === "kilim" ? "#e0b15a" : "#efe2c8"} strokeOpacity="0.45" strokeWidth="1.4" />
-      <ellipse cx="195" cy="598" rx="70" ry="10" fill="none" stroke={kind === "kilim" ? "#f0d2b0" : "#8d7048"} strokeOpacity="0.28" />
+      <ellipse cx="195" cy="608" rx="176" ry="42" fill="rgba(40,28,18,0.16)" />
+      <ellipse cx="195" cy="600" rx="172" ry="46" fill={kind === "wool" ? `url(#${uid}-rug-wool)` : fill} opacity="0.96" />
+      <ellipse cx="195" cy="600" rx="172" ry="46" fill={`url(#${uid}-weave)`} />
+      <ellipse cx="195" cy="600" rx="140" ry="32" fill="none" stroke={kind === "kilim" ? "#e0b15a" : "#efe2c8"} strokeOpacity="0.45" strokeWidth="1.4" />
+      <ellipse cx="195" cy="600" rx="104" ry="20" fill="none" stroke={kind === "kilim" ? "#f0d2b0" : "#8d7048"} strokeOpacity="0.28" />
       {kind === "kilim" && (
         <g opacity="0.55">
           <path d="M150 598 L165 590 L180 598 L165 606 Z" fill="#e0b15a" />
@@ -1114,6 +1175,8 @@ export const TrinketArt = memo(function TrinketArt({
   moveMode,
   selectedId,
   onItemPointerDown,
+  onItemTap,
+  reactId,
 }: {
   uid: string;
   ids: string[];
@@ -1123,10 +1186,13 @@ export const TrinketArt = memo(function TrinketArt({
   moveMode?: boolean;
   selectedId?: string | null;
   onItemPointerDown?: (id: string, event: ReactPointerEvent<SVGGElement>) => void;
+  onItemTap?: (id: string) => void;
+  reactId?: string | null;
 }) {
+  const ordered = [...ids].sort((a, b) => (a === "stack" ? -1 : b === "stack" ? 1 : 0));
   return (
     <g>
-      {ids.map((id) => {
+      {ordered.map((id) => {
         const pos = resolvePos(layout, id, defaultTrinketPos(id, ids), shape);
         const shelf = isShelfTrinket(id);
         const hanging = HANGING_TRINKET_IDS.has(id);
@@ -1141,7 +1207,12 @@ export const TrinketArt = memo(function TrinketArt({
             data-decor-y={pos.y}
             data-decor-surface={pos.surface ?? ""}
             onPointerDown={(event) => onItemPointerDown?.(id, event)}
-            style={{ cursor: moveMode ? "grab" : undefined }}
+            onClick={(event) => {
+              if (moveMode || !SLEEPING_PET_IDS.has(id)) return;
+              event.stopPropagation();
+              onItemTap?.(id);
+            }}
+            style={{ cursor: moveMode ? "grab" : SLEEPING_PET_IDS.has(id) ? "pointer" : undefined }}
           >
             {hanging && realisticCutout(id) && (
               <RealisticCutout id={id} x={pos.x} y={pos.y + 8} lighting={lighting} anchor="center" align="center" shadow={false} />
@@ -1159,6 +1230,11 @@ export const TrinketArt = memo(function TrinketArt({
                   <circle cx={pos.x} cy={pos.y - (realisticCutout(id)?.height ?? 40) * 0.62} r={lightingMode(lighting) === "night" ? 22 : 16} fill={`url(#${uid}-lamp-glow)`} opacity={lightingMode(lighting) === "night" ? 0.55 : 0.32} />
                 )}
                 <RealisticCutout id={id} x={pos.x} y={pos.y} lighting={lighting} anchor="bottom" align="center" />
+                {reactId === id && (
+                  <text className="pet-react" x={pos.x + 18} y={pos.y - (realisticCutout(id)?.height ?? 40) - 4} textAnchor="middle" fontSize="11" fill="#f4e2b8" fontFamily="Georgia, serif">
+                    {id === "sleeping-cat" ? "♡" : "zZz"}
+                  </text>
+                )}
               </>
             )}
             {!hanging && !windowed && !realisticCutout(id) && shelf && (
@@ -1167,26 +1243,17 @@ export const TrinketArt = memo(function TrinketArt({
               </g>
             )}
             {!hanging && !windowed && !realisticCutout(id) && !shelf && trinketShape(uid, id, pos.x, pos.y, lighting)}
-            {moveMode && (
+            {(moveMode || SLEEPING_PET_IDS.has(id)) && (
               <rect
                 x={hanging ? box.x + (pos.x - HANG_DEFAULT.x) : windowed ? pos.x - 28 : box.x}
                 y={hanging ? box.y + (pos.y - HANG_DEFAULT.y) : windowed ? pos.y - 28 : box.y}
                 width={box.w}
                 height={box.h}
                 rx="4"
-                fill={selected ? "rgba(255, 214, 140, 0.16)" : "transparent"}
-                stroke={selected ? "#c47a3a" : "rgba(140,74,50,0.55)"}
+                fill={moveMode && selected ? "rgba(255, 214, 140, 0.16)" : "transparent"}
+                stroke={moveMode ? (selected ? "#c47a3a" : "rgba(140,74,50,0.55)") : "none"}
                 strokeDasharray="3 2"
                 strokeWidth={selected ? 1.8 : 1.1}
-              />
-            )}
-            {moveMode && (
-              <rect
-                x={hanging ? box.x + (pos.x - HANG_DEFAULT.x) : windowed ? pos.x - 28 : box.x}
-                y={hanging ? box.y + (pos.y - HANG_DEFAULT.y) : windowed ? pos.y - 28 : box.y}
-                width={box.w}
-                height={box.h}
-                fill="transparent"
               />
             )}
           </g>
@@ -1384,6 +1451,40 @@ export function ShelfBoard({ uid, y, shelf, shelfStyle = "oak", shelfShape: shap
   );
 }
 
+export function FairyCaseLights({ shape, lighting }: { shape: string; lighting: string }) {
+  const geom = shelfGeometry(shape);
+  const mode = lightingMode(lighting);
+  const bright = mode === "night" || mode === "golden";
+  const y = Math.max(18, geom.caseTop - 8);
+  const bulbs = shape === "arched"
+    ? [48, 86, 124, 162, 195, 228, 266, 304, 342]
+    : shape === "ladder"
+      ? [86, 118, 150, 182, 214, 246, 278, 310]
+      : [28, 64, 100, 136, 172, 208, 244, 280, 316, 352];
+  const path = shape === "arched"
+    ? `M28 ${y + 28} Q195 ${y - 18} 362 ${y + 28}`
+    : shape === "ladder"
+      ? `M78 ${y + 6} Q195 ${y + 18} 312 ${y + 6}`
+      : `M18 ${y + 8} C90 ${y - 6}, 150 ${y + 16}, 210 ${y + 4} C270 ${y - 8}, 320 ${y + 14}, 372 ${y + 6}`;
+  return (
+    <g pointerEvents="none" className="case-fairy">
+      <path d={path} stroke="#8d6a32" strokeWidth="1.3" fill="none" />
+      {bulbs.map((bx, index) => {
+        const by = shape === "arched"
+          ? y + 18 - Math.sin((index / (bulbs.length - 1)) * Math.PI) * 22
+          : y + (index % 2 === 0 ? 10 : 2);
+        return (
+          <g key={bx} className="fairy-bulb" style={{ animationDelay: `${index * 0.16}s` }}>
+            <circle cx={bx} cy={by} r={bright ? 11 : 7} fill="#ffe7b0" opacity={bright ? 0.55 : 0.22} />
+            <circle cx={bx} cy={by} r={bright ? 3.4 : 2.6} fill={bright ? "#fff4cc" : "#ffe7a3"} />
+            <circle cx={bx - 0.6} cy={by - 0.7} r="0.8" fill="#fffdf6" />
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
 export function LightingWash({ uid, lighting }: { uid: string; lighting: string }) {
   const mode = lightingMode(lighting);
   if (mode === "golden") {
@@ -1451,7 +1552,18 @@ export function DecorThumb({ kind, id }: { kind: "art" | "plant" | "lamp" | "win
 }
 
 function WindowThumb({ id }: { id: string }) {
-  const sky = id === "rainy-twilight" ? "#3c4a63" : id === "city-dusk" ? "#3a435c" : id === "morning-garden" ? "#d7e6f2" : "#e7a36a";
+  const scene = WINDOW_SCENES[id];
+  if (scene) {
+    return (
+      <g>
+        <image href={scene} x="16" y="8" width="40" height="32" preserveAspectRatio="xMidYMid slice" />
+        <rect x="16" y="8" width="40" height="32" rx="2" fill="none" stroke="#c4a574" />
+        <line x1="36" y1="8" x2="36" y2="40" stroke="#f7f1e6" strokeWidth="1.5" />
+        <line x1="16" y1="24" x2="56" y2="24" stroke="#f7f1e6" strokeWidth="1.5" />
+      </g>
+    );
+  }
+  const sky = id === "rainy-twilight" ? "#3c4a63" : id === "city-dusk" ? "#3a435c" : id === "morning-garden" ? "#d7e6f2" : id === "default" ? "#d7e6f2" : "#e7a36a";
   const land = id === "morning-garden" ? "#7d9a72" : id === "city-dusk" ? "#2a3144" : id === "rainy-twilight" ? "#243044" : "#8d6a4e";
   return (
     <g>

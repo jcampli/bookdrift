@@ -6,7 +6,7 @@ import { fallbackPalette } from "./palette";
 import { createRoomFromTemplate } from "./shelves";
 import { refreshUnlocks } from "./milestones";
 
-const DEMO_SEED = "realistic-v2";
+const DEMO_SEED = "realistic-v3";
 
 type SeedBook = {
   key: string;
@@ -16,6 +16,8 @@ type SeedBook = {
   loved: boolean;
   place: boolean;
   faceOut?: boolean;
+  displayMode?: "spine" | "face" | "edges";
+  editionTag?: string;
   progress: number;
   sprayedEdge?: string;
   pageTabs?: string;
@@ -44,6 +46,9 @@ type ReaderSeed = {
   plants: string;
   lamp: string;
   trinkets: string[];
+  gallery?: { id: string; art: string }[];
+  fairyLights?: boolean;
+  decorLayout?: Record<string, { x: number; y: number; surface: string }>;
   yearlyGoal: number;
   streak: number;
   books: SeedBook[];
@@ -63,11 +68,31 @@ const READERS: ReaderSeed[] = [
     shelfStyle: "walnut",
     lighting: "day",
     rug: "wool",
-    windowView: "golden-hour",
+    windowView: "rainy-city",
     art: "botanical",
     plants: "monstera",
     lamp: "brass",
-    trinkets: ["stack", "mug", "candle", "bookends", "hourglass", "cat"],
+    trinkets: ["stack", "mug", "candle", "bookends", "hourglass", "cat", "dog", "corgi", "sleeping-dog", "shelf-fern"],
+    gallery: [
+      { id: "art", art: "botanical" },
+      { id: "frame-2", art: "library" },
+      { id: "frame-3", art: "moon" },
+      { id: "frame-4", art: "starry" },
+    ],
+    fairyLights: true,
+    decorLayout: {
+      art: { x: 12, y: 34, surface: "wall" },
+      "frame-2": { x: 300, y: 30, surface: "wall" },
+      "frame-3": { x: 96, y: 12, surface: "wall" },
+      "frame-4": { x: 228, y: 12, surface: "wall" },
+      stack: { x: 168, y: 414, surface: "row1" },
+      "shelf-fern": { x: 168, y: 414, surface: "row1" },
+      candle: { x: 214, y: 414, surface: "row1" },
+      dog: { x: 78, y: 612, surface: "floor" },
+      corgi: { x: 318, y: 612, surface: "floor" },
+      "sleeping-dog": { x: 196, y: 604, surface: "floor" },
+      rug: { x: 195, y: 598, surface: "floor" },
+    },
     yearlyGoal: 30,
     streak: 4,
     books: [
@@ -75,12 +100,12 @@ const READERS: ReaderSeed[] = [
       { key: "klara", status: "finished", rating: 4.5, owned: true, loved: true, place: true, faceOut: true, progress: 100, sprayedEdge: "marble", tropes: ["Atmospheric", "Speculative"] },
       { key: "tomorrow", status: "finished", rating: 4, owned: true, loved: false, place: true, faceOut: true, progress: 100, sprayedEdge: "emerald", pageTabs: "earth", tropes: ["Found Family"] },
       { key: "night-circus", status: "finished", rating: 5, owned: true, loved: true, place: true, faceOut: true, progress: 100, sprayedEdge: "galaxy", favoriteSeal: true, tropes: ["Atmospheric", "Slow Burn"] },
-      { key: "educated", status: "finished", rating: 4.5, owned: true, loved: true, place: true, progress: 100, sprayedEdge: "gold", tropes: ["Tearjerker"] },
+      { key: "educated", status: "finished", rating: 4.5, owned: true, loved: true, place: true, displayMode: "edges", editionTag: "special_edition", progress: 100, sprayedEdge: "gold", tropes: ["Tearjerker"] },
       { key: "pride", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100, pageTabs: "pastel", tropes: ["Enemies to Lovers", "Slow Burn"] },
-      { key: "moscow", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100, sprayedEdge: "crimson", favoriteSeal: true, tropes: ["Atmospheric"] },
+      { key: "moscow", status: "finished", rating: 5, owned: true, loved: true, place: true, displayMode: "edges", editionTag: "fairyloot", progress: 100, sprayedEdge: "crimson-ombre", favoriteSeal: true, tropes: ["Atmospheric"] },
       { key: "hobbit", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100, tropes: ["Found Family", "Fast-Paced"], seriesName: "Middle-earth", seriesNumber: 1, seriesTotal: 4 },
       { key: "left-hand", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100, sprayedEdge: "galaxy", tropes: ["Speculative"], seriesName: "Hainish Cycle", seriesNumber: 1, seriesTotal: 6 },
-      { key: "dune", status: "finished", rating: 4.5, owned: true, loved: true, place: true, progress: 100, sprayedEdge: "gold", tropes: ["Speculative", "Plot Twist"], seriesName: "Dune", seriesNumber: 1, seriesTotal: 6 },
+      { key: "dune", status: "finished", rating: 4.5, owned: true, loved: true, place: true, displayMode: "edges", editionTag: "signed", progress: 100, sprayedEdge: "starry", tropes: ["Speculative", "Plot Twist"], seriesName: "Dune", seriesNumber: 1, seriesTotal: 6 },
       { key: "beloved", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100, sprayedEdge: "crimson", tropes: ["Atmospheric", "Tearjerker"] },
       { key: "achilles", status: "finished", rating: 4.5, owned: true, loved: false, place: true, progress: 100, pageTabs: "berry", tropes: ["Tearjerker", "Slow Burn"] },
       { key: "station-eleven", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100, tropes: ["Atmospheric", "Speculative"] },
@@ -268,16 +293,17 @@ async function ensureLists(catalog: Map<string, { workId: string; editionId: str
   }
 }
 
-async function placeOnRoom(userId: string, roomId: string, itemId: string, faceOut: boolean, slotCursor: { ledge: number; row: number }): Promise<void> {
+async function placeOnRoom(userId: string, roomId: string, itemId: string, faceOut: boolean, slotCursor: { ledge: number; row: number }, displayMode?: "spine" | "face" | "edges"): Promise<void> {
   const shelves = await query<{ id: string; kind: string; slot_count: number }>(
     "SELECT id, kind, slot_count FROM shelves WHERE room_id = ? ORDER BY sort_order",
     [roomId],
   );
   const ledge = shelves.find((shelf) => shelf.kind === "ledge");
   const rows = shelves.filter((shelf) => shelf.kind === "row");
-  if (faceOut && ledge && slotCursor.ledge < ledge.slot_count) {
+  const mode = displayMode ?? (faceOut ? "face" : "spine");
+  if (faceOut && !displayMode && ledge && slotCursor.ledge < ledge.slot_count) {
     await query(
-      "INSERT INTO placements (id, user_id, library_item_id, shelf_id, slot_index, face_out) VALUES (?, ?, ?, ?, ?, 1)",
+      "INSERT INTO placements (id, user_id, library_item_id, shelf_id, slot_index, face_out, display_mode) VALUES (?, ?, ?, ?, ?, 1, 'face')",
       [newId(), userId, itemId, ledge.id, slotCursor.ledge],
     );
     slotCursor.ledge += 1;
@@ -287,8 +313,8 @@ async function placeOnRoom(userId: string, roomId: string, itemId: string, faceO
   if (!row) return;
   const slot = slotCursor.row % row.slot_count;
   await query(
-    "INSERT INTO placements (id, user_id, library_item_id, shelf_id, slot_index, face_out) VALUES (?, ?, ?, ?, ?, 0)",
-    [newId(), userId, itemId, row.id, slot],
+    "INSERT INTO placements (id, user_id, library_item_id, shelf_id, slot_index, face_out, display_mode) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    [newId(), userId, itemId, row.id, slot, mode === "face" ? 1 : 0, mode],
   );
   slotCursor.row += 1;
 }
@@ -302,7 +328,7 @@ async function writeBook(userId: string, entry: { workId: string; editionId: str
   const currentPage = book.progress > 0 ? Math.round((book.progress / 100) * entry.pages) : null;
   if (existing) {
     await query(
-      `UPDATE library_items SET status = ?, rating = ?, stars = ?, progress = ?, current_page = ?, total_pages = ?, started_at = ?, owned = ?, loved = ?, sprayed_edge = ?, page_tabs = ?, favorite_seal = ?, tropes = ?, finished_at = ?, updated_at = ?
+      `UPDATE library_items SET status = ?, rating = ?, stars = ?, progress = ?, current_page = ?, total_pages = ?, started_at = ?, owned = ?, loved = ?, sprayed_edge = ?, edition_tag = ?, page_tabs = ?, favorite_seal = ?, tropes = ?, finished_at = ?, updated_at = ?
        WHERE id = ?`,
       [
         book.status,
@@ -315,6 +341,7 @@ async function writeBook(userId: string, entry: { workId: string; editionId: str
         book.owned ? 1 : 0,
         book.loved ? 1 : 0,
         book.sprayedEdge ?? "none",
+        book.editionTag ?? "standard",
         book.pageTabs ?? "none",
         book.favoriteSeal ? 1 : 0,
         JSON.stringify(book.tropes ?? []),
@@ -329,8 +356,8 @@ async function writeBook(userId: string, entry: { workId: string; editionId: str
   }
   const itemId = newId();
   await query(
-    `INSERT INTO library_items (id, user_id, work_id, edition_id, status, rating, stars, progress, current_page, total_pages, started_at, owned, loved, sprayed_edge, page_tabs, favorite_seal, tropes, notes, custom_shelves, created_at, updated_at, finished_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '[]', ?, ?, ?)`,
+    `INSERT INTO library_items (id, user_id, work_id, edition_id, status, rating, stars, progress, current_page, total_pages, started_at, owned, loved, sprayed_edge, edition_tag, page_tabs, favorite_seal, tropes, notes, custom_shelves, created_at, updated_at, finished_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '[]', ?, ?, ?)`,
     [
       itemId,
       userId,
@@ -346,6 +373,7 @@ async function writeBook(userId: string, entry: { workId: string; editionId: str
       book.owned ? 1 : 0,
       book.loved ? 1 : 0,
       book.sprayedEdge ?? "none",
+      book.editionTag ?? "standard",
       book.pageTabs ?? "none",
       book.favoriteSeal ? 1 : 0,
       JSON.stringify(book.tropes ?? []),
@@ -382,8 +410,8 @@ async function dressRoom(userId: string, reader: ReaderSeed): Promise<string> {
   );
   const roomId = room?.id ?? (await createRoomFromTemplate(userId, reader.roomName, reader.templateId));
   await query(
-    `UPDATE rooms SET name = ?, template_id = ?, wall = ?, window_view = ?, lighting = ?, shelf_style = ?, rug = ?, art = ?, plants = ?, lamp = ?, trinkets = ?, decor_layout = '{}' WHERE id = ?`,
-    [reader.roomName, reader.templateId, reader.wall, reader.windowView, reader.lighting, reader.shelfStyle, reader.rug, reader.art, reader.plants, reader.lamp, JSON.stringify(reader.trinkets), roomId],
+    `UPDATE rooms SET name = ?, template_id = ?, wall = ?, window_view = ?, lighting = ?, shelf_style = ?, rug = ?, art = ?, plants = ?, lamp = ?, trinkets = ?, decor_layout = ?, gallery = ?, fairy_lights = ? WHERE id = ?`,
+    [reader.roomName, reader.templateId, reader.wall, reader.windowView, reader.lighting, reader.shelfStyle, reader.rug, reader.art, reader.plants, reader.lamp, JSON.stringify(reader.trinkets), JSON.stringify(reader.decorLayout ?? {}), JSON.stringify(reader.gallery ?? (reader.art !== "none" ? [{ id: "art", art: reader.art }] : [])), reader.fairyLights ? 1 : 0, roomId],
   );
   return roomId;
 }
@@ -405,12 +433,12 @@ async function applyReaderShelf(userId: string, reader: ReaderSeed, catalog: Map
     const entry = catalog.get(book.key);
     if (!entry) continue;
     const itemId = await writeBook(userId, entry, book);
-    if (book.place && (book.owned || book.loved)) await placeOnRoom(userId, roomId, itemId, Boolean(book.faceOut), cursor);
+    if (book.place && (book.owned || book.loved)) await placeOnRoom(userId, roomId, itemId, Boolean(book.faceOut), cursor, book.displayMode);
   }
   const rowPrimary = await queryOne<{ library_item_id: string }>(
     `SELECT placements.library_item_id
      FROM placements JOIN shelves ON shelves.id = placements.shelf_id
-     WHERE placements.user_id = ? AND shelves.kind = 'row' AND shelves.room_id = ?
+     WHERE placements.user_id = ? AND shelves.kind = 'row' AND shelves.room_id = ? AND COALESCE(placements.display_mode, 'spine') != 'edges'
      ORDER BY placements.slot_index LIMIT 1`,
     [userId, roomId],
   );
@@ -419,7 +447,7 @@ async function applyReaderShelf(userId: string, reader: ReaderSeed, catalog: Map
      FROM library_items
      LEFT JOIN placements ON placements.library_item_id = library_items.id
      WHERE library_items.user_id = ? AND placements.id IS NULL AND (library_items.owned = 1 OR library_items.loved = 1)
-     ORDER BY library_items.created_at LIMIT 2`,
+     ORDER BY library_items.created_at LIMIT 3`,
     [userId],
   );
   if (rowPrimary && companions.length) {

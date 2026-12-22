@@ -1,9 +1,10 @@
 import { asInt, newId, nowIso, parseJson, query, queryOne } from "./db";
 import { refreshUnlocks } from "./milestones";
 import { ownedPackItems, assertCanAddRoom } from "./billing-state";
-import { templateById, TRINKETS } from "./rooms";
+import { ARTS, templateById, TRINKETS, WINDOWS } from "./rooms";
 import { sanitizeDecorLayout, type DecorLayout } from "./decor-layout";
 import { isShelfShape, shelfShape } from "./shelf-geometry";
+import { isDisplayMode, type DisplayMode } from "./flair";
 
 export type ShelfView = {
   id: string;
@@ -26,10 +27,31 @@ export type RoomView = {
   lamp: string;
   plants: string;
   art: string;
+  gallery: { id: string; art: string; photo?: string }[];
+  fairyLights: boolean;
   trinkets: string[];
   decorLayout: DecorLayout;
   shelves: ShelfView[];
 };
+
+const WINDOW_IDS = new Set(WINDOWS.map((item) => item.id));
+const ART_IDS = new Set(ARTS.map((item) => item.id).filter((id) => id !== "none"));
+
+export function sanitizeGallery(value: unknown, fallbackArt = "none"): { id: string; art: string; photo?: string }[] {
+  const raw = Array.isArray(value) ? value : [];
+  const frames: { id: string; art: string; photo?: string }[] = [];
+  for (const item of raw.slice(0, 4)) {
+    if (!item || typeof item !== "object") continue;
+    const record = item as Record<string, unknown>;
+    const art = typeof record.art === "string" ? record.art.slice(0, 40) : "";
+    const photo = typeof record.photo === "string" && record.photo.startsWith("data:image/") && record.photo.length < 180000 ? record.photo : undefined;
+    if (!photo && (!art || art === "none" || !ART_IDS.has(art))) continue;
+    const id = frames.length === 0 ? "art" : `frame-${frames.length + 1}`;
+    frames.push({ id, art: photo ? "photo" : art, ...(photo ? { photo } : {}) });
+  }
+  if (!frames.length && fallbackArt && fallbackArt !== "none") frames.push({ id: "art", art: fallbackArt });
+  return frames;
+}
 
 export async function createRoomFromTemplate(userId: string, name: string, templateId: string): Promise<string> {
   await assertCanAddRoom(userId);
@@ -85,6 +107,8 @@ export async function listRooms(userId: string): Promise<RoomView[]> {
     lamp: string;
     plants: string;
     art: string;
+    gallery?: string;
+    fairy_lights?: number;
     trinkets: string;
     decor_layout?: string;
   }>("SELECT * FROM rooms WHERE user_id = ? ORDER BY sort_order, created_at", [userId]);
@@ -108,6 +132,8 @@ export async function listRooms(userId: string): Promise<RoomView[]> {
       lamp: room.lamp,
       plants: room.plants,
       art: room.art,
+      gallery: sanitizeGallery(parseJson<unknown>(room.gallery ?? "[]", []), room.art),
+      fairyLights: asInt(room.fairy_lights) === 1,
       trinkets: parseJson<string[]>(room.trinkets, []),
       decorLayout: sanitizeDecorLayout(parseJson<unknown>(room.decor_layout ?? "{}", {})),
       shelves: shelves.map((shelf) => ({
@@ -146,6 +172,7 @@ export async function updateRoom(userId: string, roomId: string, patch: Record<s
     const value = patch[key];
     if (typeof value === "string") {
       if (key === "shelfShape" && !isShelfShape(value)) continue;
+      if (key === "windowView" && !WINDOW_IDS.has(value)) continue;
       await query(`UPDATE rooms SET ${column} = ? WHERE id = ? AND user_id = ?`, [value.slice(0, 40), roomId, userId]);
     }
   }
@@ -153,16 +180,23 @@ export async function updateRoom(userId: string, roomId: string, patch: Record<s
     const unlocked = await query<{ trinket_id: string }>("SELECT trinket_id FROM unlocks WHERE user_id = ?", [userId]);
     const packItems = await ownedPackItems(userId);
     const allowed = new Set([...TRINKETS.filter((item) => item.core).map((item) => item.id), ...unlocked.map((item) => item.trinket_id), ...packItems]);
-    const next = patch.trinkets.filter((id) => allowed.has(id)).slice(0, 20);
+    const next = patch.trinkets.filter((id) => allowed.has(id)).slice(0, 24);
     await query("UPDATE rooms SET trinkets = ? WHERE id = ? AND user_id = ?", [JSON.stringify(next), roomId, userId]);
   }
   if ("decorLayout" in patch) {
     const layout = sanitizeDecorLayout(patch.decorLayout);
     await query("UPDATE rooms SET decor_layout = ? WHERE id = ? AND user_id = ?", [JSON.stringify(layout), roomId, userId]);
   }
+  if ("fairyLights" in patch) {
+    await query("UPDATE rooms SET fairy_lights = ? WHERE id = ? AND user_id = ?", [patch.fairyLights ? 1 : 0, roomId, userId]);
+  }
+  if ("gallery" in patch) {
+    const gallery = sanitizeGallery(patch.gallery);
+    await query("UPDATE rooms SET gallery = ?, art = ? WHERE id = ? AND user_id = ?", [JSON.stringify(gallery), gallery[0]?.art === "photo" ? "botanical" : gallery[0]?.art ?? "none", roomId, userId]);
+  }
 }
 
-export async function placeBook(userId: string, itemId: string, shelfId: string, slotIndex: number, faceOut: boolean): Promise<void> {
+export async function placeBook(userId: string, itemId: string, shelfId: string, slotIndex: number, faceOut: boolean, displayMode?: DisplayMode): Promise<void> {
   const item = await queryOne<{ id: string; owned: number; loved: number }>(
     "SELECT id, owned, loved FROM library_items WHERE id = ? AND user_id = ?",
     [itemId, userId],
@@ -192,44 +226,75 @@ export async function placeBook(userId: string, itemId: string, shelfId: string,
     "SELECT id, library_item_id FROM placements WHERE shelf_id = ? AND slot_index = ?",
     [shelfId, slotIndex],
   );
-  const current = await queryOne<{ id: string; shelf_id: string; slot_index: number }>(
-    "SELECT id, shelf_id, slot_index FROM placements WHERE library_item_id = ?",
+  const current = await queryOne<{ id: string; shelf_id: string; slot_index: number; face_out: number; display_mode: string | null }>(
+    "SELECT id, shelf_id, slot_index, face_out, display_mode FROM placements WHERE library_item_id = ?",
     [itemId],
   );
 
-  const face = faceOut || shelf.kind === "ledge" ? 1 : 0;
+  const requested = displayMode && isDisplayMode(displayMode) ? displayMode : undefined;
+  const kept = current
+    ? current.display_mode === "edges"
+      ? "edges"
+      : current.display_mode === "face" || asInt(current.face_out) === 1
+        ? "face"
+        : "spine"
+    : undefined;
+  const mode: DisplayMode = requested ?? kept ?? (faceOut || shelf.kind === "ledge" ? "face" : "spine");
+  const face = mode === "face" ? 1 : 0;
   if (occupant && occupant.library_item_id !== itemId) {
     if (current) {
       await query("DELETE FROM placements WHERE id = ? OR id = ?", [current.id, occupant.id]);
       await query(
-        "INSERT INTO placements (id, user_id, library_item_id, shelf_id, slot_index, face_out) VALUES (?, ?, ?, ?, ?, ?)",
-        [newId(), userId, itemId, shelfId, slotIndex, face],
+        "INSERT INTO placements (id, user_id, library_item_id, shelf_id, slot_index, face_out, display_mode) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [newId(), userId, itemId, shelfId, slotIndex, face, mode],
       );
       await query(
-        "INSERT INTO placements (id, user_id, library_item_id, shelf_id, slot_index, face_out) VALUES (?, ?, ?, ?, ?, ?)",
-        [newId(), userId, occupant.library_item_id, current.shelf_id, current.slot_index, 0],
+        "INSERT INTO placements (id, user_id, library_item_id, shelf_id, slot_index, face_out, display_mode) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [newId(), userId, occupant.library_item_id, current.shelf_id, current.slot_index, 0, "spine"],
       );
     } else {
       await query("DELETE FROM placements WHERE id = ?", [occupant.id]);
       await query(
-        "INSERT INTO placements (id, user_id, library_item_id, shelf_id, slot_index, face_out) VALUES (?, ?, ?, ?, ?, ?)",
-        [newId(), userId, itemId, shelfId, slotIndex, face],
+        "INSERT INTO placements (id, user_id, library_item_id, shelf_id, slot_index, face_out, display_mode) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [newId(), userId, itemId, shelfId, slotIndex, face, mode],
       );
     }
   } else if (current) {
-    await query("UPDATE placements SET shelf_id = ?, slot_index = ?, face_out = ? WHERE id = ?", [
+    await query("UPDATE placements SET shelf_id = ?, slot_index = ?, face_out = ?, display_mode = ?, stacked = 0, stack_ids = '[]' WHERE id = ?", [
       shelfId,
       slotIndex,
-      faceOut || shelf.kind === "ledge" ? 1 : 0,
+      face,
+      mode,
       current.id,
     ]);
   } else {
     await query(
-      "INSERT INTO placements (id, user_id, library_item_id, shelf_id, slot_index, face_out) VALUES (?, ?, ?, ?, ?, ?)",
-      [newId(), userId, itemId, shelfId, slotIndex, faceOut || shelf.kind === "ledge" ? 1 : 0],
+      "INSERT INTO placements (id, user_id, library_item_id, shelf_id, slot_index, face_out, display_mode) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      [newId(), userId, itemId, shelfId, slotIndex, face, mode],
     );
   }
   await refreshUnlocks(userId);
+}
+
+export async function setDisplayMode(userId: string, itemId: string, displayMode: string): Promise<void> {
+  if (!isDisplayMode(displayMode)) {
+    const error = new Error("Choose Spine, Face Out, or Edges Out.");
+    (error as Error & { status: number }).status = 400;
+    throw error;
+  }
+  const placement = await queryOne<{ id: string }>(
+    "SELECT id FROM placements WHERE user_id = ? AND library_item_id = ?",
+    [itemId, userId],
+  );
+  if (!placement) {
+    const error = new Error("Place the book on a shelf before turning it.");
+    (error as Error & { status: number }).status = 400;
+    throw error;
+  }
+  await query(
+    "UPDATE placements SET display_mode = ?, face_out = ?, stacked = 0, stack_ids = '[]' WHERE id = ?",
+    [displayMode, displayMode === "face" ? 1 : 0, placement.id],
+  );
 }
 
 export type ShelfPlacementNotice = {
@@ -342,7 +407,7 @@ export async function unplaceBook(userId: string, itemId: string): Promise<void>
   await query("DELETE FROM placements WHERE user_id = ? AND library_item_id = ?", [userId, itemId]);
 }
 
-export async function stackBooks(userId: string, itemId: string, companionIds: string[]): Promise<void> {
+export async function stackBooks(userId: string, itemId: string, companionIds: string[], stacked = companionIds.length > 0): Promise<void> {
   const placement = await queryOne<{ id: string; shelf_id: string }>(
     "SELECT id, shelf_id FROM placements WHERE user_id = ? AND library_item_id = ?",
     [userId, itemId],
@@ -358,7 +423,7 @@ export async function stackBooks(userId: string, itemId: string, companionIds: s
     (error as Error & { status: number }).status = 400;
     throw error;
   }
-  const unique = [...new Set(companionIds.filter((id) => id && id !== itemId))].slice(0, 2);
+  const unique = stacked ? [...new Set(companionIds.filter((id) => id && id !== itemId))].slice(0, 3) : [];
   for (const companionId of unique) {
     const item = await queryOne<{ id: string; owned: number; loved: number }>(
       "SELECT id, owned, loved FROM library_items WHERE id = ? AND user_id = ?",
@@ -371,8 +436,8 @@ export async function stackBooks(userId: string, itemId: string, companionIds: s
     }
     await unplaceBook(userId, companionId);
   }
-  await query("UPDATE placements SET stacked = ?, stack_ids = ?, face_out = 0 WHERE id = ?", [
-    unique.length ? 1 : 0,
+  await query("UPDATE placements SET stacked = ?, stack_ids = ?, face_out = 0, display_mode = 'spine' WHERE id = ?", [
+    stacked ? 1 : 0,
     JSON.stringify(unique),
     placement.id,
   ]);

@@ -546,6 +546,15 @@ a { color: inherit; }
 .edge-marble { background: repeating-linear-gradient(120deg, #efe6d6 0 5px, #2a3036 5px 7px, #c4b6a4 7px 11px); }
 .edge-crimson { background: linear-gradient(#8c2f3a, #c45c68); }
 .edge-emerald { background: linear-gradient(#1f6b4a, #d4c07a, #3d9a6e); }
+.edge-crimson-ombre { background: linear-gradient(#6d2430, #c45c68, #f0c2b8); }
+.edge-starry { background: radial-gradient(circle at 30% 20%, #f7f1e6 0 1px, transparent 1.4px), linear-gradient(#1c2744, #6b4c9a); }
+.edge-floral { background: repeating-linear-gradient(#f4efe4 0 6px, #c76b7a 6px 8px, #7d9a62 8px 10px); }
+.edge-gothic-roses { background: linear-gradient(#2a1218, #8c2f3a, #d7a0a8); }
+.edge-dragon-scales { background: repeating-linear-gradient(135deg, #1f4a3a 0 5px, #c9a227 5px 6px, #3d9a6e 6px 10px); }
+.edge-marbled-gold { background: repeating-linear-gradient(120deg, #efe6d6 0 5px, #c9a227 5px 7px, #8d8478 7px 11px); }
+.edge-watercolor-sunset { background: linear-gradient(#f0c27a, #e07a5f, #6b4c9a); }
+.edge-botanical-vines { background: repeating-linear-gradient(#dce8c8 0 6px, #3f6b45 6px 8px, #c76b7a 8px 10px); }
+.edge-custom { background: #c9a227; }
 .page-tabs { position: absolute; right: -2px; top: 18px; width: 10px; height: 28px; border-radius: 2px; }
 .tabs-pastel { background: #f3c6d4; box-shadow: 0 12px 0 #c9dff0, 0 24px 0 #f6e3a8; }
 .tabs-earth { background: #c4a574; box-shadow: 0 12px 0 #8d7048, 0 24px 0 #d9cbb3; }
@@ -592,6 +601,15 @@ a { color: inherit; }
 @keyframes flicker { 0%, 100% { opacity: 1; } 40% { opacity: 0.7; } 70% { opacity: 0.92; } }
 @keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 @keyframes steam { 0% { opacity: 0.15; transform: translateY(0); } 50% { opacity: 0.7; } 100% { opacity: 0; transform: translateY(-6px); } }
+.edge-shimmer { animation: edgeShimmer 2.8s ease-in-out infinite; pointer-events: none; }
+.rain-streak { animation: rainFall 0.85s linear infinite; }
+.snow-flake { animation: snowFall 4.8s linear infinite; }
+.pet-react { animation: petFloat 1.4s ease-out forwards; pointer-events: none; }
+.light-night .case-fairy .fairy-bulb, .light-golden .case-fairy .fairy-bulb { opacity: 1; }
+@keyframes edgeShimmer { 0%, 100% { opacity: 0.08; } 50% { opacity: 0.42; } }
+@keyframes rainFall { 0% { transform: translate3d(0, -8px, 0); opacity: 0.15; } 100% { transform: translate3d(-4px, 78px, 0); opacity: 0.55; } }
+@keyframes snowFall { 0% { transform: translate3d(0, -6px, 0); opacity: 0.2; } 100% { transform: translate3d(6px, 86px, 0); opacity: 0.85; } }
+@keyframes petFloat { 0% { opacity: 0; transform: translate3d(0, 4px, 0); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate3d(0, -10px, 0); } }
 
 .shelf-page {
   display: flex;

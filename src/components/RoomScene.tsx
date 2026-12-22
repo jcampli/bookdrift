@@ -1,12 +1,13 @@
 "use client";
 
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, type MutableRefObject, type PointerEvent as ReactPointerEvent } from "react";
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as ReactPointerEvent } from "react";
 import type { BookView } from "@/lib/library";
 import {
   ART_DEFAULT,
   PLANT_DEFAULT,
   RUG_DEFAULT,
   defaultTrinketPos,
+  frameDefault,
   isShelfTrinket,
   lampDefault,
   lampGlowCenter,
@@ -15,13 +16,13 @@ import {
   type DecorLayout,
   type DecorPos,
 } from "@/lib/decor-layout";
-import { EDGE_COLORS, TAB_COLORS } from "@/lib/flair";
+import { TAB_COLORS, edgeFill, edgePattern } from "@/lib/flair";
 import { hashString, readableInk, spineWidth } from "@/lib/palette";
 import { lightingMode, shelfTone, wallColor } from "@/lib/room-types";
 import { candleGlowPoint, realisticCutout } from "@/lib/realistic";
 import { ledgeSlotWidth, ledgeSlotX, rowSlotWidth, rowSlotX, shelfBaseY, shelfGeometry } from "@/lib/shelf-geometry";
 import type { RoomView } from "@/lib/shelves";
-import { FramedArt, LampArt, LightingWash, PlantArt, RoomDefs, RugArt, ShelfBoard, ShelfCase, TrinketArt, WindowArt } from "./room-art";
+import { FairyCaseLights, FramedArt, LampArt, LightingWash, PlantArt, RoomDefs, RugArt, ShelfBoard, ShelfCase, TrinketArt, WindowArt } from "./room-art";
 
 type Props = {
   room: RoomView;
@@ -47,8 +48,13 @@ function bookMetrics(book: BookView) {
   return { width, height, material, hash };
 }
 
-function edgeFill(kind: string): string {
-  return EDGE_COLORS[kind]?.[0] ?? "#f3ead8";
+function bookEdge(book: BookView): string {
+  return edgeFill(book.sprayedEdge, book.sprayedEdgeColor);
+}
+
+function displayOf(book: BookView): "spine" | "face" | "edges" {
+  if (book.placement?.stacked) return "spine";
+  return book.placement?.displayMode ?? (book.placement?.faceOut ? "face" : "spine");
 }
 
 function svgPoint(svg: SVGSVGElement, clientX: number, clientY: number) {
@@ -117,7 +123,8 @@ export const RoomScene = memo(function RoomScene({
   const plantPos = resolvePos(layout, "plant", PLANT_DEFAULT, shape);
   const lampPos = resolvePos(layout, "lamp", lampDefault(room.lamp), shape);
   const rugPos = resolvePos(layout, "rug", RUG_DEFAULT, shape);
-  const artPos = resolvePos(layout, "art", ART_DEFAULT, shape);
+  const gallery = room.gallery?.length ? room.gallery : room.art !== "none" ? [{ id: "art", art: room.art }] : [];
+  const [petReact, setPetReact] = useState<string | null>(null);
   const glow = lampGlowCenter(room.lamp, lampPos);
   const candleId = room.trinkets.includes("candle") ? "candle" : room.trinkets.includes("black-tapers") ? "black-tapers" : room.trinkets.includes("acorn-lamp") ? "acorn-lamp" : null;
   const candlePos = candleId ? resolvePos(layout, candleId, defaultTrinketPos(candleId, room.trinkets), shape) : null;
@@ -330,20 +337,25 @@ export const RoomScene = memo(function RoomScene({
         <rect width="390" height="640" fill={wall} opacity={room.wall === "ink" ? 0.62 : 0.34} />
         <rect width="390" height="640" fill={`url(#${uid}-wall-wash)`} />
         <WindowArt uid={uid} view={room.windowView} lighting={room.lighting} ink={ink} />
-        {room.art !== "none" && (
-          <g
-            data-decor="art"
-            data-decor-x={artPos.x}
-            data-decor-y={artPos.y}
-            onPointerDown={(event) => beginDecor("art", event)}
-            style={{ cursor: moveMode ? "grab" : undefined }}
-          >
-            <FramedArt uid={uid} art={room.art} ink={ink} x={artPos.x} y={artPos.y} lighting={room.lighting} />
-            {moveMode && (
-              <rect x={artPos.x - 4} y={artPos.y - 4} width={realisticCutout(room.art)?.width ? (realisticCutout(room.art)?.width ?? 78) + 8 : 86} height={(realisticCutout(room.art)?.height ?? 96) + 8} rx="4" fill={selectedDecorId === "art" ? "rgba(255,214,140,0.16)" : "transparent"} stroke={selectedDecorId === "art" ? "#c47a3a" : "rgba(140,74,50,0.55)"} strokeDasharray="3 2" />
-            )}
-          </g>
-        )}
+        {gallery.map((frame) => {
+          const artPos = resolvePos(layout, frame.id, frame.id === "art" ? ART_DEFAULT : frameDefault(frame.id), shape);
+          const cut = frame.art === "photo" ? { width: 72, height: 92 } : realisticCutout(frame.art);
+          return (
+            <g
+              key={frame.id}
+              data-decor={frame.id}
+              data-decor-x={artPos.x}
+              data-decor-y={artPos.y}
+              onPointerDown={(event) => beginDecor(frame.id, event)}
+              style={{ cursor: moveMode ? "grab" : undefined }}
+            >
+              <FramedArt uid={`${uid}-${frame.id}`} art={frame.art} ink={ink} x={artPos.x} y={artPos.y} lighting={room.lighting} photo={frame.photo} />
+              {moveMode && (
+                <rect x={artPos.x - 4} y={artPos.y - 4} width={(cut?.width ?? 78) + 8} height={(cut?.height ?? 96) + 8} rx="4" fill={selectedDecorId === frame.id ? "rgba(255,214,140,0.16)" : "transparent"} stroke={selectedDecorId === frame.id ? "#c47a3a" : "rgba(140,74,50,0.55)"} strokeDasharray="3 2" />
+              )}
+            </g>
+          );
+        })}
         <ShelfCase uid={uid} shelf={shelf} shelfStyle={room.shelfStyle} shelfShape={shape} />
         {shape === "floating" && (
           <ShelfBoard uid={uid} y={geom.top} shelf={shelf} shelfStyle={room.shelfStyle} shelfShape={shape} />
@@ -381,6 +393,37 @@ export const RoomScene = memo(function RoomScene({
                         x={x}
                         slotWidth={slotW}
                         base={base}
+                        selected={selectedId === book.itemId}
+                        interactive={interactive}
+                        moveMode={moveMode}
+                        onSelect={selectDraggedBook}
+                        drag={drag}
+                        shelfId={row.id}
+                        slot={slot}
+                      />
+                    ) : book && displayOf(book) === "edges" ? (
+                      <EdgesBook
+                        uid={uid}
+                        book={book}
+                        x={x}
+                        slotWidth={slotW}
+                        base={base}
+                        selected={selectedId === book.itemId}
+                        interactive={interactive}
+                        moveMode={moveMode}
+                        onSelect={selectDraggedBook}
+                        drag={drag}
+                        shelfId={row.id}
+                        slot={slot}
+                      />
+                    ) : book && displayOf(book) === "face" ? (
+                      <FaceBook
+                        uid={uid}
+                        book={book}
+                        x={x}
+                        y={base - 92}
+                        width={Math.min(slotW - 2, 38)}
+                        height={90}
                         selected={selectedId === book.itemId}
                         interactive={interactive}
                         moveMode={moveMode}
@@ -432,12 +475,14 @@ export const RoomScene = memo(function RoomScene({
                   style={{ cursor: "pointer" }}
                 >
                   <rect x={x} y={y} width={faceW} height={104} fill="transparent" />
-                  {book && (
-                    <FaceBook
+                  {book?.placement?.stacked ? (
+                    <BookStack
                       uid={uid}
                       book={book}
+                      companions={(book.placement.stackIds ?? []).map((id) => byId.get(id)).filter((item): item is BookView => Boolean(item))}
                       x={x}
-                      y={y}
+                      slotWidth={faceW}
+                      base={geom.ledge}
                       selected={selectedId === book.itemId}
                       interactive={interactive}
                       moveMode={moveMode}
@@ -446,7 +491,53 @@ export const RoomScene = memo(function RoomScene({
                       shelfId={ledge.id}
                       slot={slot}
                     />
-                  )}
+                  ) : book && displayOf(book) === "edges" ? (
+                    <EdgesBook
+                      uid={uid}
+                      book={book}
+                      x={x}
+                      slotWidth={faceW}
+                      base={geom.ledge}
+                      selected={selectedId === book.itemId}
+                      interactive={interactive}
+                      moveMode={moveMode}
+                      onSelect={selectDraggedBook}
+                      drag={drag}
+                      shelfId={ledge.id}
+                      slot={slot}
+                    />
+                  ) : book && displayOf(book) === "spine" ? (
+                    <SpineBook
+                      uid={uid}
+                      book={book}
+                      x={x}
+                      slotWidth={faceW}
+                      base={geom.ledge}
+                      selected={selectedId === book.itemId}
+                      interactive={interactive}
+                      moveMode={moveMode}
+                      onSelect={selectDraggedBook}
+                      drag={drag}
+                      shelfId={ledge.id}
+                      slot={slot}
+                    />
+                  ) : book ? (
+                    <FaceBook
+                      uid={uid}
+                      book={book}
+                      x={x}
+                      y={y}
+                      width={Math.min(70, faceW - 8)}
+                      height={100}
+                      selected={selectedId === book.itemId}
+                      interactive={interactive}
+                      moveMode={moveMode}
+                      onSelect={selectDraggedBook}
+                      drag={drag}
+                      shelfId={ledge.id}
+                      slot={slot}
+                    />
+                  ) : null}
                   {moveMode && book && (
                     <rect x={x} y={y} width={faceW + 2} height={106} fill="none" stroke={selectedId === book.itemId ? "#c47a3a" : "rgba(140,74,50,0.4)"} strokeDasharray="3 2" pointerEvents="none" />
                   )}
@@ -465,7 +556,7 @@ export const RoomScene = memo(function RoomScene({
         {room.rug !== "none" && (
           <g data-decor="rug" data-decor-x={rugPos.x} data-decor-y={rugPos.y} onPointerDown={(event) => beginDecor("rug", event)} style={{ cursor: moveMode ? "grab" : undefined }}>
             <RugArt uid={uid} kind={room.rug} x={rugPos.x} y={rugPos.y} lighting={room.lighting} />
-            {moveMode && <ellipse cx={rugPos.x} cy={rugPos.y} rx={room.rug === "wool" ? 118 : 122} ry={room.rug === "wool" ? 36 : 28} fill={selectedDecorId === "rug" ? "rgba(255,214,140,0.12)" : "transparent"} stroke={selectedDecorId === "rug" ? "#c47a3a" : "rgba(140,74,50,0.45)"} strokeDasharray="4 3" />}
+            {moveMode && <ellipse cx={rugPos.x} cy={rugPos.y} rx={168} ry={62} fill={selectedDecorId === "rug" ? "rgba(255,214,140,0.12)" : "transparent"} stroke={selectedDecorId === "rug" ? "#c47a3a" : "rgba(140,74,50,0.45)"} strokeDasharray="4 3" />}
           </g>
         )}
         <g>
@@ -491,8 +582,14 @@ export const RoomScene = memo(function RoomScene({
           moveMode={Boolean(moveMode && interactive)}
           selectedId={selectedDecorId}
           onItemPointerDown={beginDecor}
+          onItemTap={(id) => {
+            setPetReact(id);
+            window.setTimeout(() => setPetReact((current) => current === id ? null : current), 1400);
+          }}
+          reactId={petReact}
         />
         <LightingWash uid={uid} lighting={room.lighting} />
+        {room.fairyLights && <FairyCaseLights shape={shape} lighting={room.lighting} />}
         {(mode === "night" || mode === "golden") && room.lamp !== "none" && (
           <ellipse ref={lampGlowRef} data-lamp-glow="true" cx={glow.x} cy={glow.y} rx={mode === "night" ? 120 : 96} ry={mode === "night" ? 70 : 54} fill={`url(#${uid}-lamp-glow)`} opacity={mode === "night" ? 0.78 : 0.42} pointerEvents="none" />
         )}
@@ -573,7 +670,7 @@ const SpineBook = memo(function SpineBook({
       <rect x={left + width - 3.2} y={y + 1.4} width="3.2" height={height - 2.2} fill={`url(#${uid}-page)`} />
       <rect x={left + width - 3.2} y={y + 1.4} width="0.7" height={height - 2.2} fill="rgba(255,255,255,0.35)" />
       {book.sprayedEdge !== "none" && (
-        <rect x={left + 1} y={y} width={width - 2} height="3.2" fill={edgeFill(book.sprayedEdge)} />
+        <rect x={left + 1} y={y} width={width - 2} height="3.2" fill={bookEdge(book)} />
       )}
       {(material === "cloth" || material === "leather") && (
         <>
@@ -608,12 +705,14 @@ const SpineBook = memo(function SpineBook({
 });
 
 const FaceBook = memo(function FaceBook({
-  uid, book, x, y, selected, interactive, moveMode, onSelect, drag, shelfId, slot,
+  uid, book, x, y, width = 70, height = 100, selected, interactive, moveMode, onSelect, drag, shelfId, slot,
 }: {
   uid: string;
   book: BookView;
   x: number;
   y: number;
+  width?: number;
+  height?: number;
   selected: boolean;
   interactive?: boolean;
   moveMode?: boolean;
@@ -622,6 +721,7 @@ const FaceBook = memo(function FaceBook({
   shelfId: string;
   slot: number;
 }) {
+  const edge = Math.max(8, Math.round(width * 0.16));
   return (
     <g
       onPointerDown={(event) => {
@@ -631,33 +731,36 @@ const FaceBook = memo(function FaceBook({
         onSelect(book);
       }}
     >
-      <ellipse cx={x + 38} cy={y + 104} rx="34" ry="3.2" fill="rgba(20,12,8,0.36)" />
-      <rect x={x + 7} y={y + 9} width={74} height={100} fill="rgba(20,12,8,0.3)" />
-      <polygon points={`${x + 70},${y + 4} ${x + 80},${y + 10} ${x + 80},${y + 106} ${x + 70},${y + 100}`} fill={`url(#${uid}-page)`} />
-      <polygon points={`${x + 70},${y + 4} ${x + 80},${y + 10} ${x + 80},${y + 106} ${x + 70},${y + 100}`} fill={`url(#${uid}-weave)`} opacity="0.2" />
+      <ellipse cx={x + width / 2 + 4} cy={y + height + 4} rx={width * 0.48} ry="3.2" fill="rgba(20,12,8,0.36)" />
+      <rect x={x + 7} y={y + 9} width={width + 4} height={height} fill="rgba(20,12,8,0.3)" />
+      <polygon points={`${x + width},${y + 4} ${x + width + edge},${y + 10} ${x + width + edge},${y + height + 6} ${x + width},${y + height}`} fill={`url(#${uid}-page)`} />
       {book.sprayedEdge !== "none" && (
-        <polygon points={`${x + 70},${y + 4} ${x + 80},${y + 10} ${x + 80},${y + 16} ${x + 70},${y + 10}`} fill={edgeFill(book.sprayedEdge)} />
+        <>
+          <polygon points={`${x + width},${y + 4} ${x + width + edge},${y + 10} ${x + width + edge},${y + height + 6} ${x + width},${y + height}`} fill={bookEdge(book)} />
+          <SprayedMarks book={book} x={x + width + 1} y={y + 12} w={Math.max(4, edge - 2)} h={height - 16} />
+          <rect className="edge-shimmer" x={x + width + 1} y={y + 8} width={Math.max(3, edge - 2)} height={height - 4} fill="#fff6d2" />
+        </>
       )}
       {book.coverUrl ? (
-        <image href={book.coverUrl} x={x} y={y} width={70} height={100} preserveAspectRatio="xMidYMid slice" />
+        <image href={book.coverUrl} x={x} y={y} width={width} height={height} preserveAspectRatio="xMidYMid slice" />
       ) : (
-        <rect x={x} y={y} width={70} height={100} fill={book.palette[0]} />
+        <rect x={x} y={y} width={width} height={height} fill={book.palette[0]} />
       )}
-      {!book.coverUrl && <rect x={x} y={y} width={70} height={100} fill={`url(#${uid}-weave)`} opacity="0.28" />}
-      <rect x={x} y={y} width={70} height={100} fill={`url(#${uid}-sheen)`} />
-      <rect x={x} y={y} width={70} height="18" fill="rgba(255,255,255,0.08)" />
-      <rect x={x} y={y} width="3.2" height="100" fill="rgba(40,24,12,0.32)" />
-      <rect x={x + 3.2} y={y} width="1.2" height="100" fill="rgba(255,255,255,0.2)" />
+      {!book.coverUrl && <rect x={x} y={y} width={width} height={height} fill={`url(#${uid}-weave)`} opacity="0.28" />}
+      <rect x={x} y={y} width={width} height={height} fill={`url(#${uid}-sheen)`} />
+      <rect x={x} y={y} width={width} height="18" fill="rgba(255,255,255,0.08)" />
+      <rect x={x} y={y} width="3.2" height={height} fill="rgba(40,24,12,0.32)" />
+      <rect x={x + 3.2} y={y} width="1.2" height={height} fill="rgba(255,255,255,0.2)" />
       {book.pageTabs !== "none" && (TAB_COLORS[book.pageTabs] ?? []).slice(0, 3).map((color, index) => (
-        <rect key={color} x={x + 72} y={y + 18 + index * 12} width="7" height="8" rx="1" fill={color} />
+        <rect key={color} x={x + width + 2} y={y + 18 + index * 12} width="7" height="8" rx="1" fill={color} />
       ))}
       {book.favoriteSeal && (
         <g>
-          <circle cx={x + 58} cy={y + 12} r="8" fill="#d4af37" stroke="#f7e7b0" strokeWidth="1.2" />
-          <text x={x + 58} y={y + 15} textAnchor="middle" fontSize="8" fill="#6d4c12">★</text>
+          <circle cx={x + width - 12} cy={y + 12} r="8" fill="#d4af37" stroke="#f7e7b0" strokeWidth="1.2" />
+          <text x={x + width - 12} y={y + 15} textAnchor="middle" fontSize="8" fill="#6d4c12">★</text>
         </g>
       )}
-      {selected && <rect x={x} y={y} width={80} height={106} fill="none" stroke="#8c4a32" strokeWidth="3" />}
+      {selected && <rect x={x} y={y} width={width + edge} height={height + 6} fill="none" stroke="#8c4a32" strokeWidth="3" />}
     </g>
   );
 });
@@ -679,8 +782,8 @@ const BookStack = memo(function BookStack({
   shelfId: string;
   slot: number;
 }) {
-  const layers = [book, ...companions].slice(0, 3);
-  const top = base - 10 - layers.length * 8;
+  const layers = [book, ...companions].slice(0, 4);
+  const top = base - 12 - layers.length * 11;
   return (
     <g
       onPointerDown={(event) => {
@@ -691,17 +794,114 @@ const BookStack = memo(function BookStack({
       }}
     >
       {layers.map((layer, index) => {
-        const y = base - 10 - index * 8;
+        const y = base - 12 - index * 11;
+        const fill = layer.palette[0] ?? "#6d4c3d";
         return (
           <g key={layer.itemId}>
-            <rect x={x + 1} y={y} width={slotWidth - 4} height={8} rx="1" fill={layer.palette[0] ?? "#6d4c3d"} />
-            <rect x={x + 1} y={y} width={slotWidth - 4} height={8} rx="1" fill={`url(#${uid}-weave)`} opacity="0.28" />
-            <rect x={x + slotWidth - 6} y={y + 1} width={3} height={6} fill={layer.sprayedEdge !== "none" ? edgeFill(layer.sprayedEdge) : "#f3ead8"} />
-            <rect x={x + 2} y={y + 1} width={30} height="1.4" fill="rgba(255,255,255,0.2)" />
+            <rect x={x + 1} y={y} width={slotWidth - 4} height={11} rx="1" fill={fill} />
+            <rect x={x + 1} y={y} width={slotWidth - 4} height={11} rx="1" fill={`url(#${uid}-weave)`} opacity="0.28" />
+            <rect x={x + slotWidth - 8} y={y + 1} width={5} height={9} fill={layer.sprayedEdge !== "none" ? bookEdge(layer) : "#f3ead8"} />
+            {layer.sprayedEdge !== "none" && <rect className="edge-shimmer" x={x + slotWidth - 8} y={y + 1} width={5} height={9} fill="#fff6d2" />}
+            <rect x={x + 2} y={y + 1} width={Math.max(8, slotWidth - 14)} height="1.4" fill="rgba(255,255,255,0.2)" />
+            <text x={x + 4} y={y + 8.2} fontSize="6.2" fill={readableInk(fill)} fontFamily="Georgia, serif">
+              {layer.title.length > 9 ? `${layer.title.slice(0, 8)}…` : layer.title}
+            </text>
           </g>
         );
       })}
       {selected && <rect x={x} y={top - 8} width={slotWidth} height={base - top + 10} fill="none" stroke="#8c4a32" strokeWidth="2" />}
+    </g>
+  );
+});
+
+function SprayedMarks({ book, x, y, w, h }: { book: BookView; x: number; y: number; w: number; h: number }) {
+  const pattern = edgePattern(book.sprayedEdge);
+  if (pattern === "starry") {
+    return (
+      <g>
+        {[[0.22, 0.16], [0.68, 0.28], [0.38, 0.46], [0.74, 0.64], [0.28, 0.8], [0.55, 0.9]].map(([px, py], index) => (
+          <circle key={index} cx={x + w * px} cy={y + h * py} r={index % 2 ? 1.5 : 2.1} fill="#f7f1e6" />
+        ))}
+      </g>
+    );
+  }
+  if (pattern === "floral" || pattern === "gothic-roses" || pattern === "botanical-vines") {
+    const petal = pattern === "gothic-roses" ? "#d7a0a8" : pattern === "botanical-vines" ? "#3f6b45" : "#c76b7a";
+    return (
+      <g>
+        <path d={`M${x + w * 0.5} ${y + 2} C${x + w * 0.2} ${y + h * 0.3}, ${x + w * 0.8} ${y + h * 0.55}, ${x + w * 0.45} ${y + h - 2}`} stroke={pattern === "botanical-vines" ? "#3f6b45" : "#7d9a62"} strokeWidth="1.1" fill="none" />
+        <circle cx={x + w * 0.35} cy={y + h * 0.28} r="3.1" fill={petal} />
+        <circle cx={x + w * 0.68} cy={y + h * 0.58} r="3.2" fill={petal} />
+        <circle cx={x + w * 0.4} cy={y + h * 0.78} r="2.6" fill={petal} />
+      </g>
+    );
+  }
+  if (pattern === "dragon-scales") {
+    return (
+      <g>
+        {Array.from({ length: 5 }).map((_, index) => (
+          <path key={index} d={`M${x} ${y + 6 + index * (h / 5)} q${w / 2} ${h / 10} ${w} 0`} stroke="#f0d78c" strokeWidth="0.8" fill="none" />
+        ))}
+      </g>
+    );
+  }
+  if (pattern === "marbled-gold") {
+    return <path d={`M${x + 1} ${y + 4} C${x + w} ${y + h * 0.25}, ${x} ${y + h * 0.5}, ${x + w - 1} ${y + h * 0.72} S${x + 1} ${y + h - 3}, ${x + w * 0.6} ${y + h}`} stroke="#c9a227" strokeWidth="1.2" fill="none" />;
+  }
+  if (pattern === "watercolor-sunset" || pattern === "crimson-ombre") {
+    return <rect x={x} y={y} width={w} height={h} fill={pattern === "crimson-ombre" ? `url(#edge-crimson-fallback)` : "none"} opacity="0" />;
+  }
+  return null;
+}
+
+const EdgesBook = memo(function EdgesBook({
+  uid, book, x, slotWidth = 40, base, selected, interactive, moveMode, onSelect, drag, shelfId, slot,
+}: {
+  uid: string;
+  book: BookView;
+  x: number;
+  slotWidth?: number;
+  base: number;
+  selected: boolean;
+  interactive?: boolean;
+  moveMode?: boolean;
+  onSelect: (book: BookView) => void;
+  drag: MutableRefObject<{ id: string; x: number; y: number; shelfId: string; slot: number; moved: boolean } | null>;
+  shelfId: string;
+  slot: number;
+}) {
+  const width = Math.min(40, Math.max(24, slotWidth - 2));
+  const height = 82;
+  const left = x + (slotWidth - width) / 2;
+  const y = base - height;
+  const board = book.palette[0] ?? "#6d4c3d";
+  const pattern = edgePattern(book.sprayedEdge === "none" ? "gold" : book.sprayedEdge);
+  const paint = book.sprayedEdge === "none" ? "#f3ead8" : bookEdge(book);
+  const fill = pattern === "gold" ? `url(#${uid}-edge-gold)` : pattern === "crimson-ombre" ? `url(#${uid}-edge-crimson)` : pattern === "watercolor-sunset" ? `url(#${uid}-edge-sunset)` : paint;
+  return (
+    <g
+      onPointerDown={(event) => {
+        if (!interactive || moveMode) return;
+        event.stopPropagation();
+        drag.current = { id: book.itemId, x: event.clientX, y: event.clientY, shelfId, slot, moved: false };
+        onSelect(book);
+      }}
+    >
+      <ellipse cx={left + width / 2} cy={base + 1.5} rx={width * 0.55} ry="2.4" fill="rgba(20,12,8,0.38)" />
+      <rect x={left + 2} y={y + 3} width={width} height={height} rx="1.2" fill="rgba(20,12,8,0.28)" />
+      <rect x={left} y={y} width={width} height="7" rx="1" fill={board} />
+      <rect x={left} y={y + height - 7} width={width} height="7" rx="1" fill={board} />
+      <rect x={left + 2} y={y + 7} width={width - 4} height={height - 14} fill="#f4ead8" />
+      {Array.from({ length: 9 }).map((_, index) => (
+        <line key={index} x1={left + 3} y1={y + 10 + index * 7} x2={left + width - 3} y2={y + 10 + index * 7} stroke="#e0d2ba" strokeWidth="0.6" />
+      ))}
+      <rect x={left + 3} y={y + 8} width={width - 6} height={height - 16} rx="0.6" fill={fill} />
+      <SprayedMarks book={book.sprayedEdge === "none" ? { ...book, sprayedEdge: "gold" } : book} x={left + 4} y={y + 10} w={width - 8} h={height - 20} />
+      <rect className="edge-shimmer" x={left + 3} y={y + 8} width={width - 6} height={height - 16} fill="#fff8e0" />
+      <rect x={left} y={y} width={width} height={height} rx="1.2" fill="none" stroke={selected ? "#8c4a32" : "rgba(40,24,12,0.35)"} strokeWidth={selected ? 2 : 0.8} />
+      {book.editionTag && book.editionTag !== "standard" && (
+        <rect x={left + 2} y={y + height - 5.5} width={width - 4} height="3.2" rx="0.6" fill="#d4af37" />
+      )}
     </g>
   );
 });

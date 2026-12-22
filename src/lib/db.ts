@@ -132,6 +132,8 @@ const LIBRARY_COLUMNS: { name: string; sqlite: string; postgres: string }[] = [
   { name: "format", sqlite: "TEXT NOT NULL DEFAULT 'hardcover'", postgres: "TEXT NOT NULL DEFAULT 'hardcover'" },
   { name: "loaned_to", sqlite: "TEXT NOT NULL DEFAULT ''", postgres: "TEXT NOT NULL DEFAULT ''" },
   { name: "loaned_at", sqlite: "TEXT", postgres: "TEXT" },
+  { name: "edition_tag", sqlite: "TEXT NOT NULL DEFAULT 'standard'", postgres: "TEXT NOT NULL DEFAULT 'standard'" },
+  { name: "sprayed_edge_color", sqlite: "TEXT NOT NULL DEFAULT ''", postgres: "TEXT NOT NULL DEFAULT ''" },
 ];
 
 const USER_COLUMNS: { name: string; sqlite: string; postgres: string }[] = [
@@ -146,11 +148,14 @@ const USER_COLUMNS: { name: string; sqlite: string; postgres: string }[] = [
 const PLACEMENT_COLUMNS: { name: string; sqlite: string; postgres: string }[] = [
   { name: "stacked", sqlite: "INTEGER NOT NULL DEFAULT 0", postgres: "INTEGER NOT NULL DEFAULT 0" },
   { name: "stack_ids", sqlite: "TEXT NOT NULL DEFAULT '[]'", postgres: "TEXT NOT NULL DEFAULT '[]'" },
+  { name: "display_mode", sqlite: "TEXT NOT NULL DEFAULT 'spine'", postgres: "TEXT NOT NULL DEFAULT 'spine'" },
 ];
 
 const ROOM_COLUMNS: { name: string; sqlite: string; postgres: string }[] = [
   { name: "decor_layout", sqlite: "TEXT NOT NULL DEFAULT '{}'", postgres: "TEXT NOT NULL DEFAULT '{}'" },
   { name: "shelf_shape", sqlite: "TEXT NOT NULL DEFAULT 'classic'", postgres: "TEXT NOT NULL DEFAULT 'classic'" },
+  { name: "gallery", sqlite: "TEXT NOT NULL DEFAULT '[]'", postgres: "TEXT NOT NULL DEFAULT '[]'" },
+  { name: "fairy_lights", sqlite: "INTEGER NOT NULL DEFAULT 0", postgres: "INTEGER NOT NULL DEFAULT 0" },
 ];
 
 const EXTRA_TABLES = `

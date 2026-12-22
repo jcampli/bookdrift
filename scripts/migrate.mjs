@@ -54,6 +54,8 @@ try {
     ["format", "TEXT NOT NULL DEFAULT 'hardcover'"],
     ["loaned_to", "TEXT NOT NULL DEFAULT ''"],
     ["loaned_at", "TEXT"],
+    ["edition_tag", "TEXT NOT NULL DEFAULT 'standard'"],
+    ["sprayed_edge_color", "TEXT NOT NULL DEFAULT ''"],
   ]) {
     await client.query(`ALTER TABLE library_items ADD COLUMN IF NOT EXISTS ${column[0]} ${column[1]}`);
   }
@@ -70,11 +72,14 @@ try {
   for (const column of [
     ["stacked", "INTEGER NOT NULL DEFAULT 0"],
     ["stack_ids", "TEXT NOT NULL DEFAULT '[]'"],
+    ["display_mode", "TEXT NOT NULL DEFAULT 'spine'"],
   ]) {
     await client.query(`ALTER TABLE placements ADD COLUMN IF NOT EXISTS ${column[0]} ${column[1]}`);
   }
   await client.query(`ALTER TABLE rooms ADD COLUMN IF NOT EXISTS decor_layout TEXT NOT NULL DEFAULT '{}'`);
   await client.query(`ALTER TABLE rooms ADD COLUMN IF NOT EXISTS shelf_shape TEXT NOT NULL DEFAULT 'classic'`);
+  await client.query(`ALTER TABLE rooms ADD COLUMN IF NOT EXISTS gallery TEXT NOT NULL DEFAULT '[]'`);
+  await client.query(`ALTER TABLE rooms ADD COLUMN IF NOT EXISTS fairy_lights INTEGER NOT NULL DEFAULT 0`);
   await client.query(`
     CREATE TABLE IF NOT EXISTS quotes (
       id TEXT PRIMARY KEY,

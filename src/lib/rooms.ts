@@ -30,12 +30,26 @@ export const WALLS = [
 ];
 
 export const WINDOWS = [
+  { id: "default", name: "Ambient sky" },
+  { id: "rainy-city", name: "Rainy City Night" },
+  { id: "snowy-cabin", name: "Snowy Pine Cabin" },
+  { id: "autumn-woods", name: "Golden Autumn Woods" },
+  { id: "coastal-sunset", name: "Coastal Sunset" },
+  { id: "starry-meadow", name: "Starry Night Meadow" },
   { id: "golden-hour", name: "Golden hour" },
   { id: "rainy-twilight", name: "Rainy twilight" },
   { id: "morning-garden", name: "Morning garden" },
   { id: "city-dusk", name: "City dusk" },
   { id: "none", name: "No window" },
 ];
+
+export const WINDOW_SCENES: Record<string, string> = {
+  "rainy-city": "/realistic/window-rainy-city.webp",
+  "snowy-cabin": "/realistic/window-snowy-cabin.webp",
+  "autumn-woods": "/realistic/window-autumn-woods.webp",
+  "coastal-sunset": "/realistic/window-coastal-sunset.webp",
+  "starry-meadow": "/realistic/window-starry-meadow.webp",
+};
 
 export const LIGHTING = [
   { id: "day", name: "Day" },
@@ -83,6 +97,8 @@ export const ARTS = [
   { id: "coastal", name: "Coastal landscape" },
   { id: "starry", name: "Starry night" },
   { id: "literary", name: "Literary poster" },
+  { id: "library", name: "Candlelit library" },
+  { id: "moon", name: "Moon phases" },
 ];
 
 export type Trinket = {
@@ -104,6 +120,10 @@ export const TRINKETS: Trinket[] = [
   { id: "garland", name: "Evergreen garland", blurb: "A winter garland for the top shelf.", core: true },
   { id: "snowglobe", name: "Snow globe", blurb: "A glass globe with a quiet flurry.", core: true },
   { id: "cat", name: "Cat figurine", blurb: "A small cat keeping the ledge.", core: true },
+  { id: "dog", name: "Golden Retriever", blurb: "A sitting golden retriever for the shelf or floor.", core: true },
+  { id: "corgi", name: "Pembroke Corgi", blurb: "A sitting corgi for the shelf or floor.", core: true },
+  { id: "sleeping-dog", name: "Sleeping Golden Retriever", blurb: "A curled-up retriever asleep on the rug.", core: true },
+  { id: "sleeping-cat", name: "Sleeping Orange Tabby", blurb: "A curled-up tabby asleep on the rug.", core: true },
   { id: "vase", name: "Stone vase", blurb: "A quiet cylinder for the ledge.", core: true },
   { id: "bust", name: "Small bust", blurb: "A plaster head, gallery scale.", core: true },
   { id: "bowl", name: "Shallow bowl", blurb: "For keys, or nothing at all.", core: true },

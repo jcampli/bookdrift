@@ -1,7 +1,7 @@
 import { requireUser } from "@/lib/auth";
 import { ensureReady } from "@/lib/boot";
 import { assertSameOrigin, errorResponse, json, readJson } from "@/lib/http";
-import { cleanTropes, isPageTabs, isSprayedEdge } from "@/lib/flair";
+import { cleanEdgeColor, cleanTropes, isEditionTag, isPageTabs, isSprayedEdge } from "@/lib/flair";
 import { editionsForWork, getLibraryItem, updateLibraryItem } from "@/lib/library";
 import { listQuotes } from "@/lib/quotes";
 import { shelveOwnedBook } from "@/lib/shelves";
@@ -37,6 +37,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       owned?: boolean;
       loved?: boolean;
       sprayedEdge?: string;
+      sprayedEdgeColor?: string;
+      editionTag?: string;
       pageTabs?: string;
       favoriteSeal?: boolean;
       tropes?: string[];
@@ -54,7 +56,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       placeOwned?: boolean;
     }>(request);
     if (body.sprayedEdge && !isSprayedEdge(body.sprayedEdge)) return json({ error: "Unknown sprayed edge." }, 400);
+    if (body.editionTag && !isEditionTag(body.editionTag)) return json({ error: "Unknown edition tag." }, 400);
     if (body.pageTabs && !isPageTabs(body.pageTabs)) return json({ error: "Unknown page tabs." }, 400);
+    if (body.sprayedEdgeColor !== undefined) body.sprayedEdgeColor = cleanEdgeColor(body.sprayedEdgeColor);
     const book = await updateLibraryItem(user.id, id, {
       ...body,
       tropes: body.tropes ? cleanTropes(body.tropes) : undefined,

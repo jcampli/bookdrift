@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { BookView } from "@/lib/library";
 import { BOOK_FORMATS } from "@/lib/book-format";
-import { PAGE_TABS, SPRAYED_EDGES, TROPES } from "@/lib/flair";
+import { DISPLAY_MODES, EDITION_TAGS, FEATURED_SPRAYED_EDGES, PAGE_TABS, TROPES } from "@/lib/flair";
 import { api } from "./api";
 import { CozyRead } from "./CozyRead";
 import { ProgressEditor } from "./ProgressEditor";
@@ -34,6 +34,9 @@ export function BookDetailSheet({
   const [owned, setOwned] = useState(book.owned);
   const [loved, setLoved] = useState(book.loved);
   const [sprayedEdge, setSprayedEdge] = useState(book.sprayedEdge);
+  const [sprayedEdgeColor, setSprayedEdgeColor] = useState(book.sprayedEdgeColor || "#c9a227");
+  const [editionTag, setEditionTag] = useState(book.editionTag || "standard");
+  const [displayMode, setDisplayMode] = useState(book.placement?.displayMode ?? (book.placement?.faceOut ? "face" : "spine"));
   const [pageTabs, setPageTabs] = useState(book.pageTabs);
   const [favoriteSeal, setFavoriteSeal] = useState(book.favoriteSeal);
   const [tropes, setTropes] = useState(book.tropes);
@@ -64,6 +67,9 @@ export function BookDetailSheet({
     setLoved(book.loved);
     setRating(book.rating ?? 0);
     setSprayedEdge(book.sprayedEdge);
+    setSprayedEdgeColor(book.sprayedEdgeColor || "#c9a227");
+    setEditionTag(book.editionTag || "standard");
+    setDisplayMode(book.placement?.displayMode ?? (book.placement?.faceOut ? "face" : "spine"));
     setPageTabs(book.pageTabs);
     setFavoriteSeal(book.favoriteSeal);
     setTropes(book.tropes);
@@ -115,7 +121,7 @@ export function BookDetailSheet({
       <div className="book-preview">
         <div className="book-preview-cover" style={{ background: book.palette[0] }}>
           {book.coverUrl && <img src={book.coverUrl} alt="" />}
-          <span className={`page-edge edge-${live.sprayedEdge}`} />
+          <span className={`page-edge edge-${live.sprayedEdge}`} style={live.sprayedEdge === "custom" && live.sprayedEdgeColor ? { background: live.sprayedEdgeColor } : undefined} />
           {live.pageTabs !== "none" && <span className={`page-tabs tabs-${live.pageTabs}`} />}
           {live.favoriteSeal && <span className="gold-seal">★</span>}
         </div>
@@ -217,12 +223,38 @@ export function BookDetailSheet({
           <button key={trope} className={`chip ${tropes.includes(trope) ? "on" : ""}`} onClick={() => setTropes((current) => current.includes(trope) ? current.filter((item) => item !== trope) : [...current, trope])}>{trope}</button>
         ))}
       </div>
+      <p className="muted">Special edition</p>
+      <div className="chip-row">
+        {EDITION_TAGS.map((tag) => (
+          <button key={tag.id} className={`chip ${editionTag === tag.id ? "on" : ""}`} onClick={() => setEditionTag(tag.id)}>{tag.name}</button>
+        ))}
+      </div>
+      {book.placement && (
+        <>
+          <p className="muted">On the shelf</p>
+          <div className="chip-row">
+            {DISPLAY_MODES.map((mode) => (
+              <button key={mode.id} className={`chip ${displayMode === mode.id ? "on" : ""}`} onClick={async () => {
+                setDisplayMode(mode.id);
+                await api("/api/placements", { method: "POST", body: JSON.stringify({ itemId: book.itemId, displayMode: mode.id }) });
+                await onChanged();
+              }}>{mode.name}</button>
+            ))}
+          </div>
+        </>
+      )}
       <p className="muted">Sprayed edges</p>
       <div className="chip-row">
-        {SPRAYED_EDGES.map((edge) => (
+        {FEATURED_SPRAYED_EDGES.map((edge) => (
           <button key={edge.id} className={`chip ${sprayedEdge === edge.id ? "on" : ""}`} onClick={() => setSprayedEdge(edge.id)}>{edge.name}</button>
         ))}
       </div>
+      {sprayedEdge === "custom" && (
+        <label className="toolbar-row" style={{ marginTop: 8 }}>
+          <span className="muted">Custom edge color</span>
+          <input type="color" value={sprayedEdgeColor} onChange={(event) => setSprayedEdgeColor(event.target.value)} />
+        </label>
+      )}
       <p className="muted">Annotation tabs</p>
       <div className="chip-row">
         {PAGE_TABS.map((tab) => (
@@ -230,18 +262,24 @@ export function BookDetailSheet({
         ))}
       </div>
       <button className={`chip ${favoriteSeal ? "on" : ""}`} onClick={() => setFavoriteSeal((value) => !value)}>{favoriteSeal ? "Gold seal on" : "All-time favorite seal"}</button>
-      {showUnplace && book.placement && !book.placement.faceOut && companions && (
+      {showUnplace && book.placement && companions && (
         <div style={{ marginTop: 12 }}>
-          <p className="muted">Lay flat as a stack with</p>
+          <p className="muted">Stack your own books, lying flat</p>
           <div className="chip-row">
             {companions.filter((item) => item.itemId !== book.itemId).slice(0, 8).map((item) => (
-              <button key={item.itemId} className={`chip ${stackPick.includes(item.itemId) ? "on" : ""}`} onClick={() => setStackPick((current) => current.includes(item.itemId) ? current.filter((id) => id !== item.itemId) : current.length < 2 ? [...current, item.itemId] : current)}>{item.title}</button>
+              <button key={item.itemId} className={`chip ${stackPick.includes(item.itemId) ? "on" : ""}`} onClick={() => setStackPick((current) => current.includes(item.itemId) ? current.filter((id) => id !== item.itemId) : current.length < 3 ? [...current, item.itemId] : current)}>{item.title}</button>
             ))}
           </div>
           <button className="chip" onClick={async () => {
-            await api("/api/placements", { method: "POST", body: JSON.stringify({ itemId: book.itemId, stackIds: stackPick }) });
+            await api("/api/placements", { method: "POST", body: JSON.stringify({ itemId: book.itemId, stacked: true, stackIds: stackPick }) });
             await onChanged();
-          }}>{stackPick.length ? "Save stack" : "Stand the stack back up"}</button>
+          }}>Lay flat as a stack</button>
+          {book.placement.stacked && (
+            <button className="chip" onClick={async () => {
+              await api("/api/placements", { method: "POST", body: JSON.stringify({ itemId: book.itemId, stacked: false, stackIds: [] }) });
+              await onChanged();
+            }}>Stand the stack back up</button>
+          )}
         </div>
       )}
       <p className="muted" style={{ marginTop: 12 }}>Series</p>
@@ -291,7 +329,7 @@ export function BookDetailSheet({
       )}
       <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
         <button className="btn" onClick={async () => {
-          await patch({ status, rating: rating || null, notes, owned, loved, sprayedEdge, pageTabs, favoriteSeal, tropes, reflection, seriesName, seriesNumber: seriesNumber ? Number(seriesNumber) : null, seriesTotal: seriesTotal ? Number(seriesTotal) : null, dnfPage: dnfPage ? Number(dnfPage) : null, dnfReason });
+          await patch({ status, rating: rating || null, notes, owned, loved, sprayedEdge, sprayedEdgeColor, editionTag, pageTabs, favoriteSeal, tropes, reflection, seriesName, seriesNumber: seriesNumber ? Number(seriesNumber) : null, seriesTotal: seriesTotal ? Number(seriesTotal) : null, dnfPage: dnfPage ? Number(dnfPage) : null, dnfReason });
           onClose();
         }}>Save</button>
         {showUnplace && (

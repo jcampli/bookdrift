@@ -10,8 +10,6 @@ export const WOOD_TEXTURES: Record<string, string> = {
 
 export const WALL_PLASTER = `${REALISTIC_BASE}/wall-plaster.webp`;
 export const FLOOR_HARDWOOD = `${REALISTIC_BASE}/floor-hardwood.webp`;
-export const BOOK_LINEN = `${REALISTIC_BASE}/book-linen.webp`;
-
 export type RealisticCutout = {
   src: string;
   width: number;
@@ -45,16 +43,6 @@ export function woodTexture(style: string): string | null {
 
 export function realisticCutout(id: string): RealisticCutout | null {
   return CUTOUTS[id] ?? null;
-}
-
-export function lightingTint(lighting: string): string {
-  if (lighting === "night" || lighting === "evening") {
-    return "brightness(0.86) saturate(0.9) drop-shadow(3px 6px 4px rgba(0,0,0,0.58))";
-  }
-  if (lighting === "golden") {
-    return "sepia(0.18) saturate(1.1) brightness(1.02) drop-shadow(3px 5px 3px rgba(90,42,12,0.42))";
-  }
-  return "drop-shadow(2px 4px 2px rgba(40,24,12,0.36))";
 }
 
 export function contactShadow(lighting: string): string {

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import { readAuthCache, writeAuthCache } from "./shelf-cache";
 
 const LINKS = [
   { href: "/", label: "Shelf", icon: "shelf" },
@@ -57,15 +58,23 @@ function NavIcon({ name }: { name: (typeof LINKS)[number]["icon"] }) {
 export function AppChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(() => readAuthCache());
 
   useEffect(() => {
     api<{ user: { username: string } | null }>("/api/auth/me")
       .then((data) => {
-        if (!data.user) router.replace("/login");
-        else setReady(true);
+        if (!data.user) {
+          writeAuthCache(false);
+          router.replace("/login");
+        } else {
+          writeAuthCache(true);
+          setReady(true);
+        }
       })
-      .catch(() => router.replace("/login"));
+      .catch(() => {
+        writeAuthCache(false);
+        router.replace("/login");
+      });
   }, [router]);
 
   if (!ready) {

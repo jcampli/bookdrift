@@ -1,4 +1,4 @@
-const CACHE = "bookdrift-shell-v3";
+const CACHE = "bookdrift-shell-v4";
 const SHELL = ["/", "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png", "/audio/rain.m4a", "/audio/fire.m4a", "/audio/cafe.m4a", "/audio/thunder.m4a"];
 
 self.addEventListener("install", (event) => {
@@ -16,6 +16,16 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.pathname.startsWith("/api/")) return;
+  if (url.pathname.startsWith("/realistic/")) {
+    event.respondWith(
+      caches.match(request).then((cached) => cached || fetch(request).then((response) => {
+        const copy = response.clone();
+        caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => undefined);
+        return response;
+      })),
+    );
+    return;
+  }
   event.respondWith(
     fetch(request)
       .then((response) => {

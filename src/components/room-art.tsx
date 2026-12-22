@@ -1,6 +1,6 @@
 "use client";
 
-import type { PointerEvent as ReactPointerEvent } from "react";
+import { memo, type PointerEvent as ReactPointerEvent } from "react";
 import {
   ART_DEFAULT,
   HANG_DEFAULT,
@@ -15,7 +15,7 @@ import {
   type DecorLayout,
 } from "@/lib/decor-layout";
 import { lightingMode } from "@/lib/room-types";
-import { BOOK_LINEN, FLOOR_HARDWOOD, WALL_PLASTER, realisticCutout, woodTexture } from "@/lib/realistic";
+import { FLOOR_HARDWOOD, WALL_PLASTER, realisticCutout, woodTexture } from "@/lib/realistic";
 import { RealisticCutout, RealisticThumb } from "./realistic-art";
 
 type Ink = string;
@@ -108,9 +108,6 @@ function MaterialDefs({ uid }: { uid: string }) {
         <stop offset="0" stopColor="#e4d3b4" />
         <stop offset="1" stopColor="#c4ae8c" />
       </linearGradient>
-      <pattern id={`${uid}-weave`} width="6" height="6" patternUnits="userSpaceOnUse">
-        <path d="M0 3 H6 M3 0 V6" stroke="rgba(80,50,20,0.16)" strokeWidth="0.6" />
-      </pattern>
     </>
   );
 }
@@ -120,14 +117,8 @@ export function RoomDefs({ uid, shelf, shelfStyle = "oak" }: { uid: string; shel
   return (
     <defs>
       <filter id={`${uid}-wood`} x="-10%" y="-10%" width="120%" height="120%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.9 0.035" numOctaves="4" seed="7" result="noise" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.9 0.035" numOctaves="2" seed="7" result="noise" />
         <feColorMatrix in="noise" type="matrix" values="0 0 0 0 0.35  0 0 0 0 0.22  0 0 0 0 0.12  0 0 0 0.45 0" />
-      </filter>
-      <filter id={`${uid}-soft`} x="-40%" y="-40%" width="180%" height="180%">
-        <feGaussianBlur stdDeviation="2.4" />
-      </filter>
-      <filter id={`${uid}-ao`} x="-30%" y="-30%" width="160%" height="180%">
-        <feDropShadow dx="0" dy="3" stdDeviation="2.2" floodColor="#2a1c12" floodOpacity="0.38" />
       </filter>
       <linearGradient id={`${uid}-wall-wash`} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stopColor="#ffffff" stopOpacity="0.18" />
@@ -169,8 +160,9 @@ export function RoomDefs({ uid, shelf, shelfStyle = "oak" }: { uid: string; shel
       <pattern id={`${uid}-floor`} width="220" height="220" patternUnits="userSpaceOnUse">
         <image href={FLOOR_HARDWOOD} width="220" height="220" preserveAspectRatio="xMidYMid slice" />
       </pattern>
-      <pattern id={`${uid}-linen`} width="48" height="48" patternUnits="userSpaceOnUse">
-        <image href={BOOK_LINEN} width="48" height="48" preserveAspectRatio="xMidYMid slice" />
+      <pattern id={`${uid}-weave`} width="4" height="4" patternUnits="userSpaceOnUse">
+        <path d="M0 1 H4 M0 3 H4" stroke="rgba(255,255,255,0.10)" strokeWidth="0.6" />
+        <path d="M1 0 V4 M3 0 V4" stroke="rgba(40,24,12,0.08)" strokeWidth="0.5" />
       </pattern>
       {wood && (
         <>
@@ -182,13 +174,6 @@ export function RoomDefs({ uid, shelf, shelfStyle = "oak" }: { uid: string; shel
           </pattern>
         </>
       )}
-      <filter id={`${uid}-wood-back`} x="0" y="0" width="100%" height="100%">
-        <feComponentTransfer>
-          <feFuncR type="linear" slope="0.62" />
-          <feFuncG type="linear" slope="0.58" />
-          <feFuncB type="linear" slope="0.52" />
-        </feComponentTransfer>
-      </filter>
       <linearGradient id={`${uid}-bay-lip`} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stopColor="#000000" stopOpacity="0.42" />
         <stop offset="1" stopColor="#000000" stopOpacity="0" />
@@ -1119,7 +1104,7 @@ function hitBox(id: string, x: number, y: number, shelf: boolean) {
   return { x: x - 6, y: y - 34 * scale, w: 36 * scale, h: 38 * scale };
 }
 
-export function TrinketArt({
+export const TrinketArt = memo(function TrinketArt({
   uid,
   ids,
   lighting,
@@ -1201,7 +1186,7 @@ export function TrinketArt({
       })}
     </g>
   );
-}
+});
 
 export function ShelfCase({ uid, shelf, shelfStyle = "oak" }: { uid: string; shelf: { color: string; edge: string; grain: string; recess: string }; shelfStyle?: string }) {
   const wood = woodTexture(shelfStyle);
@@ -1229,7 +1214,8 @@ export function ShelfCase({ uid, shelf, shelfStyle = "oak" }: { uid: string; she
       <rect x="6" y="148" width="378" height="14" rx="2" fill={`url(#${uid}-woodtex)`} />
       <rect x="6" y="148" width="378" height="4" fill="rgba(255,236,200,0.28)" />
       <rect x="8" y="154" width="374" height="396" rx="4" fill={`url(#${uid}-woodtex)`} />
-      <rect x="16" y="166" width="358" height="372" fill={`url(#${uid}-woodtex-back)`} filter={`url(#${uid}-wood-back)`} />
+      <rect x="16" y="166" width="358" height="372" fill={`url(#${uid}-woodtex-back)`} />
+      <rect x="16" y="166" width="358" height="372" fill="rgba(18,10,6,0.38)" />
       <rect x="16" y="166" width="358" height="372" fill={`url(#${uid}-bay-side)`} />
       {[166, 286, 402, 526].map((y) => (
         <rect key={y} x="16" y={y} width="358" height="16" fill={`url(#${uid}-bay-lip)`} />
@@ -1250,7 +1236,7 @@ export function ShelfBoard({ uid, y, shelf, shelfStyle = "oak" }: { uid: string;
     return (
       <g>
         <rect x="18" y={y - 18} width="354" height="18" fill="#000" opacity="0.16" />
-        <rect x="14" y={y + 10} width="362" height="8" fill="rgba(20,12,8,0.28)" filter={`url(#${uid}-soft)`} />
+        <rect x="14" y={y + 10} width="362" height="8" fill="rgba(20,12,8,0.28)" />
         <rect x="12" y={y} width="366" height="12" rx="1.5" fill={`url(#${uid}-shelf-face)`} stroke={shelf.edge} />
         <rect x="12" y={y} width="366" height="12" filter={`url(#${uid}-wood)`} opacity="0.42" />
         <path d={`M18 ${y + 2.5} H370`} stroke="rgba(255,255,255,0.34)" strokeWidth="1.2" />
@@ -1265,7 +1251,7 @@ export function ShelfBoard({ uid, y, shelf, shelfStyle = "oak" }: { uid: string;
   return (
     <g>
       <rect x="16" y={y - 20} width="358" height="20" fill={`url(#${uid}-bay-lip)`} />
-      <rect x="14" y={y + 12} width="362" height="10" fill="rgba(20,12,8,0.34)" filter={`url(#${uid}-soft)`} />
+      <rect x="14" y={y + 12} width="362" height="10" fill="rgba(20,12,8,0.34)" />
       <rect x="12" y={y} width="366" height="14" rx="1.2" fill={`url(#${uid}-woodtex)`} />
       <rect x="12" y={y} width="366" height="3.2" fill="rgba(255,236,200,0.34)" />
       <rect x="12" y={y + 11} width="366" height="3.4" fill="rgba(40,22,10,0.38)" />

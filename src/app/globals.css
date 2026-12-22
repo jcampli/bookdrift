@@ -115,12 +115,10 @@ a { color: inherit; }
   grid-template-columns: repeat(5, 1fr);
   gap: 2px;
   padding: 6px 6px;
-  background: rgba(255, 253, 249, 0.98);
+  background: #faf6ef;
   border: 1px solid rgba(230, 220, 203, 0.9);
   border-radius: 22px;
-  box-shadow: 0 10px 30px rgba(48, 36, 24, 0.1);
-  backdrop-filter: blur(18px) saturate(1.2);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  box-shadow: 0 8px 18px rgba(48, 36, 24, 0.08);
   z-index: 30;
 }
 
@@ -290,6 +288,8 @@ a { color: inherit; }
 
 .drag-ghost {
   position: fixed;
+  left: 0;
+  top: 0;
   width: 28px;
   height: 68px;
   background: #1f1a17;
@@ -297,6 +297,10 @@ a { color: inherit; }
   border-radius: 3px;
   pointer-events: none;
   z-index: 50;
+}
+
+.room-stage.dragging .drag-ghost {
+  will-change: transform;
 }
 
 .badge {
@@ -425,7 +429,7 @@ a { color: inherit; }
   z-index: 35;
 }
 
-.spoiler-note { filter: blur(6px); user-select: none; }
+.spoiler-note { color: transparent; background: #e7e0d4; border-radius: 6px; user-select: none; }
 .plus-hero { background: linear-gradient(180deg, #f7efe2, #fbf8f3); }
 .half-stars { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
 .book-preview { display: flex; gap: 12px; align-items: center; margin: 8px 0 14px; }
@@ -801,7 +805,7 @@ a { color: inherit; }
     border: 0;
     border-right: 1px solid var(--line);
     box-shadow: none;
-    background: rgba(250, 247, 242, 0.92);
+    background: #faf6ef;
     padding-top: calc(24px + env(safe-area-inset-top));
     padding-bottom: calc(8px + env(safe-area-inset-bottom));
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppChrome } from "./AppChrome";
 import { BookDetailSheet } from "./BookDetailSheet";
 import { RoomScene } from "./RoomScene";
@@ -21,20 +21,40 @@ import { SeriesPanel } from "./SeriesPanel";
 import { ReadingBingo } from "./ReadingBingo";
 import Link from "next/link";
 import { haptic } from "@/lib/native";
+import { readShelfCache, writeShelfCache, type ShelfPayload } from "./shelf-cache";
 
 type TrinketState = { id: string; name: string; unlocked: boolean; unlock?: string; core: boolean };
 
+function applyRoomPatch(room: RoomView, patch: Record<string, unknown>): RoomView {
+  return {
+    ...room,
+    ...(typeof patch.name === "string" ? { name: patch.name } : {}),
+    ...(typeof patch.wall === "string" ? { wall: patch.wall } : {}),
+    ...(typeof patch.windowView === "string" ? { windowView: patch.windowView } : {}),
+    ...(typeof patch.lighting === "string" ? { lighting: patch.lighting } : {}),
+    ...(typeof patch.shelfStyle === "string" ? { shelfStyle: patch.shelfStyle } : {}),
+    ...(typeof patch.rug === "string" ? { rug: patch.rug } : {}),
+    ...(typeof patch.lamp === "string" ? { lamp: patch.lamp } : {}),
+    ...(typeof patch.plants === "string" ? { plants: patch.plants } : {}),
+    ...(typeof patch.art === "string" ? { art: patch.art } : {}),
+    ...(typeof patch.templateId === "string" ? { templateId: patch.templateId } : {}),
+    ...(Array.isArray(patch.trinkets) ? { trinkets: patch.trinkets.filter((id): id is string => typeof id === "string") } : {}),
+    ...(patch.decorLayout && typeof patch.decorLayout === "object" ? { decorLayout: patch.decorLayout as DecorLayout } : {}),
+  };
+}
+
 export function RoomPage() {
-  const [rooms, setRooms] = useState<RoomView[]>([]);
-  const [books, setBooks] = useState<BookView[]>([]);
-  const [trinkets, setTrinkets] = useState<TrinketState[]>([]);
-  const [roomId, setRoomId] = useState<string | null>(null);
+  const cached = readShelfCache();
+  const [rooms, setRooms] = useState<RoomView[]>(cached?.rooms ?? []);
+  const [books, setBooks] = useState<BookView[]>(cached?.books ?? []);
+  const [trinkets, setTrinkets] = useState<TrinketState[]>(cached?.trinkets ?? []);
+  const [roomId, setRoomId] = useState<string | null>(cached?.rooms[0]?.id ?? null);
   const [moveMode, setMoveMode] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedDecorId, setSelectedDecorId] = useState<string | null>(null);
   const selectedRef = useRef<string | null>(null);
   const [panel, setPanel] = useState<"none" | "decor" | "unplaced" | "book" | "trinkets" | "new" | "share" | "add" | "shop" | "plus" | "series" | "rename" | "more" | "bingo">("none");
-  const [billing, setBilling] = useState<BillingState | null>(null);
+  const [billing, setBilling] = useState<BillingState | null>((cached?.billing as BillingState | null) ?? null);
   const [roomName, setRoomName] = useState("");
   const [renameValue, setRenameValue] = useState("");
   const [templateId, setTemplateId] = useState(TEMPLATES[0].id);
@@ -44,18 +64,19 @@ export function RoomPage() {
   const [shelfFilter, setShelfFilter] = useState<"owned" | "loved">("owned");
   const [error, setError] = useState("");
 
-  async function reload() {
-    const data = await api<{ rooms: RoomView[]; books: BookView[]; trinkets: TrinketState[]; billing: BillingState }>("/api/rooms");
+  const reload = useCallback(async () => {
+    const data = await api<ShelfPayload & { billing: BillingState }>("/api/rooms");
+    writeShelfCache(data);
     setRooms(data.rooms);
     setBooks(data.books);
     setTrinkets(data.trinkets);
     setBilling(data.billing);
     setRoomId((current) => current && data.rooms.some((room) => room.id === current) ? current : data.rooms[0]?.id ?? null);
-  }
+  }, []);
 
   useEffect(() => {
     reload().catch((err: Error) => setError(err.message));
-  }, []);
+  }, [reload]);
 
   const room = rooms.find((item) => item.id === roomId) ?? rooms[0];
   const shelfBooks = useMemo(() => {
@@ -77,42 +98,86 @@ export function RoomPage() {
   }, [books, query]);
   const unplacedCount = books.filter((book) => (book.owned || book.loved) && !book.placement).length;
 
-  function selectBook(id: string | null) {
+  const selectBook = useCallback((id: string | null) => {
     selectedRef.current = id;
     setSelectedId(id);
     if (id) setSelectedDecorId(null);
-  }
+  }, []);
 
-  function selectDecor(id: string | null) {
+  const selectDecor = useCallback((id: string | null) => {
     setSelectedDecorId(id);
     if (id) selectBook(null);
-  }
+  }, [selectBook]);
 
-  async function drop(shelfId: string, slotIndex: number) {
+  const drop = useCallback(async (shelfId: string, slotIndex: number) => {
     const itemId = selectedRef.current;
-    if (!itemId) return;
-    await api("/api/placements", { method: "POST", body: JSON.stringify({ itemId, shelfId, slotIndex }) });
+    if (!itemId || !room) return;
+    const faceOut = room.shelves.find((shelf) => shelf.id === shelfId)?.kind === "ledge";
+    setBooks((current) => current.map((book) => {
+      if (book.itemId === itemId) {
+        return { ...book, placement: { shelfId, slotIndex, faceOut, stacked: false, stackIds: [], roomId: room.id } };
+      }
+      if (book.placement?.shelfId === shelfId && book.placement.slotIndex === slotIndex) {
+        return { ...book, placement: null };
+      }
+      return book;
+    }));
     selectBook(null);
-    await reload();
-  }
-
-  async function patchRoom(patch: Record<string, unknown>) {
-    if (!room) return;
-    const data = await api<{ rooms: RoomView[] }>(`/api/rooms/${room.id}`, { method: "PATCH", body: JSON.stringify(patch) });
-    setRooms(data.rooms);
-  }
-
-  async function moveDecor(id: string, pos: DecorPos) {
-    if (!room) return;
-    const next: DecorLayout = { ...(room.decorLayout ?? {}), [id]: pos };
-    setRooms((current) => current.map((item) => item.id === room.id ? { ...item, decorLayout: next } : item));
     try {
-      await patchRoom({ decorLayout: next });
+      await api("/api/placements", { method: "POST", body: JSON.stringify({ itemId, shelfId, slotIndex, faceOut }) });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not place that book.");
+      await reload();
+    }
+  }, [reload, room, selectBook]);
+
+  const patchRoom = useCallback(async (patch: Record<string, unknown>) => {
+    if (!room) return;
+    setRooms((current) => current.map((item) => item.id === room.id ? applyRoomPatch(item, patch) : item));
+    try {
+      const data = await api<{ rooms: RoomView[] }>(`/api/rooms/${room.id}`, { method: "PATCH", body: JSON.stringify(patch) });
+      setRooms(data.rooms);
+      const cachedShelf = readShelfCache();
+      if (cachedShelf) writeShelfCache({ ...cachedShelf, rooms: data.rooms });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save that change.");
+      await reload();
+    }
+  }, [reload, room]);
+
+  const moveDecor = useCallback(async (id: string, pos: DecorPos) => {
+    if (!room) return;
+    let next: DecorLayout = { ...(room.decorLayout ?? {}), [id]: pos };
+    setRooms((current) => current.map((item) => {
+      if (item.id !== room.id) return item;
+      next = { ...(item.decorLayout ?? {}), [id]: pos };
+      return { ...item, decorLayout: next };
+    }));
+    try {
+      await api(`/api/rooms/${room.id}`, { method: "PATCH", body: JSON.stringify({ decorLayout: next }) });
+      const cachedShelf = readShelfCache();
+      if (cachedShelf) {
+        writeShelfCache({
+          ...cachedShelf,
+          rooms: cachedShelf.rooms.map((item) => item.id === room.id ? { ...item, decorLayout: next } : item),
+        });
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save that decor position.");
       await reload();
     }
-  }
+  }, [reload, room]);
+
+  const onSelectBook = useCallback((book: BookView) => selectBook(book.itemId), [selectBook]);
+  const onDropSlot = useCallback((shelfId: string, slotIndex: number) => {
+    if (!selectedRef.current) return;
+    void drop(shelfId, slotIndex);
+  }, [drop]);
+  const onBookTap = useCallback((book: BookView) => {
+    void haptic("light");
+    setActiveBook(book);
+    setPanel("book");
+  }, []);
 
   return (
     <AppChrome>
@@ -149,18 +214,11 @@ export function RoomPage() {
             moveMode={moveMode}
             selectedId={selectedId}
             selectedDecorId={selectedDecorId}
-            onSelectBook={(book) => selectBook(book.itemId)}
+            onSelectBook={onSelectBook}
             onSelectDecor={selectDecor}
             onMoveDecor={moveDecor}
-            onDropSlot={async (shelfId, slotIndex) => {
-              if (!selectedId) return;
-              await drop(shelfId, slotIndex);
-            }}
-            onBookTap={(book) => {
-              void haptic("light");
-              setActiveBook(book);
-              setPanel("book");
-            }}
+            onDropSlot={onDropSlot}
+            onBookTap={onBookTap}
           />
         )}
 
@@ -270,7 +328,7 @@ export function RoomPage() {
                 setMoveMode(true);
                 setPanel("none");
               }}>
-                {book.coverUrl && <img src={book.coverUrl} alt="" width={36} height={54} style={{ objectFit: "cover" }} />}
+                {book.coverUrl && <img src={book.coverUrl} alt="" width={36} height={54} decoding="async" style={{ objectFit: "cover" }} />}
                 <span><strong className="serif">{book.title}</strong><br /><span className="muted">{book.authors.join(", ")}</span></span>
               </button>
             ))}

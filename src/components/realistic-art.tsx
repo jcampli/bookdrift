@@ -1,8 +1,9 @@
 "use client";
 
-import { contactShadow, lightingTint, realisticCutout } from "@/lib/realistic";
+import { memo } from "react";
+import { contactShadow, realisticCutout } from "@/lib/realistic";
 
-export function RealisticImg({
+export const RealisticImg = memo(function RealisticImg({
   src,
   x,
   y,
@@ -19,7 +20,6 @@ export function RealisticImg({
   lighting: string;
   shadow?: boolean;
 }) {
-  const pad = 12;
   return (
     <g>
       {shadow && (
@@ -31,23 +31,23 @@ export function RealisticImg({
           fill={contactShadow(lighting)}
         />
       )}
-      <foreignObject x={x - pad} y={y - pad} width={width + pad * 2} height={height + pad * 2} pointerEvents="none">
+      <foreignObject x={x} y={y} width={width} height={height} pointerEvents="none">
         <div
           // foreignObject needs an XHTML root so the photo stays aligned with the SVG room.
           {...{ xmlns: "http://www.w3.org/1999/xhtml" }}
-          style={{ width: "100%", height: "100%", pointerEvents: "none", padding: pad, boxSizing: "border-box" }}
+          style={{ width: "100%", height: "100%", pointerEvents: "none" }}
         >
           <img
             src={src}
             alt=""
             draggable={false}
+            decoding="async"
             style={{
               width: "100%",
               height: "100%",
               objectFit: "contain",
               objectPosition: "center bottom",
               pointerEvents: "none",
-              filter: lightingTint(lighting),
               userSelect: "none",
             }}
           />
@@ -55,9 +55,9 @@ export function RealisticImg({
       </foreignObject>
     </g>
   );
-}
+});
 
-export function RealisticCutout({
+export const RealisticCutout = memo(function RealisticCutout({
   id,
   x,
   y,
@@ -89,14 +89,14 @@ export function RealisticCutout({
       shadow={shadow}
     />
   );
-}
+});
 
-export function RealisticThumb({ id }: { id: string }) {
+export const RealisticThumb = memo(function RealisticThumb({ id }: { id: string }) {
   const cutout = realisticCutout(id);
   if (!cutout) return null;
   return (
     <div className="decor-thumb-photo">
-      <img src={cutout.src} alt="" draggable={false} />
+      <img src={cutout.src} alt="" draggable={false} decoding="async" />
     </div>
   );
-}
+});

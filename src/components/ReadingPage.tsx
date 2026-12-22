@@ -41,7 +41,7 @@ export function ReadingPage() {
         {reading.map((book) => (
           <article key={book.itemId} className="card reading-card">
             <button className="reading-cover" onClick={() => setActive(book)}>
-              {book.coverUrl ? <img src={book.coverUrl} alt="" /> : <span style={{ background: book.palette[0] }} />}
+              {book.coverUrl ? <img src={book.coverUrl} alt="" decoding="async" /> : <span style={{ background: book.palette[0] }} />}
             </button>
             <div className="reading-body">
               <button className="reading-title" onClick={() => setActive(book)}>
@@ -56,19 +56,34 @@ export function ReadingPage() {
               <ProgressEditor
                 book={book}
                 onSave={async (patch) => {
-                  await api(`/api/library/${book.itemId}`, { method: "PATCH", body: JSON.stringify(patch) });
-                  await reload();
+                  setBooks((current) => current.map((item) => item.itemId === book.itemId ? { ...item, ...patch } : item));
+                  try {
+                    await api(`/api/library/${book.itemId}`, { method: "PATCH", body: JSON.stringify(patch) });
+                  } catch (error) {
+                    setMessage(error instanceof Error ? error.message : "Could not save progress.");
+                    await reload();
+                  }
                 }}
               />
               {book.progressPercent >= 100 && (
                 <div className="finish-callout">
                   <button className="btn" onClick={async () => {
-                    await api(`/api/library/${book.itemId}`, { method: "PATCH", body: JSON.stringify({ status: "finished", owned: true }) });
-                    await reload();
+                    setBooks((current) => current.map((item) => item.itemId === book.itemId ? { ...item, status: "finished", owned: true } : item));
+                    try {
+                      await api(`/api/library/${book.itemId}`, { method: "PATCH", body: JSON.stringify({ status: "finished", owned: true }) });
+                    } catch (error) {
+                      setMessage(error instanceof Error ? error.message : "Could not mark that finished.");
+                      await reload();
+                    }
                   }}>Mark finished</button>
                   <button className="chip" onClick={async () => {
-                    await api(`/api/library/${book.itemId}`, { method: "PATCH", body: JSON.stringify({ status: "finished", owned: true, loved: true }) });
-                    await reload();
+                    setBooks((current) => current.map((item) => item.itemId === book.itemId ? { ...item, status: "finished", owned: true, loved: true } : item));
+                    try {
+                      await api(`/api/library/${book.itemId}`, { method: "PATCH", body: JSON.stringify({ status: "finished", owned: true, loved: true }) });
+                    } catch (error) {
+                      setMessage(error instanceof Error ? error.message : "Could not mark that finished.");
+                      await reload();
+                    }
                   }}>Finished and loved</button>
                 </div>
               )}

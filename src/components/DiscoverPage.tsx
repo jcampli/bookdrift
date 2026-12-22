@@ -22,6 +22,12 @@ export function DiscoverPage() {
     api<DiscoverData>("/api/discover").then(setData).catch((error: Error) => setMessage(error.message));
   }, []);
 
+  useEffect(() => {
+    if (!message) return;
+    const timer = window.setTimeout(() => setMessage(""), 3200);
+    return () => window.clearTimeout(timer);
+  }, [message]);
+
   async function add(workId: string, title: string) {
     await api("/api/library", { method: "POST", body: JSON.stringify({ workId, status: "want_to_read" }) });
     setMessage(`Added ${title} to your TBR.`);

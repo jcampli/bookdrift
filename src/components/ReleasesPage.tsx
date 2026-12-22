@@ -128,21 +128,27 @@ function weekLabel(date: string): string {
 }
 
 function MonthGrid({ releases }: { releases: Release[] }) {
-  const first = releases[0]?.effectiveDate ?? new Date().toISOString().slice(0, 10);
-  const year = Number(first.slice(0, 4));
-  const month = Number(first.slice(5, 7));
+  const months = [...new Set(releases.map((release) => release.effectiveDate.slice(0, 7)))].sort();
+  const [index, setIndex] = useState(0);
+  const key = months[Math.min(index, Math.max(months.length - 1, 0))] ?? new Date().toISOString().slice(0, 7);
+  const year = Number(key.slice(0, 4));
+  const month = Number(key.slice(5, 7));
   const start = new Date(Date.UTC(year, month - 1, 1));
   const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const pad = start.getUTCDay();
-  const marked = new Set(releases.filter((release) => release.effectiveDate.startsWith(first.slice(0, 7))).map((release) => Number(release.effectiveDate.slice(8, 10))));
+  const marked = new Set(releases.filter((release) => release.effectiveDate.startsWith(key)).map((release) => Number(release.effectiveDate.slice(8, 10))));
   return (
     <div className="card" style={{ padding: 12, marginTop: 12 }}>
-      <strong className="serif">{start.toLocaleString("en", { month: "long", year: "numeric", timeZone: "UTC" })}</strong>
+      <div className="sheet-head">
+        <button className="chip" disabled={index <= 0} onClick={() => setIndex((value) => Math.max(0, value - 1))}>Previous</button>
+        <strong className="serif">{start.toLocaleString("en", { month: "long", year: "numeric", timeZone: "UTC" })}</strong>
+        <button className="chip" disabled={index >= months.length - 1} onClick={() => setIndex((value) => Math.min(months.length - 1, value + 1))}>Next</button>
+      </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 4, marginTop: 8, textAlign: "center" }}>
-        {["S", "M", "T", "W", "T", "F", "S"].map((day, index) => <span key={`${day}-${index}`} className="muted">{day}</span>)}
-        {Array.from({ length: pad }).map((_, index) => <span key={`pad-${index}`} />)}
-        {Array.from({ length: days }).map((_, index) => {
-          const day = index + 1;
+        {["S", "M", "T", "W", "T", "F", "S"].map((day, dayIndex) => <span key={`${day}-${dayIndex}`} className="muted">{day}</span>)}
+        {Array.from({ length: pad }).map((_, padIndex) => <span key={`pad-${padIndex}`} />)}
+        {Array.from({ length: days }).map((_, dayIndex) => {
+          const day = dayIndex + 1;
           return <span key={day} className={marked.has(day) ? "badge" : ""} style={{ minHeight: 28, display: "grid", placeItems: "center" }}>{day}</span>;
         })}
       </div>

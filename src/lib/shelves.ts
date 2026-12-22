@@ -1,0 +1,250 @@
+import { asInt, newId, nowIso, parseJson, query, queryOne } from "./db";
+import { refreshUnlocks } from "./milestones";
+import { templateById, TRINKETS } from "./rooms";
+
+export type ShelfView = {
+  id: string;
+  name: string;
+  kind: string;
+  slotCount: number;
+  sortOrder: number;
+};
+
+export type RoomView = {
+  id: string;
+  name: string;
+  templateId: string;
+  wall: string;
+  windowView: string;
+  lighting: string;
+  shelfStyle: string;
+  rug: string;
+  lamp: string;
+  plants: string;
+  art: string;
+  trinkets: string[];
+  shelves: ShelfView[];
+};
+
+export async function createRoomFromTemplate(userId: string, name: string, templateId: string): Promise<string> {
+  const template = templateById(templateId);
+  const roomId = newId();
+  const count = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM rooms WHERE user_id = ?", [userId]);
+  await query(
+    `INSERT INTO rooms (id, user_id, name, template_id, wall, window_view, lighting, shelf_style, rug, lamp, plants, art, trinkets, sort_order, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)`,
+    [
+      roomId,
+      userId,
+      name.slice(0, 40),
+      template.id,
+      template.wall,
+      template.windowView,
+      template.lighting,
+      template.shelfStyle,
+      template.rug,
+      template.lamp,
+      template.plants,
+      template.art,
+      asInt(count?.n),
+      nowIso(),
+    ],
+  );
+  const shelves = [
+    { name: "Display ledge", kind: "ledge", slots: 4 },
+    { name: "Upper row", kind: "row", slots: 8 },
+    { name: "Lower row", kind: "row", slots: 8 },
+  ];
+  for (const [index, shelf] of shelves.entries()) {
+    await query(
+      "INSERT INTO shelves (id, room_id, name, kind, slot_count, sort_order) VALUES (?, ?, ?, ?, ?, ?)",
+      [newId(), roomId, shelf.name, shelf.kind, shelf.slots, index],
+    );
+  }
+  return roomId;
+}
+
+export async function listRooms(userId: string): Promise<RoomView[]> {
+  const rooms = await query<{
+    id: string;
+    name: string;
+    template_id: string;
+    wall: string;
+    window_view: string;
+    lighting: string;
+    shelf_style: string;
+    rug: string;
+    lamp: string;
+    plants: string;
+    art: string;
+    trinkets: string;
+  }>("SELECT * FROM rooms WHERE user_id = ? ORDER BY sort_order, created_at", [userId]);
+
+  const result: RoomView[] = [];
+  for (const room of rooms) {
+    const shelves = await query<{ id: string; name: string; kind: string; slot_count: number; sort_order: number }>(
+      "SELECT id, name, kind, slot_count, sort_order FROM shelves WHERE room_id = ? ORDER BY sort_order",
+      [room.id],
+    );
+    result.push({
+      id: room.id,
+      name: room.name,
+      templateId: room.template_id,
+      wall: room.wall,
+      windowView: room.window_view,
+      lighting: room.lighting,
+      shelfStyle: room.shelf_style,
+      rug: room.rug,
+      lamp: room.lamp,
+      plants: room.plants,
+      art: room.art,
+      trinkets: parseJson<string[]>(room.trinkets, []),
+      shelves: shelves.map((shelf) => ({
+        id: shelf.id,
+        name: shelf.name,
+        kind: shelf.kind,
+        slotCount: asInt(shelf.slot_count),
+        sortOrder: asInt(shelf.sort_order),
+      })),
+    });
+  }
+  return result;
+}
+
+export async function updateRoom(userId: string, roomId: string, patch: Record<string, string | string[]>): Promise<void> {
+  const room = await queryOne<{ id: string }>("SELECT id FROM rooms WHERE id = ? AND user_id = ?", [roomId, userId]);
+  if (!room) {
+    const error = new Error("Room not found");
+    (error as Error & { status: number }).status = 404;
+    throw error;
+  }
+  const fields: Record<string, string> = {
+    name: "name",
+    wall: "wall",
+    windowView: "window_view",
+    lighting: "lighting",
+    shelfStyle: "shelf_style",
+    rug: "rug",
+    lamp: "lamp",
+    plants: "plants",
+    art: "art",
+    templateId: "template_id",
+  };
+  for (const [key, column] of Object.entries(fields)) {
+    const value = patch[key];
+    if (typeof value === "string") {
+      await query(`UPDATE rooms SET ${column} = ? WHERE id = ? AND user_id = ?`, [value.slice(0, 40), roomId, userId]);
+    }
+  }
+  if (Array.isArray(patch.trinkets)) {
+    const unlocked = await query<{ trinket_id: string }>("SELECT trinket_id FROM unlocks WHERE user_id = ?", [userId]);
+    const allowed = new Set([...TRINKETS.filter((item) => item.core).map((item) => item.id), ...unlocked.map((item) => item.trinket_id)]);
+    const next = patch.trinkets.filter((id) => allowed.has(id)).slice(0, 6);
+    await query("UPDATE rooms SET trinkets = ? WHERE id = ? AND user_id = ?", [JSON.stringify(next), roomId, userId]);
+  }
+}
+
+export async function placeBook(userId: string, itemId: string, shelfId: string, slotIndex: number, faceOut: boolean): Promise<void> {
+  const item = await queryOne<{ id: string }>("SELECT id FROM library_items WHERE id = ? AND user_id = ?", [itemId, userId]);
+  const shelf = await queryOne<{ id: string; slot_count: number; kind: string; room_id: string }>(
+    `SELECT shelves.id, shelves.slot_count, shelves.kind, shelves.room_id
+     FROM shelves JOIN rooms ON rooms.id = shelves.room_id
+     WHERE shelves.id = ? AND rooms.user_id = ?`,
+    [shelfId, userId],
+  );
+  if (!item || !shelf) {
+    const error = new Error("Cannot place that book");
+    (error as Error & { status: number }).status = 404;
+    throw error;
+  }
+  if (slotIndex < 0 || slotIndex >= asInt(shelf.slot_count)) {
+    const error = new Error("That slot is off the shelf");
+    (error as Error & { status: number }).status = 400;
+    throw error;
+  }
+  const occupant = await queryOne<{ id: string; library_item_id: string }>(
+    "SELECT id, library_item_id FROM placements WHERE shelf_id = ? AND slot_index = ?",
+    [shelfId, slotIndex],
+  );
+  const current = await queryOne<{ id: string; shelf_id: string; slot_index: number }>(
+    "SELECT id, shelf_id, slot_index FROM placements WHERE library_item_id = ?",
+    [itemId],
+  );
+
+  const face = faceOut || shelf.kind === "ledge" ? 1 : 0;
+  if (occupant && occupant.library_item_id !== itemId) {
+    if (current) {
+      await query("DELETE FROM placements WHERE id = ? OR id = ?", [current.id, occupant.id]);
+      await query(
+        "INSERT INTO placements (id, user_id, library_item_id, shelf_id, slot_index, face_out) VALUES (?, ?, ?, ?, ?, ?)",
+        [newId(), userId, itemId, shelfId, slotIndex, face],
+      );
+      await query(
+        "INSERT INTO placements (id, user_id, library_item_id, shelf_id, slot_index, face_out) VALUES (?, ?, ?, ?, ?, ?)",
+        [newId(), userId, occupant.library_item_id, current.shelf_id, current.slot_index, 0],
+      );
+    } else {
+      await query("DELETE FROM placements WHERE id = ?", [occupant.id]);
+      await query(
+        "INSERT INTO placements (id, user_id, library_item_id, shelf_id, slot_index, face_out) VALUES (?, ?, ?, ?, ?, ?)",
+        [newId(), userId, itemId, shelfId, slotIndex, face],
+      );
+    }
+  } else if (current) {
+    await query("UPDATE placements SET shelf_id = ?, slot_index = ?, face_out = ? WHERE id = ?", [
+      shelfId,
+      slotIndex,
+      faceOut || shelf.kind === "ledge" ? 1 : 0,
+      current.id,
+    ]);
+  } else {
+    await query(
+      "INSERT INTO placements (id, user_id, library_item_id, shelf_id, slot_index, face_out) VALUES (?, ?, ?, ?, ?, ?)",
+      [newId(), userId, itemId, shelfId, slotIndex, faceOut || shelf.kind === "ledge" ? 1 : 0],
+    );
+  }
+  await refreshUnlocks(userId);
+}
+
+export async function unplaceBook(userId: string, itemId: string): Promise<void> {
+  await query("DELETE FROM placements WHERE user_id = ? AND library_item_id = ?", [userId, itemId]);
+}
+
+export async function autoArrange(userId: string, roomId: string): Promise<number> {
+  const room = await queryOne<{ id: string }>("SELECT id FROM rooms WHERE id = ? AND user_id = ?", [roomId, userId]);
+  if (!room) {
+    const error = new Error("Room not found");
+    (error as Error & { status: number }).status = 404;
+    throw error;
+  }
+  const shelves = await query<{ id: string; kind: string; slot_count: number }>(
+    "SELECT id, kind, slot_count FROM shelves WHERE room_id = ? ORDER BY sort_order",
+    [roomId],
+  );
+  const unplaced = await query<{ id: string; rating: number | null }>(
+    `SELECT library_items.id, library_items.rating
+     FROM library_items
+     LEFT JOIN placements ON placements.library_item_id = library_items.id
+     WHERE library_items.user_id = ? AND placements.id IS NULL
+     ORDER BY COALESCE(library_items.rating, 0) DESC, library_items.created_at`,
+    [userId],
+  );
+  let placed = 0;
+  let cursor = 0;
+  for (const shelf of shelves) {
+    const taken = new Set(
+      (await query<{ slot_index: number }>("SELECT slot_index FROM placements WHERE shelf_id = ?", [shelf.id])).map((row) =>
+        asInt(row.slot_index),
+      ),
+    );
+    for (let slot = 0; slot < asInt(shelf.slot_count) && cursor < unplaced.length; slot += 1) {
+      if (taken.has(slot)) continue;
+      const book = unplaced[cursor];
+      cursor += 1;
+      if (!book) break;
+      await placeBook(userId, book.id, shelf.id, slot, shelf.kind === "ledge");
+      placed += 1;
+    }
+  }
+  return placed;
+}

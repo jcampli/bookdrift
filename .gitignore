@@ -1,0 +1,14 @@
+node_modules
+.next
+out
+data
+*.db
+*.db-journal
+.env
+.env.*
+!.env.example
+.tsbuildinfo
+tsconfig.tsbuildinfo
+.pglite
+.DS_Store
+npm-debug.log*

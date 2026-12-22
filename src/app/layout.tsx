@@ -1,0 +1,48 @@
+import type { Metadata, Viewport } from "next";
+import { Fraunces, Outfit } from "next/font/google";
+import "./globals.css";
+import { RegisterSW } from "@/components/RegisterSW";
+import { APP_NAME } from "@/lib/brand";
+
+const serif = Fraunces({ subsets: ["latin"], variable: "--font-serif" });
+const sans = Outfit({ subsets: ["latin"], variable: "--font-sans" });
+
+export const metadata: Metadata = {
+  title: APP_NAME,
+  description: "A gallery shelf for the books you keep, the releases you watch, and the rooms you arrange.",
+  applicationName: APP_NAME,
+  manifest: "/manifest.json",
+  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "default" },
+  icons: { icon: "/icons/icon-192.png", apple: "/icons/icon-192.png" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#f4f0e8",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
+export const dynamic = "force-dynamic";
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <head>
+        <meta property="og:title" content="Bookdrift" />
+        <meta property="og:description" content="A gallery shelf for the books you keep, the releases you watch, and the rooms you arrange." />
+        <meta property="og:image" content="/og.jpg" />
+        <meta property="og:image:type" content="image/jpeg" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="mobile-web-app-capable" content="yes" />
+      </head>
+      <body className={`${serif.variable} ${sans.variable}`}>
+        {children}
+        <RegisterSW />
+      </body>
+    </html>
+  );
+}

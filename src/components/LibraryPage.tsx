@@ -1,0 +1,178 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { AppChrome } from "./AppChrome";
+import { api } from "./api";
+import type { BookView } from "@/lib/library";
+
+type Hit = {
+  title: string;
+  authors: string[];
+  year: number | null;
+  isbn13: string | null;
+  coverUrl: string;
+  pageCount: number | null;
+  publisher: string;
+  subjects: string[];
+  description: string;
+  olKey: string | null;
+  source: string;
+};
+
+export function LibraryPage() {
+  const [books, setBooks] = useState<BookView[]>([]);
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState<Hit[]>([]);
+  const [message, setMessage] = useState("");
+  const [scanner, setScanner] = useState(false);
+  const [isbn, setIsbn] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function reload() {
+    const data = await api<{ books: BookView[] }>("/api/library");
+    setBooks(data.books);
+  }
+
+  useEffect(() => {
+    reload().catch((error: Error) => setMessage(error.message));
+  }, []);
+
+  async function search() {
+    const data = await api<{ hits: Hit[] }>(`/api/search?q=${encodeURIComponent(q)}`);
+    setHits(data.hits);
+  }
+
+  async function addHit(hit: Hit) {
+    await api("/api/library", { method: "POST", body: JSON.stringify({ hit, status: "want_to_read" }) });
+    setMessage(`Added ${hit.title} to your unplaced library.`);
+    await reload();
+  }
+
+  async function lookup() {
+    const data = await api<{ hit: Hit }>(`/api/isbn?isbn=${encodeURIComponent(isbn)}`);
+    setHits([data.hit]);
+    setScanner(false);
+  }
+
+  return (
+    <AppChrome>
+      <h1 className="serif" style={{ fontWeight: 500 }}>Library</h1>
+      <div style={{ display: "flex", gap: 8 }}>
+        <input className="field" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search Open Library and Google Books" onKeyDown={(event) => event.key === "Enter" && search()} />
+        <button className="btn" onClick={search}>Search</button>
+      </div>
+      <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+        <button className="chip" onClick={() => setScanner(true)}>Scan ISBN</button>
+        <button className="chip" onClick={() => fileRef.current?.click()}>Import CSV</button>
+        <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={async (event) => {
+          const file = event.target.files?.[0];
+          if (!file) return;
+          const form = new FormData();
+          form.set("file", file);
+          const data = await api<{ imported: number; format: string }>("/api/import", { method: "POST", body: form });
+          setMessage(`Imported ${data.imported} books from ${data.format}.`);
+          await reload();
+        }} />
+      </div>
+      {message && <p className="muted">{message}</p>}
+
+      {hits.length > 0 && (
+        <section style={{ marginTop: 16 }}>
+          <h2 className="serif">Results</h2>
+          <div style={{ display: "grid", gap: 8 }}>
+            {hits.map((hit) => (
+              <div key={`${hit.title}-${hit.isbn13}`} className="card" style={{ display: "flex", gap: 10, padding: 10 }}>
+                {hit.coverUrl && <img src={hit.coverUrl} alt="" width={42} height={64} style={{ objectFit: "cover" }} />}
+                <div style={{ flex: 1 }}>
+                  <strong className="serif">{hit.title}</strong>
+                  <div className="muted">{hit.authors.join(", ")}</div>
+                </div>
+                <button className="btn" onClick={() => addHit(hit)}>Add</button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section style={{ marginTop: 18, display: "grid", gap: 8 }}>
+        {books.map((book) => (
+          <div key={book.itemId} className="card" style={{ display: "flex", gap: 10, padding: 10 }}>
+            {book.coverUrl && <img src={book.coverUrl} alt="" width={42} height={64} style={{ objectFit: "cover" }} />}
+            <div>
+              <strong className="serif">{book.title}</strong>
+              <div className="muted">{book.authors.join(", ")} · {book.status.replaceAll("_", " ")}{book.rating ? ` · ${book.rating}★` : ""}</div>
+              <div className="muted">{book.placement ? "On a shelf" : "Unplaced"}</div>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      {scanner && <Scanner isbn={isbn} setIsbn={setIsbn} onLookup={lookup} onClose={() => setScanner(false)} onFound={(value) => { setIsbn(value); }} />}
+    </AppChrome>
+  );
+}
+
+function Scanner({ isbn, setIsbn, onLookup, onClose, onFound }: { isbn: string; setIsbn: (value: string) => void; onLookup: () => void; onClose: () => void; onFound: (value: string) => void }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [status, setStatus] = useState("Point the camera at an ISBN barcode.");
+
+  useEffect(() => {
+    let stream: MediaStream | null = null;
+    let timer: number | null = null;
+    let stopped = false;
+
+    async function start() {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play();
+        }
+        const Detector = (window as unknown as { BarcodeDetector?: new (options: { formats: string[] }) => { detect: (source: HTMLVideoElement) => Promise<{ rawValue: string }[]> } }).BarcodeDetector;
+        if (Detector && videoRef.current) {
+          const detector = new Detector({ formats: ["ean_13", "ean_8", "upc_a"] });
+          timer = window.setInterval(async () => {
+            if (!videoRef.current || stopped) return;
+            const codes = await detector.detect(videoRef.current).catch(() => []);
+            if (codes[0]?.rawValue) {
+              onFound(codes[0].rawValue);
+              setStatus(`Found ${codes[0].rawValue}`);
+            }
+          }, 500);
+          return;
+        }
+        const { Html5Qrcode } = await import("html5-qrcode");
+        const scanner = new Html5Qrcode("bookdrift-scanner");
+        await scanner.start({ facingMode: "environment" }, { fps: 8, qrbox: 220 }, (text) => {
+          onFound(text);
+          setStatus(`Found ${text}`);
+        }, () => undefined);
+        (window as unknown as { bookdriftScanner?: { stop: () => Promise<void> } }).bookdriftScanner = scanner;
+      } catch {
+        setStatus("Camera unavailable. Type the ISBN instead.");
+      }
+    }
+    start();
+    return () => {
+      stopped = true;
+      if (timer) window.clearInterval(timer);
+      stream?.getTracks().forEach((track) => track.stop());
+      const scanner = (window as unknown as { bookdriftScanner?: { stop: () => Promise<void> } }).bookdriftScanner;
+      scanner?.stop().catch(() => undefined);
+    };
+  }, [onFound]);
+
+  return (
+    <>
+      <div className="backdrop" onClick={onClose} />
+      <div className="sheet">
+        <h2 className="serif">Scan a barcode</h2>
+        <p className="muted">{status}</p>
+        <video ref={videoRef} playsInline muted style={{ width: "100%", borderRadius: 12, background: "#111", minHeight: 180 }} />
+        <div id="bookdrift-scanner" />
+        <input className="field" style={{ marginTop: 10 }} value={isbn} onChange={(event) => setIsbn(event.target.value)} placeholder="Or type an ISBN" />
+        <button className="btn" style={{ marginTop: 10 }} onClick={onLookup}>Look up ISBN</button>
+      </div>
+    </>
+  );
+}

@@ -1,0 +1,16 @@
+services:
+  bookdrift:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      SQLITE_PATH: /data/bookdrift.db
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      SMTP_URL: ${SMTP_URL:-}
+    volumes:
+      - bookdrift-data:/data
+    restart: unless-stopped
+
+volumes:
+  bookdrift-data:

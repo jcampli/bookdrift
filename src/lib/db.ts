@@ -1,0 +1,177 @@
+import { mkdirSync, readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+import Database from "better-sqlite3";
+import pg from "pg";
+
+type Row = Record<string, unknown>;
+
+const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
+const usePostgres = databaseUrl.startsWith("postgres://") || databaseUrl.startsWith("postgresql://");
+const published = (process.env.CURSOR_APP_ID?.trim() ?? "") !== "";
+
+const globalCache = globalThis as unknown as {
+  bookdriftSqlite?: Database.Database;
+  bookdriftPool?: pg.Pool;
+  bookdriftReady?: Promise<void>;
+};
+
+function sqlitePath(): string {
+  if (process.env.SQLITE_PATH?.trim()) return process.env.SQLITE_PATH.trim();
+  return path.join(process.cwd(), "data", "bookdrift.db");
+}
+
+function toPg(sql: string): string {
+  let index = 0;
+  return sql.replace(/\?/g, () => {
+    index += 1;
+    return `$${index}`;
+  });
+}
+
+function getSqlite(): Database.Database {
+  if (!globalCache.bookdriftSqlite) {
+    const file = sqlitePath();
+    mkdirSync(path.dirname(file), { recursive: true });
+    const db = new Database(file);
+    db.pragma("journal_mode = WAL");
+    db.pragma("foreign_keys = ON");
+    globalCache.bookdriftSqlite = db;
+  }
+  return globalCache.bookdriftSqlite;
+}
+
+function getPool(): pg.Pool {
+  if (!globalCache.bookdriftPool) {
+    globalCache.bookdriftPool = new pg.Pool({ connectionString: databaseUrl, max: 5 });
+  }
+  return globalCache.bookdriftPool;
+}
+
+function migrationFiles(): string[] {
+  const dir = path.join(process.cwd(), "migrations");
+  return readdirSync(dir)
+    .filter((file) => file.endsWith(".sql"))
+    .sort()
+    .map((file) => path.join(dir, file));
+}
+
+async function applyMigrations(): Promise<void> {
+  const building =
+    process.env.npm_lifecycle_event === "build" || process.env.NEXT_PHASE === "phase-production-build";
+  if (published && !usePostgres && !building) {
+    throw new Error("DATABASE_URL is not set");
+  }
+
+  if (usePostgres) {
+    const pool = getPool();
+    await pool.query(
+      "CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())",
+    );
+    const done = new Set(
+      (await pool.query<{ name: string }>("SELECT name FROM schema_migrations")).rows.map((row) => row.name),
+    );
+    for (const file of migrationFiles()) {
+      const name = path.basename(file);
+      if (done.has(name)) continue;
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query(readFileSync(file, "utf8"));
+        await client.query("INSERT INTO schema_migrations (name) VALUES ($1)", [name]);
+        await client.query("COMMIT");
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
+    }
+    return;
+  }
+
+  if (published && building) return;
+
+  const db = getSqlite();
+  db.exec("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY)");
+  const done = new Set(
+    (db.prepare("SELECT name FROM schema_migrations").all() as { name: string }[]).map((row) => row.name),
+  );
+  for (const file of migrationFiles()) {
+    const name = path.basename(file);
+    if (done.has(name)) continue;
+    const sql = readFileSync(file, "utf8");
+    const apply = db.transaction(() => {
+      db.exec(sql);
+      db.prepare("INSERT INTO schema_migrations (name) VALUES (?)").run(name);
+    });
+    apply();
+  }
+}
+
+export async function ready(): Promise<void> {
+  if (!globalCache.bookdriftReady) {
+    globalCache.bookdriftReady = applyMigrations().catch((error: unknown) => {
+      globalCache.bookdriftReady = undefined;
+      throw error;
+    });
+  }
+  await globalCache.bookdriftReady;
+}
+
+export async function query<T = Row>(sql: string, params: unknown[] = []): Promise<T[]> {
+  await ready();
+  if (usePostgres) {
+    const result = await getPool().query(toPg(sql), params);
+    return result.rows as T[];
+  }
+  const statement = getSqlite().prepare(sql);
+  if (statement.reader) {
+    return statement.all(...params) as T[];
+  }
+  statement.run(...params);
+  return [];
+}
+
+export async function queryOne<T = Row>(sql: string, params: unknown[] = []): Promise<T | null> {
+  const rows = await query<T>(sql, params);
+  return rows[0] ?? null;
+}
+
+export async function exec(sql: string): Promise<void> {
+  await ready();
+  if (usePostgres) {
+    await getPool().query(sql);
+    return;
+  }
+  getSqlite().exec(sql);
+}
+
+export function newId(): string {
+  return crypto.randomUUID();
+}
+
+export function nowIso(): string {
+  return new Date().toISOString();
+}
+
+export function asInt(value: unknown, fallback = 0): number {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return fallback;
+}
+
+export function asString(value: unknown, fallback = ""): string {
+  return typeof value === "string" ? value : fallback;
+}
+
+export function parseJson<T>(value: unknown, fallback: T): T {
+  if (typeof value !== "string" || value.trim() === "") return fallback;
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    return fallback;
+  }
+}

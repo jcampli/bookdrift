@@ -1,0 +1,67 @@
+import { NextResponse } from "next/server";
+
+const buckets = new Map<string, { count: number; reset: number }>();
+
+export function json(data: unknown, status = 200, headers?: HeadersInit): NextResponse {
+  return NextResponse.json(data, {
+    status,
+    headers: { "Cache-Control": "private, no-store", ...headers },
+  });
+}
+
+export function errorResponse(error: unknown): NextResponse {
+  const status = typeof error === "object" && error && "status" in error ? Number((error as { status: number }).status) : 500;
+  const message = error instanceof Error ? error.message : "Something went wrong";
+  if (status >= 500) console.error(error);
+  return json({ error: status >= 500 ? "Something went wrong" : message }, status >= 400 ? status : 500);
+}
+
+export function clientIp(request: Request): string {
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0]?.trim() || "unknown";
+  return "unknown";
+}
+
+export function rateLimit(key: string, limit: number, windowMs: number): boolean {
+  const now = Date.now();
+  const current = buckets.get(key);
+  if (!current || current.reset < now) {
+    buckets.set(key, { count: 1, reset: now + windowMs });
+    return true;
+  }
+  if (current.count >= limit) return false;
+  current.count += 1;
+  return true;
+}
+
+export function assertSameOrigin(request: Request): void {
+  const site = request.headers.get("sec-fetch-site");
+  if (site === "same-origin" || site === "none") return;
+  if (site && site !== "same-origin" && site !== "none") {
+    const error = new Error("Cross-site request blocked");
+    (error as Error & { status: number }).status = 403;
+    throw error;
+  }
+  const origin = request.headers.get("origin");
+  if (!origin) {
+    const error = new Error("Cross-site request blocked");
+    (error as Error & { status: number }).status = 403;
+    throw error;
+  }
+}
+
+export async function readJson<T>(request: Request): Promise<T> {
+  const text = await request.text();
+  if (text.length > 1_500_000) {
+    const error = new Error("Request is too large");
+    (error as Error & { status: number }).status = 413;
+    throw error;
+  }
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    const error = new Error("Invalid JSON");
+    (error as Error & { status: number }).status = 400;
+    throw error;
+  }
+}

@@ -221,13 +221,14 @@ export function RoomPage() {
               lamp: template.lamp,
               plants: template.plants,
               art: template.art,
+              trinkets: template.trinkets,
             });
           }} />
           <Zone label="Wall" value={room.wall} options={WALLS} onPick={(wall) => patchRoom({ wall })} />
           <PreviewZone label="Window" kind="window" value={room.windowView} options={WINDOWS} onPick={(windowView) => patchRoom({ windowView })} />
           <Zone label="Light" value={room.lighting} options={LIGHTING} onPick={(lighting) => patchRoom({ lighting })} />
           <Zone label="Shelves" value={room.shelfStyle} options={SHELVES} onPick={(shelfStyle) => patchRoom({ shelfStyle })} />
-          <Zone label="Rug" value={room.rug} options={RUGS} onPick={(rug) => patchRoom({ rug })} />
+          <PreviewZone label="Rug" kind="rug" value={room.rug} options={RUGS} onPick={(rug) => patchRoom({ rug })} />
           <PreviewZone label="Lamp" kind="lamp" value={room.lamp} options={LAMPS} onPick={(lamp) => patchRoom({ lamp })} />
           <PreviewZone label="Plants" kind="plant" value={room.plants} options={PLANTS} onPick={(plants) => patchRoom({ plants })} />
           <PreviewZone label="Pictures" kind="art" value={room.art} options={ARTS} onPick={(art) => patchRoom({ art })} />
@@ -368,7 +369,7 @@ export function RoomPage() {
   );
 }
 
-function PreviewZone({ label, kind, value, options, onPick }: { label: string; kind: "art" | "plant" | "lamp" | "window"; value: string; options: { id: string; name: string }[]; onPick: (id: string) => void }) {
+function PreviewZone({ label, kind, value, options, onPick }: { label: string; kind: "art" | "plant" | "lamp" | "window" | "rug"; value: string; options: { id: string; name: string }[]; onPick: (id: string) => void }) {
   return (
     <div style={{ marginBottom: 12 }}>
       <div className="muted" style={{ marginBottom: 6 }}>{label}</div>

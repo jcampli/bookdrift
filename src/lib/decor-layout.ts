@@ -23,13 +23,13 @@ export const HANGING_TRINKET_IDS = new Set([
 export const WINDOW_TRINKET_IDS = new Set(["harvest-moon", "garden-window"]);
 
 export const SHELF_SURFACES: { id: DecorSurface; y: number }[] = [
-  { id: "top", y: 168 },
-  { id: "row0", y: 292 },
-  { id: "row1", y: 408 },
-  { id: "ledge", y: 532 },
+  { id: "top", y: 166 },
+  { id: "row0", y: 298 },
+  { id: "row1", y: 414 },
+  { id: "ledge", y: 538 },
 ];
 
-export const PLANT_DEFAULT: DecorPos = { x: 34, y: 556, surface: "floor" };
+export const PLANT_DEFAULT: DecorPos = { x: 52, y: 556, surface: "floor" };
 export const RUG_DEFAULT: DecorPos = { x: 195, y: 598, surface: "floor" };
 export const ART_DEFAULT: DecorPos = { x: 22, y: 36, surface: "wall" };
 export const HANG_DEFAULT: DecorPos = { x: 195, y: 190, surface: "hang" };
@@ -44,15 +44,16 @@ export function clamp(value: number, min: number, max: number): number {
 
 export function lampDefault(kind: string): DecorPos {
   if (kind === "fairy") return { x: 196, y: 172, surface: "hang" };
-  if (kind === "brass") return { x: 348, y: 548, surface: "floor" };
+  if (kind === "brass") return { x: 348, y: 552, surface: "floor" };
   return { x: 332, y: 548, surface: "floor" };
 }
 
 export function lampGlowCenter(kind: string, pos: DecorPos): { x: number; y: number } {
-  if (kind === "brass") return { x: pos.x - 56, y: pos.y - 80 };
+  if (kind === "brass") return { x: pos.x + 16, y: pos.y - 98 };
   if (kind === "paper") return { x: pos.x, y: pos.y - 62 };
   if (kind === "fairy") return { x: pos.x, y: pos.y + 4 };
   if (kind === "none") return { x: pos.x, y: pos.y };
+  if (kind === "ceramic") return { x: pos.x, y: pos.y - 62 };
   return { x: pos.x, y: pos.y - 70 };
 }
 
@@ -71,8 +72,8 @@ export function defaultTrinketPos(id: string, ids: string[]): DecorPos {
   if (isShelfTrinket(id)) {
     const shelfIds = ids.filter((item) => isShelfTrinket(item));
     const index = Math.max(0, shelfIds.indexOf(id));
-    const x = index < 6 ? 196 + index * 30 : 42 + (index - 6) * 32;
-    return { x, y: 292, surface: "row0" };
+    const x = index < 5 ? 176 + index * 42 : 48 + (index - 5) * 40;
+    return { x, y: index < 5 ? 414 : 298, surface: index < 5 ? "row1" : "row0" };
   }
   const floorIds = ids.filter((item) => isFloorTrinket(item));
   const index = Math.max(0, floorIds.indexOf(id));

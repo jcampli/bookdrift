@@ -6,7 +6,7 @@ import { fallbackPalette } from "./palette";
 import { createRoomFromTemplate } from "./shelves";
 import { refreshUnlocks } from "./milestones";
 
-const DEMO_SEED = "stage3-v1";
+const DEMO_SEED = "realistic-v2";
 
 type SeedBook = {
   key: string;
@@ -56,18 +56,18 @@ const READERS: ReaderSeed[] = [
     email: "demo@bookdrift.local",
     username: "demo",
     displayName: "Demo Reader",
-    bio: "A gallery shelf for trying Bookdrift. Rearrange anything.",
-    templateId: "minimal-studio",
-    roomName: "Modern Gallery",
-    wall: "gallery",
-    shelfStyle: "lacquer",
+    bio: "A walnut shelf for trying Bookdrift. Rearrange anything.",
+    templateId: "sunlit-loft",
+    roomName: "Walnut Reading Loft",
+    wall: "plaster",
+    shelfStyle: "walnut",
     lighting: "day",
-    rug: "linen",
-    windowView: "city-dusk",
-    art: "abstract",
-    plants: "succulent",
+    rug: "wool",
+    windowView: "golden-hour",
+    art: "botanical",
+    plants: "monstera",
     lamp: "brass",
-    trinkets: ["stack", "mug", "candle", "bookends", "globe"],
+    trinkets: ["stack", "mug", "candle", "bookends", "hourglass", "cat"],
     yearlyGoal: 30,
     streak: 4,
     books: [
@@ -105,12 +105,12 @@ const READERS: ReaderSeed[] = [
     wall: "ink",
     shelfStyle: "walnut",
     lighting: "night",
-    rug: "kilim",
+    rug: "wool",
     windowView: "rainy-twilight",
-    art: "literary",
+    art: "starry",
     plants: "dried",
     lamp: "brass",
-    trinkets: ["candle", "globe", "bookends", "stack", "mug"],
+    trinkets: ["candle", "bookends", "stack", "mug", "hourglass"],
     yearlyGoal: 24,
     streak: 6,
     books: [
@@ -142,8 +142,8 @@ const READERS: ReaderSeed[] = [
     windowView: "golden-hour",
     art: "botanical",
     plants: "monstera",
-    lamp: "fairy",
-    trinkets: ["mug", "candle", "bookends", "globe", "stack"],
+    lamp: "brass",
+    trinkets: ["mug", "candle", "bookends", "stack", "hourglass", "cat"],
     yearlyGoal: 20,
     streak: 3,
     books: [
@@ -382,7 +382,7 @@ async function dressRoom(userId: string, reader: ReaderSeed): Promise<string> {
   );
   const roomId = room?.id ?? (await createRoomFromTemplate(userId, reader.roomName, reader.templateId));
   await query(
-    `UPDATE rooms SET name = ?, template_id = ?, wall = ?, window_view = ?, lighting = ?, shelf_style = ?, rug = ?, art = ?, plants = ?, lamp = ?, trinkets = ? WHERE id = ?`,
+    `UPDATE rooms SET name = ?, template_id = ?, wall = ?, window_view = ?, lighting = ?, shelf_style = ?, rug = ?, art = ?, plants = ?, lamp = ?, trinkets = ?, decor_layout = '{}' WHERE id = ?`,
     [reader.roomName, reader.templateId, reader.wall, reader.windowView, reader.lighting, reader.shelfStyle, reader.rug, reader.art, reader.plants, reader.lamp, JSON.stringify(reader.trinkets), roomId],
   );
   return roomId;

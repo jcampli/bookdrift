@@ -36,7 +36,7 @@ export async function createRoomFromTemplate(userId: string, name: string, templ
   const count = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM rooms WHERE user_id = ?", [userId]);
   await query(
     `INSERT INTO rooms (id, user_id, name, template_id, wall, window_view, lighting, shelf_style, rug, lamp, plants, art, trinkets, sort_order, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       roomId,
       userId,
@@ -50,6 +50,7 @@ export async function createRoomFromTemplate(userId: string, name: string, templ
       template.lamp,
       template.plants,
       template.art,
+      JSON.stringify(template.trinkets ?? []),
       asInt(count?.n),
       nowIso(),
     ],

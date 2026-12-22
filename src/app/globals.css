@@ -244,6 +244,22 @@ a { color: inherit; }
   font-size: 12px;
 }
 .decor-card.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.decor-thumb-photo {
+  width: 72px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  background: #f7f1e6;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.decor-thumb-photo img {
+  max-width: 64px;
+  max-height: 50px;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
 
 .room-stage {
   position: relative;

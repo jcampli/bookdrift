@@ -10,13 +10,14 @@ export type RoomTemplate = {
   lamp: string;
   plants: string;
   art: string;
+  trinkets: string[];
 };
 
 export const TEMPLATES: RoomTemplate[] = [
-  { id: "sunlit-loft", name: "Sunlit Gallery Loft", blurb: "High windows, pale plaster, oak ledges.", wall: "plaster", windowView: "golden-hour", lighting: "golden", shelfStyle: "oak", rug: "wool", lamp: "brass", plants: "monstera", art: "botanical" },
-  { id: "minimal-studio", name: "Minimalist Studio", blurb: "White walls, black steel, one careful object.", wall: "gallery", windowView: "none", lighting: "day", shelfStyle: "steel", rug: "none", lamp: "ceramic", plants: "succulent", art: "abstract" },
-  { id: "birch-alcove", name: "Birch & Linen Alcove", blurb: "Soft linen, birch shelves, garden light.", wall: "linen", windowView: "morning-garden", lighting: "golden", shelfStyle: "birch", rug: "linen", lamp: "ceramic", plants: "pothos", art: "literary" },
-  { id: "evening-corner", name: "Evening Reading Corner", blurb: "Ink walls, walnut, a lamp for late pages.", wall: "ink", windowView: "rainy-twilight", lighting: "evening", shelfStyle: "walnut", rug: "kilim", lamp: "fairy", plants: "dried", art: "starry" },
+  { id: "sunlit-loft", name: "Sunlit Gallery Loft", blurb: "High windows, pale plaster, oak ledges.", wall: "plaster", windowView: "golden-hour", lighting: "golden", shelfStyle: "oak", rug: "wool", lamp: "brass", plants: "monstera", art: "botanical", trinkets: ["stack", "mug", "candle", "bookends", "hourglass", "cat"] },
+  { id: "minimal-studio", name: "Minimalist Studio", blurb: "White walls, black steel, one careful object.", wall: "gallery", windowView: "none", lighting: "day", shelfStyle: "steel", rug: "none", lamp: "ceramic", plants: "succulent", art: "abstract", trinkets: ["clock", "stack"] },
+  { id: "birch-alcove", name: "Birch & Linen Alcove", blurb: "Soft linen, birch shelves, garden light.", wall: "linen", windowView: "morning-garden", lighting: "golden", shelfStyle: "birch", rug: "linen", lamp: "ceramic", plants: "pothos", art: "literary", trinkets: ["mug", "candle", "stack", "bookends"] },
+  { id: "evening-corner", name: "Evening Reading Corner", blurb: "Ink walls, walnut, a lamp for late pages.", wall: "ink", windowView: "rainy-twilight", lighting: "evening", shelfStyle: "walnut", rug: "wool", lamp: "brass", plants: "dried", art: "starry", trinkets: ["candle", "bookends", "stack", "hourglass", "mug"] },
 ];
 
 export const WALLS = [

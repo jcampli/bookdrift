@@ -1,0 +1,366 @@
+{
+  "name": "Bookdrift realistic asset pack",
+  "version": 1,
+  "basePath": "/realistic/",
+  "notes": "Cutouts are transparent WebP photographed straight-on (rugs at slight floor perspective), trimmed with 4px padding. Textures are 768x768.",
+  "files": [
+    {
+      "file": "/realistic/wood-walnut.webp",
+      "width": 768,
+      "height": 768,
+      "bytes": 31354,
+      "category": "texture-shelf",
+      "transparent": false,
+      "bookdriftIds": [
+        "walnut"
+      ],
+      "description": "Rich dark walnut wood grain, satin finish"
+    },
+    {
+      "file": "/realistic/wood-oak.webp",
+      "width": 768,
+      "height": 768,
+      "bytes": 77552,
+      "category": "texture-shelf",
+      "transparent": false,
+      "bookdriftIds": [
+        "oak"
+      ],
+      "description": "Warm honey oak wood grain, matte satin finish"
+    },
+    {
+      "file": "/realistic/wood-mahogany.webp",
+      "width": 768,
+      "height": 768,
+      "bytes": 91410,
+      "category": "texture-shelf",
+      "transparent": false,
+      "bookdriftIds": [
+        "espresso"
+      ],
+      "description": "Deep antique mahogany grain; closest match for the Espresso shelf style"
+    },
+    {
+      "file": "/realistic/wood-cream.webp",
+      "width": 768,
+      "height": 768,
+      "bytes": 47462,
+      "category": "texture-shelf",
+      "transparent": false,
+      "bookdriftIds": [
+        "lacquer",
+        "birch"
+      ],
+      "description": "Warm matte cream painted fine-grain cabinetry; for Gallery White (lacquer) and Birch"
+    },
+    {
+      "file": "/realistic/wall-plaster.webp",
+      "width": 768,
+      "height": 768,
+      "bytes": 16594,
+      "category": "texture-wall",
+      "transparent": false,
+      "bookdriftIds": [
+        "plaster",
+        "gallery",
+        "linen",
+        "sage",
+        "clay"
+      ],
+      "description": "Warm limewash / venetian plaster wall; tint per wall color"
+    },
+    {
+      "file": "/realistic/floor-hardwood.webp",
+      "width": 768,
+      "height": 768,
+      "bytes": 76236,
+      "category": "texture-floor",
+      "transparent": false,
+      "bookdriftIds": [
+        "floor"
+      ],
+      "description": "Warm natural oak hardwood floor planks"
+    },
+    {
+      "file": "/realistic/book-linen.webp",
+      "width": 768,
+      "height": 768,
+      "bytes": 142918,
+      "category": "texture-book",
+      "transparent": false,
+      "bookdriftIds": [
+        "book-cloth"
+      ],
+      "description": "Neutral warm beige woven cloth bookbinding, for multiply/overlay blending on spines"
+    },
+    {
+      "file": "/realistic/trinket-mug.webp",
+      "width": 365,
+      "height": 328,
+      "bytes": 26746,
+      "category": "shelf-trinket",
+      "transparent": true,
+      "bookdriftIds": [
+        "mug"
+      ],
+      "description": "Ceramic mug"
+    },
+    {
+      "file": "/realistic/trinket-candle.webp",
+      "width": 244,
+      "height": 328,
+      "bytes": 11510,
+      "category": "shelf-trinket",
+      "transparent": true,
+      "bookdriftIds": [
+        "candle"
+      ],
+      "description": "Glow candle in amber glass"
+    },
+    {
+      "file": "/realistic/trinket-snowglobe.webp",
+      "width": 245,
+      "height": 328,
+      "bytes": 27234,
+      "category": "shelf-trinket",
+      "transparent": true,
+      "bookdriftIds": [
+        "snowglobe"
+      ],
+      "description": "Snow globe (core)"
+    },
+    {
+      "file": "/realistic/trinket-bookends.webp",
+      "width": 387,
+      "height": 328,
+      "bytes": 10672,
+      "category": "shelf-trinket",
+      "transparent": true,
+      "bookdriftIds": [
+        "bookends",
+        "first-spine"
+      ],
+      "description": "Brass bookends pair"
+    },
+    {
+      "file": "/realistic/trinket-stack.webp",
+      "width": 456,
+      "height": 328,
+      "bytes": 34772,
+      "category": "shelf-trinket",
+      "transparent": true,
+      "bookdriftIds": [
+        "stack"
+      ],
+      "description": "Vintage book stack with silk bookmark"
+    },
+    {
+      "file": "/realistic/trinket-cat.webp",
+      "width": 169,
+      "height": 328,
+      "bytes": 14022,
+      "category": "shelf-trinket",
+      "transparent": true,
+      "bookdriftIds": [
+        "cat"
+      ],
+      "description": "Cat figurine"
+    },
+    {
+      "file": "/realistic/trinket-hourglass.webp",
+      "width": 169,
+      "height": 328,
+      "bytes": 21448,
+      "category": "shelf-trinket",
+      "transparent": true,
+      "bookdriftIds": [
+        "hourglass"
+      ],
+      "description": "Brass hourglass"
+    },
+    {
+      "file": "/realistic/trinket-clock.webp",
+      "width": 213,
+      "height": 328,
+      "bytes": 20198,
+      "category": "shelf-trinket",
+      "transparent": true,
+      "bookdriftIds": [
+        "clock"
+      ],
+      "description": "Brass desk clock"
+    },
+    {
+      "file": "/realistic/hang-garland.webp",
+      "width": 520,
+      "height": 179,
+      "bytes": 40290,
+      "category": "hanging-decor",
+      "transparent": true,
+      "bookdriftIds": [
+        "garland"
+      ],
+      "description": "Evergreen garland (core, hanging)"
+    },
+    {
+      "file": "/realistic/plant-monstera.webp",
+      "width": 473,
+      "height": 520,
+      "bytes": 96414,
+      "category": "floor-plant",
+      "transparent": true,
+      "bookdriftIds": [
+        "monstera"
+      ],
+      "description": "Monstera in woven basket"
+    },
+    {
+      "file": "/realistic/plant-pothos.webp",
+      "width": 400,
+      "height": 520,
+      "bytes": 75764,
+      "category": "floor-plant",
+      "transparent": true,
+      "bookdriftIds": [
+        "pothos"
+      ],
+      "description": "Trailing pothos on wooden stand"
+    },
+    {
+      "file": "/realistic/plant-succulent.webp",
+      "width": 406,
+      "height": 520,
+      "bytes": 50298,
+      "category": "floor-plant",
+      "transparent": true,
+      "bookdriftIds": [
+        "succulent"
+      ],
+      "description": "Terracotta succulent"
+    },
+    {
+      "file": "/realistic/lamp-brass.webp",
+      "width": 265,
+      "height": 520,
+      "bytes": 19168,
+      "category": "floor-lamp",
+      "transparent": true,
+      "bookdriftIds": [
+        "brass"
+      ],
+      "description": "Brass arc floor lamp"
+    },
+    {
+      "file": "/realistic/lamp-ceramic.webp",
+      "width": 319,
+      "height": 520,
+      "bytes": 24668,
+      "category": "floor-lamp",
+      "transparent": true,
+      "bookdriftIds": [
+        "ceramic"
+      ],
+      "description": "Ceramic table lamp"
+    },
+    {
+      "file": "/realistic/rug-wool.webp",
+      "width": 520,
+      "height": 257,
+      "bytes": 48482,
+      "category": "floor-rug",
+      "transparent": true,
+      "bookdriftIds": [
+        "wool"
+      ],
+      "description": "Round cream wool rug, slight floor perspective"
+    },
+    {
+      "file": "/realistic/art-botanical.webp",
+      "width": 395,
+      "height": 520,
+      "bytes": 28434,
+      "category": "wall-art",
+      "transparent": true,
+      "bookdriftIds": [
+        "botanical"
+      ],
+      "description": "Framed botanical fern print"
+    },
+    {
+      "file": "/realistic/art-starry.webp",
+      "width": 433,
+      "height": 520,
+      "bytes": 86890,
+      "category": "wall-art",
+      "transparent": true,
+      "bookdriftIds": [
+        "starry"
+      ],
+      "description": "Framed starry night painting"
+    }
+  ],
+  "notYetCovered": {
+    "shelfStyles": [
+      "steel (Black steel) - no metal texture generated"
+    ],
+    "walls": [
+      "ink (dark) - use wall-plaster tinted"
+    ],
+    "plants": [
+      "dried"
+    ],
+    "lamps": [
+      "fairy",
+      "paper"
+    ],
+    "rugs": [
+      "linen",
+      "kilim"
+    ],
+    "art": [
+      "abstract",
+      "coastal",
+      "literary"
+    ],
+    "coreTrinkets": [
+      "globe",
+      "vinyl",
+      "vase",
+      "bust",
+      "bowl"
+    ],
+    "unlockTrinkets": [
+      "five-read",
+      "ten-read",
+      "five-star",
+      "watcher",
+      "importer",
+      "winter",
+      "spring",
+      "summer",
+      "autumn",
+      "golden-wax-seal",
+      "crystal-snow-lantern"
+    ],
+    "holidayPacks": [
+      "pine-garland",
+      "glow-snowglobe",
+      "hearth-wreath",
+      "cocoa-mug",
+      "twinkle-lights",
+      "velvet-pumpkins",
+      "black-tapers",
+      "raven-bookends",
+      "harvest-moon",
+      "cobweb-lantern",
+      "maple-garland",
+      "cider-mug",
+      "knit-throw",
+      "acorn-lamp",
+      "blossom-branch",
+      "pastel-vase",
+      "garden-window",
+      "botanical-press"
+    ]
+  }
+}

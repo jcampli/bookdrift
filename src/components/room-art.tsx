@@ -15,6 +15,8 @@ import {
   type DecorLayout,
 } from "@/lib/decor-layout";
 import { lightingMode } from "@/lib/room-types";
+import { BOOK_LINEN, FLOOR_HARDWOOD, WALL_PLASTER, realisticCutout, woodTexture } from "@/lib/realistic";
+import { RealisticCutout, RealisticThumb } from "./realistic-art";
 
 type Ink = string;
 
@@ -113,7 +115,8 @@ function MaterialDefs({ uid }: { uid: string }) {
   );
 }
 
-export function RoomDefs({ uid, shelf }: { uid: string; shelf: { color: string; edge: string; grain: string; recess: string } }) {
+export function RoomDefs({ uid, shelf, shelfStyle = "oak" }: { uid: string; shelf: { color: string; edge: string; grain: string; recess: string }; shelfStyle?: string }) {
+  const wood = woodTexture(shelfStyle);
   return (
     <defs>
       <filter id={`${uid}-wood`} x="-10%" y="-10%" width="120%" height="120%">
@@ -147,6 +150,54 @@ export function RoomDefs({ uid, shelf }: { uid: string; shelf: { color: string; 
         <stop offset="0" stopColor="#ffffff" stopOpacity="0.28" />
         <stop offset="0.4" stopColor="#ffffff" stopOpacity="0" />
         <stop offset="1" stopColor="#ffffff" stopOpacity="0.08" />
+      </linearGradient>
+      <linearGradient id={`${uid}-spine-curve`} x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stopColor="#ffffff" stopOpacity="0.34" />
+        <stop offset="0.18" stopColor="#ffffff" stopOpacity="0.08" />
+        <stop offset="0.55" stopColor="#000000" stopOpacity="0.04" />
+        <stop offset="0.86" stopColor="#000000" stopOpacity="0.22" />
+        <stop offset="1" stopColor="#000000" stopOpacity="0.38" />
+      </linearGradient>
+      <linearGradient id={`${uid}-foil-sheen`} x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stopColor="#fff6d2" stopOpacity="0.0" />
+        <stop offset="0.45" stopColor="#ffe7a3" stopOpacity="0.55" />
+        <stop offset="1" stopColor="#fff6d2" stopOpacity="0.0" />
+      </linearGradient>
+      <pattern id={`${uid}-plaster`} width="160" height="160" patternUnits="userSpaceOnUse">
+        <image href={WALL_PLASTER} width="160" height="160" preserveAspectRatio="xMidYMid slice" />
+      </pattern>
+      <pattern id={`${uid}-floor`} width="220" height="220" patternUnits="userSpaceOnUse">
+        <image href={FLOOR_HARDWOOD} width="220" height="220" preserveAspectRatio="xMidYMid slice" />
+      </pattern>
+      <pattern id={`${uid}-linen`} width="48" height="48" patternUnits="userSpaceOnUse">
+        <image href={BOOK_LINEN} width="48" height="48" preserveAspectRatio="xMidYMid slice" />
+      </pattern>
+      {wood && (
+        <>
+          <pattern id={`${uid}-woodtex`} width="140" height="140" patternUnits="userSpaceOnUse">
+            <image href={wood} width="140" height="140" preserveAspectRatio="xMidYMid slice" />
+          </pattern>
+          <pattern id={`${uid}-woodtex-back`} width="140" height="140" patternUnits="userSpaceOnUse">
+            <image href={wood} width="140" height="140" preserveAspectRatio="xMidYMid slice" />
+          </pattern>
+        </>
+      )}
+      <filter id={`${uid}-wood-back`} x="0" y="0" width="100%" height="100%">
+        <feComponentTransfer>
+          <feFuncR type="linear" slope="0.62" />
+          <feFuncG type="linear" slope="0.58" />
+          <feFuncB type="linear" slope="0.52" />
+        </feComponentTransfer>
+      </filter>
+      <linearGradient id={`${uid}-bay-lip`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#000000" stopOpacity="0.42" />
+        <stop offset="1" stopColor="#000000" stopOpacity="0" />
+      </linearGradient>
+      <linearGradient id={`${uid}-bay-side`} x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stopColor="#000000" stopOpacity="0.28" />
+        <stop offset="0.12" stopColor="#000000" stopOpacity="0" />
+        <stop offset="0.88" stopColor="#000000" stopOpacity="0" />
+        <stop offset="1" stopColor="#000000" stopOpacity="0.32" />
       </linearGradient>
       <radialGradient id={`${uid}-lamp-glow`} cx="50%" cy="50%" r="50%">
         <stop offset="0" stopColor="#ffe7b0" stopOpacity="0.85" />
@@ -265,9 +316,12 @@ export function WindowArt({ uid, view, lighting, ink }: { uid: string; view: str
   );
 }
 
-export function FramedArt({ uid, art, ink, x = ART_DEFAULT.x, y = ART_DEFAULT.y }: { uid: string; art: string; ink: Ink; x?: number; y?: number }) {
+export function FramedArt({ uid, art, ink, x = ART_DEFAULT.x, y = ART_DEFAULT.y, lighting = "day" }: { uid: string; art: string; ink: Ink; x?: number; y?: number; lighting?: string }) {
   const kind = art === "portrait" ? "literary" : art;
   if (kind === "none") return null;
+  if (realisticCutout(kind)) {
+    return <RealisticCutout id={kind} x={x} y={y} lighting={lighting} anchor="top" align="left" shadow={false} />;
+  }
   const dx = x - ART_DEFAULT.x;
   const dy = y - ART_DEFAULT.y;
   const clip = `${uid}-art-clip`;
@@ -381,9 +435,12 @@ function Leaf({ x, y, rx, ry, rot, fill, vein }: { x: number; y: number; rx: num
   );
 }
 
-export function PlantArt({ uid = "plant", kind, x = PLANT_DEFAULT.x, y = PLANT_DEFAULT.y }: { uid?: string; kind: string; x?: number; y?: number }) {
+export function PlantArt({ uid = "plant", kind, x = PLANT_DEFAULT.x, y = PLANT_DEFAULT.y, lighting = "day" }: { uid?: string; kind: string; x?: number; y?: number; lighting?: string }) {
   const plant = kind === "olive" ? "monstera" : kind === "fern" ? "pothos" : kind === "snake" ? "succulent" : kind;
   if (plant === "none") return null;
+  if (realisticCutout(plant)) {
+    return <RealisticCutout id={plant} x={x} y={y + 8} lighting={lighting} anchor="bottom" align="center" />;
+  }
   const dx = x - PLANT_DEFAULT.x;
   const dy = y - PLANT_DEFAULT.y;
   return (
@@ -467,6 +524,9 @@ export function LampArt({ uid, kind, lighting, x, y }: { uid: string; kind: stri
   const py = y ?? fallback.y;
   const dx = px - fallback.x;
   const dy = py - fallback.y;
+  if (realisticCutout(kind) && (kind === "brass" || kind === "ceramic")) {
+    return <RealisticCutout id={kind} x={px} y={py + 6} lighting={lighting} anchor="bottom" align="center" />;
+  }
   if (kind === "brass") {
     return (
       <g transform={`translate(${dx} ${dy})`}>
@@ -530,8 +590,11 @@ export function LampArt({ uid, kind, lighting, x, y }: { uid: string; kind: stri
   );
 }
 
-export function RugArt({ uid, kind, x = RUG_DEFAULT.x, y = RUG_DEFAULT.y }: { uid: string; kind: string; x?: number; y?: number }) {
+export function RugArt({ uid, kind, x = RUG_DEFAULT.x, y = RUG_DEFAULT.y, lighting = "day" }: { uid: string; kind: string; x?: number; y?: number; lighting?: string }) {
   if (kind === "none") return null;
+  if (realisticCutout(kind)) {
+    return <RealisticCutout id={kind} x={x} y={y} lighting={lighting} anchor="center" align="center" shadow />;
+  }
   const fill = kind === "kilim" ? "#8c4a32" : kind === "linen" ? "#d9cbb3" : "#cbb79a";
   const dx = x - RUG_DEFAULT.x;
   const dy = y - RUG_DEFAULT.y;
@@ -1050,6 +1113,8 @@ function trinketShape(uid: string, id: string, x: number, y: number, lighting: s
 function hitBox(id: string, x: number, y: number, shelf: boolean) {
   if (HANGING_TRINKET_IDS.has(id)) return { x: 18, y: 164, w: 354, h: 58 };
   if (WINDOW_TRINKET_IDS.has(id)) return { x: x - 28, y: y - 28, w: 56, h: 52 };
+  const cutout = realisticCutout(id);
+  if (cutout) return { x: x - cutout.width / 2 - 4, y: y - cutout.height - 4, w: cutout.width + 8, h: cutout.height + 8 };
   const scale = shelf ? 1.45 : 1;
   return { x: x - 6, y: y - 34 * scale, w: 36 * scale, h: 38 * scale };
 }
@@ -1090,19 +1155,25 @@ export function TrinketArt({
             onPointerDown={(event) => onItemPointerDown?.(id, event)}
             style={{ cursor: moveMode ? "grab" : undefined }}
           >
-            {hanging && (
+            {hanging && realisticCutout(id) && (
+              <RealisticCutout id={id} x={pos.x} y={pos.y + 8} lighting={lighting} anchor="center" align="center" shadow={false} />
+            )}
+            {hanging && !realisticCutout(id) && (
               <g transform={`translate(${pos.x - HANG_DEFAULT.x} ${pos.y - HANG_DEFAULT.y})`}>
                 {hangingArt(id, lighting)}
               </g>
             )}
             {id === "harvest-moon" && <HarvestMoon lighting={lighting} x={pos.x} y={pos.y} />}
             {id === "garden-window" && <GardenWindowGlow lighting={lighting} x={pos.x} y={pos.y} />}
-            {!hanging && !windowed && shelf && (
+            {!hanging && !windowed && realisticCutout(id) && (
+              <RealisticCutout id={id} x={pos.x} y={pos.y} lighting={lighting} anchor="bottom" align="center" />
+            )}
+            {!hanging && !windowed && !realisticCutout(id) && shelf && (
               <g transform={`translate(${pos.x} ${pos.y}) scale(1.45) translate(${-pos.x} ${-pos.y})`}>
                 {trinketShape(uid, id, pos.x, pos.y, lighting)}
               </g>
             )}
-            {!hanging && !windowed && !shelf && trinketShape(uid, id, pos.x, pos.y, lighting)}
+            {!hanging && !windowed && !realisticCutout(id) && !shelf && trinketShape(uid, id, pos.x, pos.y, lighting)}
             {moveMode && (
               <rect
                 x={hanging ? box.x + (pos.x - HANG_DEFAULT.x) : windowed ? pos.x - 28 : box.x}
@@ -1132,39 +1203,73 @@ export function TrinketArt({
   );
 }
 
-export function ShelfCase({ uid, shelf }: { uid: string; shelf: { color: string; edge: string; grain: string; recess: string } }) {
+export function ShelfCase({ uid, shelf, shelfStyle = "oak" }: { uid: string; shelf: { color: string; edge: string; grain: string; recess: string }; shelfStyle?: string }) {
+  const wood = woodTexture(shelfStyle);
+  if (!wood) {
+    return (
+      <g>
+        <rect x="8" y="154" width="374" height="396" rx="6" fill={shelf.edge} />
+        <rect x="14" y="160" width="362" height="384" fill={`url(#${uid}-recess)`} />
+        <rect x="14" y="160" width="362" height="384" fill="#1a120e" opacity="0.18" />
+        <rect x="14" y="160" width="362" height="384" filter={`url(#${uid}-wood)`} opacity="0.28" />
+        {Array.from({ length: 18 }).map((_, index) => (
+          <path key={index} d={`M${20 + index * 19} 166 C${26 + index * 19} 260, ${16 + index * 19} 350, ${24 + index * 19} 530`} stroke={shelf.grain} strokeOpacity="0.18" fill="none" />
+        ))}
+        <rect x="8" y="154" width="10" height="396" fill={`url(#${uid}-shelf-face)`} />
+        <rect x="372" y="154" width="10" height="396" fill={`url(#${uid}-shelf-face)`} />
+        <rect x="8" y="154" width="374" height="12" fill={`url(#${uid}-shelf-face)`} />
+        <rect x="8" y="154" width="374" height="396" filter={`url(#${uid}-wood)`} opacity="0.22" />
+        <rect x="18" y="168" width="8" height="370" fill="#000" opacity="0.12" />
+        <rect x="364" y="168" width="8" height="370" fill="#000" opacity="0.16" />
+      </g>
+    );
+  }
   return (
     <g>
-      <rect x="8" y="154" width="374" height="396" rx="6" fill={shelf.edge} />
-      <rect x="14" y="160" width="362" height="384" fill={`url(#${uid}-recess)`} />
-      <rect x="14" y="160" width="362" height="384" fill="#1a120e" opacity="0.18" />
-      <rect x="14" y="160" width="362" height="384" filter={`url(#${uid}-wood)`} opacity="0.28" />
-      {Array.from({ length: 18 }).map((_, index) => (
-        <path key={index} d={`M${20 + index * 19} 166 C${26 + index * 19} 260, ${16 + index * 19} 350, ${24 + index * 19} 530`} stroke={shelf.grain} strokeOpacity="0.18" fill="none" />
+      <rect x="6" y="148" width="378" height="14" rx="2" fill={`url(#${uid}-woodtex)`} />
+      <rect x="6" y="148" width="378" height="4" fill="rgba(255,236,200,0.28)" />
+      <rect x="8" y="154" width="374" height="396" rx="4" fill={`url(#${uid}-woodtex)`} />
+      <rect x="16" y="166" width="358" height="372" fill={`url(#${uid}-woodtex-back)`} filter={`url(#${uid}-wood-back)`} />
+      <rect x="16" y="166" width="358" height="372" fill={`url(#${uid}-bay-side)`} />
+      {[166, 286, 402, 526].map((y) => (
+        <rect key={y} x="16" y={y} width="358" height="16" fill={`url(#${uid}-bay-lip)`} />
       ))}
-      <rect x="8" y="154" width="10" height="396" fill={`url(#${uid}-shelf-face)`} />
-      <rect x="372" y="154" width="10" height="396" fill={`url(#${uid}-shelf-face)`} />
-      <rect x="8" y="154" width="374" height="12" fill={`url(#${uid}-shelf-face)`} />
-      <rect x="8" y="154" width="374" height="396" filter={`url(#${uid}-wood)`} opacity="0.22" />
-      <rect x="18" y="168" width="8" height="370" fill="#000" opacity="0.12" />
-      <rect x="364" y="168" width="8" height="370" fill="#000" opacity="0.16" />
+      <rect x="8" y="154" width="12" height="396" fill={`url(#${uid}-woodtex)`} />
+      <rect x="370" y="154" width="12" height="396" fill={`url(#${uid}-woodtex)`} />
+      <rect x="8" y="154" width="3" height="396" fill="rgba(255,236,200,0.22)" />
+      <rect x="379" y="154" width="3" height="396" fill="rgba(20,10,6,0.28)" />
+      <rect x="8" y="542" width="374" height="10" fill={`url(#${uid}-woodtex)`} />
+      <rect x="8" y="548" width="374" height="4" fill="rgba(20,10,6,0.28)" />
     </g>
   );
 }
 
-export function ShelfBoard({ uid, y, shelf }: { uid: string; y: number; shelf: { color: string; edge: string; grain: string } }) {
+export function ShelfBoard({ uid, y, shelf, shelfStyle = "oak" }: { uid: string; y: number; shelf: { color: string; edge: string; grain: string }; shelfStyle?: string }) {
+  const wood = woodTexture(shelfStyle);
+  if (!wood) {
+    return (
+      <g>
+        <rect x="18" y={y - 18} width="354" height="18" fill="#000" opacity="0.16" />
+        <rect x="14" y={y + 10} width="362" height="8" fill="rgba(20,12,8,0.28)" filter={`url(#${uid}-soft)`} />
+        <rect x="12" y={y} width="366" height="12" rx="1.5" fill={`url(#${uid}-shelf-face)`} stroke={shelf.edge} />
+        <rect x="12" y={y} width="366" height="12" filter={`url(#${uid}-wood)`} opacity="0.42" />
+        <path d={`M18 ${y + 2.5} H370`} stroke="rgba(255,255,255,0.34)" strokeWidth="1.2" />
+        <path d={`M20 ${y + 5} H180`} stroke={shelf.grain} strokeOpacity="0.45" strokeWidth="1" />
+        <path d={`M190 ${y + 7} H310`} stroke={shelf.grain} strokeOpacity="0.35" strokeWidth="1" />
+        <path d={`M70 ${y + 9} H250`} stroke="rgba(40,24,12,0.22)" strokeWidth="1" />
+        <path d={`M270 ${y + 4} H360`} stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
+        <rect x="12" y={y + 11} width="366" height="3" fill={shelf.edge} opacity="0.7" />
+      </g>
+    );
+  }
   return (
     <g>
-      <rect x="18" y={y - 18} width="354" height="18" fill="#000" opacity="0.16" />
-      <rect x="14" y={y + 10} width="362" height="8" fill="rgba(20,12,8,0.28)" filter={`url(#${uid}-soft)`} />
-      <rect x="12" y={y} width="366" height="12" rx="1.5" fill={`url(#${uid}-shelf-face)`} stroke={shelf.edge} />
-      <rect x="12" y={y} width="366" height="12" filter={`url(#${uid}-wood)`} opacity="0.42" />
-      <path d={`M18 ${y + 2.5} H370`} stroke="rgba(255,255,255,0.34)" strokeWidth="1.2" />
-      <path d={`M20 ${y + 5} H180`} stroke={shelf.grain} strokeOpacity="0.45" strokeWidth="1" />
-      <path d={`M190 ${y + 7} H310`} stroke={shelf.grain} strokeOpacity="0.35" strokeWidth="1" />
-      <path d={`M70 ${y + 9} H250`} stroke="rgba(40,24,12,0.22)" strokeWidth="1" />
-      <path d={`M270 ${y + 4} H360`} stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
-      <rect x="12" y={y + 11} width="366" height="3" fill={shelf.edge} opacity="0.7" />
+      <rect x="16" y={y - 20} width="358" height="20" fill={`url(#${uid}-bay-lip)`} />
+      <rect x="14" y={y + 12} width="362" height="10" fill="rgba(20,12,8,0.34)" filter={`url(#${uid}-soft)`} />
+      <rect x="12" y={y} width="366" height="14" rx="1.2" fill={`url(#${uid}-woodtex)`} />
+      <rect x="12" y={y} width="366" height="3.2" fill="rgba(255,236,200,0.34)" />
+      <rect x="12" y={y + 11} width="366" height="3.4" fill="rgba(40,22,10,0.38)" />
+      <path d={`M16 ${y + 1.4} H374`} stroke="rgba(255,248,230,0.42)" strokeWidth="1.1" />
     </g>
   );
 }
@@ -1185,7 +1290,8 @@ export function LightingWash({ uid, lighting }: { uid: string; lighting: string 
   return <rect width="390" height="640" fill="#fff8e6" opacity="0.05" pointerEvents="none" />;
 }
 
-export function DecorThumb({ kind, id }: { kind: "art" | "plant" | "lamp" | "window" | "trinket"; id: string }) {
+export function DecorThumb({ kind, id }: { kind: "art" | "plant" | "lamp" | "window" | "trinket" | "rug"; id: string }) {
+  if (id !== "none" && realisticCutout(id)) return <RealisticThumb id={id} />;
   const uid = `thumb-${kind}-${id}`.replace(/[^a-zA-Z0-9-]/g, "");
   return (
     <svg viewBox="0 0 72 56" width="72" height="56" aria-hidden="true">
@@ -1224,6 +1330,12 @@ export function DecorThumb({ kind, id }: { kind: "art" | "plant" | "lamp" | "win
         </g>
       )}
       {kind === "trinket" && <TrinketThumb uid={uid} id={id} />}
+      {kind === "rug" && id !== "none" && (
+        <g>
+          <ellipse cx="36" cy="34" rx="26" ry="10" fill={id === "kilim" ? "#8c4a32" : id === "linen" ? "#d9cbb3" : "#cbb79a"} />
+          <ellipse cx="36" cy="34" rx="18" ry="6" fill="none" stroke="#efe2c8" strokeOpacity="0.5" />
+        </g>
+      )}
     </svg>
   );
 }

@@ -18,6 +18,7 @@ import {
 import { EDGE_COLORS, TAB_COLORS } from "@/lib/flair";
 import { hashString, readableInk, spineWidth } from "@/lib/palette";
 import { lightingMode, shelfTone, wallColor } from "@/lib/room-types";
+import { candleGlowPoint, realisticCutout } from "@/lib/realistic";
 import type { RoomView } from "@/lib/shelves";
 import { CandleArt, FramedArt, LampArt, LightingWash, MugArt, PlantArt, RoomDefs, RugArt, ShelfBoard, ShelfCase, TrinketArt, WindowArt } from "./room-art";
 
@@ -65,7 +66,8 @@ function svgPoint(svg: SVGSVGElement, clientX: number, clientY: number) {
   return { x: local.x, y: local.y };
 }
 
-function candleGlow(pos: DecorPos, shelf: boolean) {
+function candleGlow(id: string, pos: DecorPos, shelf: boolean) {
+  if (id === "candle") return candleGlowPoint(id, pos);
   if (!shelf) return { x: pos.x + 8.5, y: pos.y - 20 };
   return { x: pos.x + 1.45 * 8.5, y: pos.y - 1.45 * 20 };
 }
@@ -206,8 +208,10 @@ export function RoomScene({
           onSelectDecor?.(null);
         }}
       >
-        <RoomDefs uid={uid} shelf={shelf} />
+        <RoomDefs uid={uid} shelf={shelf} shelfStyle={room.shelfStyle} />
         <rect width="390" height="640" fill={wall} />
+        <rect width="390" height="640" fill={`url(#${uid}-plaster)`} opacity={room.wall === "ink" ? 0.34 : 0.62} style={{ mixBlendMode: "multiply" }} />
+        <rect width="390" height="640" fill={wall} opacity={room.wall === "ink" ? 0.78 : 0.38} style={{ mixBlendMode: "multiply" }} />
         <rect width="390" height="640" fill={`url(#${uid}-wall-wash)`} />
         <WindowArt uid={uid} view={room.windowView} lighting={room.lighting} ink={ink} />
         {room.art !== "none" && (
@@ -218,13 +222,13 @@ export function RoomScene({
             onPointerDown={(event) => beginDecor("art", event)}
             style={{ cursor: moveMode ? "grab" : undefined }}
           >
-            <FramedArt uid={uid} art={room.art} ink={ink} x={artPos.x} y={artPos.y} />
+            <FramedArt uid={uid} art={room.art} ink={ink} x={artPos.x} y={artPos.y} lighting={room.lighting} />
             {moveMode && (
-              <rect x={artPos.x - 4} y={artPos.y - 4} width={86} height={104} rx="4" fill={selectedDecorId === "art" ? "rgba(255,214,140,0.16)" : "transparent"} stroke={selectedDecorId === "art" ? "#c47a3a" : "rgba(140,74,50,0.55)"} strokeDasharray="3 2" />
+              <rect x={artPos.x - 4} y={artPos.y - 4} width={realisticCutout(room.art)?.width ? (realisticCutout(room.art)?.width ?? 78) + 8 : 86} height={(realisticCutout(room.art)?.height ?? 96) + 8} rx="4" fill={selectedDecorId === "art" ? "rgba(255,214,140,0.16)" : "transparent"} stroke={selectedDecorId === "art" ? "#c47a3a" : "rgba(140,74,50,0.55)"} strokeDasharray="3 2" />
             )}
           </g>
         )}
-        <ShelfCase uid={uid} shelf={shelf} />
+        <ShelfCase uid={uid} shelf={shelf} shelfStyle={room.shelfStyle} />
         {room.lamp === "fairy" && (
           <g data-decor="lamp" data-decor-x={lampPos.x} data-decor-y={lampPos.y} onPointerDown={(event) => beginDecor("lamp", event)} style={{ cursor: moveMode ? "grab" : undefined }}>
             <LampArt uid={uid} kind="fairy" lighting={room.lighting} x={lampPos.x} y={lampPos.y} />
@@ -236,7 +240,7 @@ export function RoomScene({
           const base = shelfBase(row.kind, rowIndex);
           return (
             <g key={row.id}>
-              <ShelfBoard uid={uid} y={base} shelf={shelf} />
+              <ShelfBoard uid={uid} y={base} shelf={shelf} shelfStyle={room.shelfStyle} />
               {Array.from({ length: row.slotCount }).map((_, slot) => {
                 const book = bookAt(row.id, slot);
                 const x = 22 + slot * 44;
@@ -257,7 +261,7 @@ export function RoomScene({
                         x={x}
                         base={base}
                         selected={selectedId === book.itemId}
-                        hold={room.trinkets.includes("mug") ? "mug" : room.trinkets.includes("candle") ? "candle" : null}
+                        hold={null}
                         lighting={room.lighting}
                         interactive={interactive}
                         moveMode={moveMode}
@@ -296,7 +300,7 @@ export function RoomScene({
 
         {room.shelves.filter((item) => item.kind === "ledge").map((ledge) => (
           <g key={ledge.id}>
-            <ShelfBoard uid={uid} y={SHELF_Y.ledge} shelf={shelf} />
+            <ShelfBoard uid={uid} y={SHELF_Y.ledge} shelf={shelf} shelfStyle={room.shelfStyle} />
             {Array.from({ length: ledge.slotCount }).map((_, slot) => {
               const book = bookAt(ledge.id, slot);
               const x = 42 + slot * 82;
@@ -334,25 +338,29 @@ export function RoomScene({
           </g>
         ))}
 
-        <rect x="0" y="556" width="390" height="84" fill={room.wall === "ink" ? "#1c2126" : "#d9cbb3"} />
-        <rect x="0" y="556" width="390" height="12" fill="rgba(80,50,20,0.12)" />
+        <rect x="0" y="548" width="390" height="92" fill={`url(#${uid}-floor)`} />
+        <rect x="0" y="548" width="390" height="92" fill={room.wall === "ink" ? "rgba(12,16,22,0.28)" : "rgba(80,48,20,0.08)"} />
+        <rect x="0" y="544" width="390" height="12" fill={room.shelfStyle === "steel" ? "#2a2420" : `url(#${uid}-woodtex)`} />
+        <rect x="0" y="544" width="390" height="3" fill="rgba(255,236,200,0.28)" />
+        <rect x="0" y="553" width="390" height="4" fill="rgba(28,16,8,0.32)" />
+        <ellipse cx="195" cy="556" rx="186" ry="12" fill="rgba(20,12,8,0.34)" />
         {room.rug !== "none" && (
           <g data-decor="rug" data-decor-x={rugPos.x} data-decor-y={rugPos.y} onPointerDown={(event) => beginDecor("rug", event)} style={{ cursor: moveMode ? "grab" : undefined }}>
-            <RugArt uid={uid} kind={room.rug} x={rugPos.x} y={rugPos.y} />
-            {moveMode && <ellipse cx={rugPos.x} cy={rugPos.y} rx="122" ry="28" fill={selectedDecorId === "rug" ? "rgba(255,214,140,0.12)" : "transparent"} stroke={selectedDecorId === "rug" ? "#c47a3a" : "rgba(140,74,50,0.45)"} strokeDasharray="4 3" />}
+            <RugArt uid={uid} kind={room.rug} x={rugPos.x} y={rugPos.y} lighting={room.lighting} />
+            {moveMode && <ellipse cx={rugPos.x} cy={rugPos.y} rx={room.rug === "wool" ? 118 : 122} ry={room.rug === "wool" ? 36 : 28} fill={selectedDecorId === "rug" ? "rgba(255,214,140,0.12)" : "transparent"} stroke={selectedDecorId === "rug" ? "#c47a3a" : "rgba(140,74,50,0.45)"} strokeDasharray="4 3" />}
           </g>
         )}
         <g>
           {room.lamp !== "fairy" && room.lamp !== "none" && (
             <g data-decor="lamp" data-decor-x={lampPos.x} data-decor-y={lampPos.y} onPointerDown={(event) => beginDecor("lamp", event)} style={{ cursor: moveMode ? "grab" : undefined }}>
               <LampArt uid={uid} kind={room.lamp} lighting={room.lighting} x={lampPos.x} y={lampPos.y} />
-              {moveMode && <rect x={lampPos.x - (room.lamp === "brass" ? 78 : 28)} y={lampPos.y - 108} width={room.lamp === "brass" ? 96 : 56} height={116} rx="6" fill={selectedDecorId === "lamp" ? "rgba(255,214,140,0.12)" : "transparent"} stroke={selectedDecorId === "lamp" ? "#c47a3a" : "rgba(140,74,50,0.5)"} strokeDasharray="3 2" />}
+              {moveMode && <rect x={lampPos.x - (realisticCutout(room.lamp)?.width ?? (room.lamp === "brass" ? 78 : 28)) / 2 - 6} y={lampPos.y - (realisticCutout(room.lamp)?.height ?? 108) - 8} width={(realisticCutout(room.lamp)?.width ?? (room.lamp === "brass" ? 96 : 56)) + 12} height={(realisticCutout(room.lamp)?.height ?? 116) + 16} rx="6" fill={selectedDecorId === "lamp" ? "rgba(255,214,140,0.12)" : "transparent"} stroke={selectedDecorId === "lamp" ? "#c47a3a" : "rgba(140,74,50,0.5)"} strokeDasharray="3 2" />}
             </g>
           )}
           {room.plants !== "none" && (
             <g data-decor="plant" data-decor-x={plantPos.x} data-decor-y={plantPos.y} onPointerDown={(event) => beginDecor("plant", event)} style={{ cursor: moveMode ? "grab" : undefined }}>
-              <PlantArt uid={uid} kind={room.plants} x={plantPos.x} y={plantPos.y} />
-              {moveMode && <rect x={plantPos.x - 28} y={plantPos.y - 120} width={64} height={128} rx="8" fill={selectedDecorId === "plant" ? "rgba(255,214,140,0.12)" : "transparent"} stroke={selectedDecorId === "plant" ? "#c47a3a" : "rgba(140,74,50,0.5)"} strokeDasharray="3 2" />}
+              <PlantArt uid={uid} kind={room.plants} x={plantPos.x} y={plantPos.y} lighting={room.lighting} />
+              {moveMode && <rect x={plantPos.x - (realisticCutout(room.plants)?.width ?? 56) / 2 - 6} y={plantPos.y - (realisticCutout(room.plants)?.height ?? 112) - 4} width={(realisticCutout(room.plants)?.width ?? 64) + 12} height={(realisticCutout(room.plants)?.height ?? 128) + 16} rx="8" fill={selectedDecorId === "plant" ? "rgba(255,214,140,0.12)" : "transparent"} stroke={selectedDecorId === "plant" ? "#c47a3a" : "rgba(140,74,50,0.5)"} strokeDasharray="3 2" />}
             </g>
           )}
         </g>
@@ -366,17 +374,17 @@ export function RoomScene({
           onItemPointerDown={beginDecor}
         />
         <LightingWash uid={uid} lighting={room.lighting} />
-        {mode === "night" && room.lamp !== "none" && (
-          <ellipse data-lamp-glow="true" cx={glow.x} cy={glow.y} rx="120" ry="70" fill={`url(#${uid}-lamp-glow)`} opacity="0.7" pointerEvents="none" />
+        {(mode === "night" || mode === "golden") && room.lamp !== "none" && (
+          <ellipse data-lamp-glow="true" cx={glow.x} cy={glow.y} rx={mode === "night" ? 120 : 96} ry={mode === "night" ? 70 : 54} fill={`url(#${uid}-lamp-glow)`} opacity={mode === "night" ? 0.78 : 0.42} pointerEvents="none" />
         )}
-        {mode === "night" && candlePos && candleId && (
+        {(mode === "night" || mode === "golden") && candlePos && candleId && (
           <circle
             data-candle-glow="true"
-            cx={candleGlow(candlePos, isShelfTrinket(candleId)).x}
-            cy={candleGlow(candlePos, isShelfTrinket(candleId)).y}
-            r="36"
+            cx={candleGlow(candleId, candlePos, isShelfTrinket(candleId)).x}
+            cy={candleGlow(candleId, candlePos, isShelfTrinket(candleId)).y}
+            r={mode === "night" ? 38 : 28}
             fill={`url(#${uid}-candle-glow)`}
-            opacity="0.4"
+            opacity={mode === "night" ? 0.55 : 0.32}
             pointerEvents="none"
           />
         )}
@@ -425,15 +433,22 @@ function SpineBook({
         onSelect();
       }}
     >
-      <rect x={left + 2} y={y + 3} width={width} height={height} rx="1.5" fill="rgba(20,12,8,0.28)" />
-      <rect x={left} y={y} width={width} height={height} rx="1.5" fill={fill} stroke={selected ? "#8c4a32" : "rgba(0,0,0,0.18)"} strokeWidth={selected ? 2 : 0.8} />
+      <ellipse cx={left + width / 2 + 1} cy={base + 1.5} rx={width * 0.62} ry="2.4" fill="rgba(20,12,8,0.38)" />
+      <rect x={left + 2.4} y={y + 3.2} width={width} height={height} rx="1.4" fill="rgba(20,12,8,0.32)" />
+      <rect x={left} y={y - 2.2} width={width} height="3.2" rx="0.6" fill="#f3ead8" />
+      <rect x={left + 0.4} y={y - 1.6} width={width - 0.8} height="1.1" fill="#fffaf0" opacity="0.7" />
+      <rect x={left} y={y} width={width} height={height} rx="1.4" fill={fill} stroke={selected ? "#8c4a32" : "rgba(0,0,0,0.18)"} strokeWidth={selected ? 2 : 0.8} />
+      <rect x={left} y={y} width={width} height={height} rx="1.4" fill={`url(#${uid}-linen)`} opacity={material === "leather" ? 0.28 : 0.46} style={{ mixBlendMode: "overlay" }} />
+      <rect x={left} y={y} width={width} height={height} rx="1.4" fill={`url(#${uid}-spine-curve)`} />
       {material === "linen" && Array.from({ length: 8 }).map((_, index) => (
         <line key={index} x1={left + 1} y1={y + 6 + index * 9} x2={left + width - 1} y2={y + 8 + index * 9} stroke="rgba(255,255,255,0.08)" />
       ))}
-      {material === "leather" && <rect x={left} y={y} width={width} height={height} rx="1.5" fill="rgba(40,16,8,0.18)" />}
+      {material === "leather" && <rect x={left} y={y} width={width} height={height} rx="1.4" fill="rgba(40,16,8,0.18)" />}
       {material === "foil" && <rect x={left + 2} y={y + 8} width={width - 4} height={height - 16} fill="none" stroke="#f0d78c" strokeOpacity="0.55" />}
-      <rect x={left} y={y} width="2.2" height={height} fill="rgba(255,255,255,0.22)" />
-      <rect x={left + width - 2.4} y={y + 2} width="2.2" height={height - 3} fill={`url(#${uid}-page)`} />
+      <rect x={left} y={y} width="1.5" height={height} fill="rgba(255,255,255,0.28)" />
+      <rect x={left + 1.6} y={y + 1} width="1.1" height={height - 2} fill="rgba(20,12,8,0.28)" />
+      <rect x={left + width - 3.2} y={y + 1.4} width="3.2" height={height - 2.2} fill={`url(#${uid}-page)`} />
+      <rect x={left + width - 3.2} y={y + 1.4} width="0.7" height={height - 2.2} fill="rgba(255,255,255,0.35)" />
       {book.sprayedEdge !== "none" && (
         <rect x={left + 1} y={y} width={width - 2} height="3.2" fill={edgeFill(book.sprayedEdge)} />
       )}
@@ -443,6 +458,7 @@ function SpineBook({
           <rect x={left + 1} y={y + height - 14} width={width - 2} height="2.2" rx="0.6" fill="rgba(0,0,0,0.18)" />
         </>
       )}
+      <rect x={left + 1} y={y + 8} width={width - 2} height={height - 16} fill={`url(#${uid}-foil-sheen)`} opacity={material === "foil" ? 0.55 : 0.18} />
       <text
         transform={`rotate(-90 ${left + width / 2} ${y + height / 2})`}
         x={left + width / 2}
@@ -452,6 +468,7 @@ function SpineBook({
         fill={ink}
         fontSize="9.2"
         fontFamily="Georgia, serif"
+        style={{ paintOrder: "stroke", stroke: material === "foil" ? "rgba(255,236,180,0.35)" : "rgba(255,255,255,0.08)", strokeWidth: 0.4 }}
       >
         {book.title.length > 16 ? `${book.title.slice(0, 15)}…` : book.title}
       </text>
@@ -493,8 +510,10 @@ function FaceBook({
         onSelect();
       }}
     >
-      <rect x={x + 6} y={y + 8} width={74} height={100} fill="rgba(20,12,8,0.28)" />
+      <ellipse cx={x + 38} cy={y + 104} rx="34" ry="3.2" fill="rgba(20,12,8,0.36)" />
+      <rect x={x + 7} y={y + 9} width={74} height={100} fill="rgba(20,12,8,0.3)" />
       <polygon points={`${x + 70},${y + 4} ${x + 80},${y + 10} ${x + 80},${y + 106} ${x + 70},${y + 100}`} fill={`url(#${uid}-page)`} />
+      <polygon points={`${x + 70},${y + 4} ${x + 80},${y + 10} ${x + 80},${y + 106} ${x + 70},${y + 100}`} fill={`url(#${uid}-linen)`} opacity="0.22" style={{ mixBlendMode: "overlay" }} />
       {book.sprayedEdge !== "none" && (
         <polygon points={`${x + 70},${y + 4} ${x + 80},${y + 10} ${x + 80},${y + 16} ${x + 70},${y + 10}`} fill={edgeFill(book.sprayedEdge)} />
       )}
@@ -503,9 +522,11 @@ function FaceBook({
       ) : (
         <rect x={x} y={y} width={70} height={100} fill={book.palette[0]} />
       )}
+      {!book.coverUrl && <rect x={x} y={y} width={70} height={100} fill={`url(#${uid}-linen)`} opacity="0.34" style={{ mixBlendMode: "overlay" }} />}
       <rect x={x} y={y} width={70} height={100} fill={`url(#${uid}-sheen)`} />
-      <rect x={x} y={y} width="3" height="100" fill="rgba(40,24,12,0.28)" />
-      <rect x={x + 3} y={y} width="1.2" height="100" fill="rgba(255,255,255,0.18)" />
+      <rect x={x} y={y} width={70} height="18" fill="rgba(255,255,255,0.08)" />
+      <rect x={x} y={y} width="3.2" height="100" fill="rgba(40,24,12,0.32)" />
+      <rect x={x + 3.2} y={y} width="1.2" height="100" fill="rgba(255,255,255,0.2)" />
       {book.pageTabs !== "none" && (TAB_COLORS[book.pageTabs] ?? []).slice(0, 3).map((color, index) => (
         <rect key={color} x={x + 72} y={y + 18 + index * 12} width="7" height="8" rx="1" fill={color} />
       ))}
@@ -555,6 +576,7 @@ function BookStack({
         return (
           <g key={layer.itemId}>
             <rect x={x + 1} y={y} width={36} height={8} rx="1" fill={layer.palette[0] ?? "#6d4c3d"} />
+            <rect x={x + 1} y={y} width={36} height={8} rx="1" fill={`url(#${uid}-linen)`} opacity="0.4" style={{ mixBlendMode: "overlay" }} />
             <rect x={x + 34} y={y + 1} width={3} height={6} fill={layer.sprayedEdge !== "none" ? edgeFill(layer.sprayedEdge) : "#f3ead8"} />
             <rect x={x + 2} y={y + 1} width={30} height="1.4" fill="rgba(255,255,255,0.2)" />
           </g>

@@ -1,11 +1,10 @@
+import { randomBytes } from "node:crypto";
 import { CATALOG, CURATED, UPCOMING, coverForIsbn } from "./catalog";
 import { newId, nowIso, query, queryOne } from "./db";
 import { hashPassword } from "./password";
 import { fallbackPalette } from "./palette";
 import { createRoomFromTemplate } from "./shelves";
 import { refreshUnlocks } from "./milestones";
-
-const DEMO_PASSWORD = "read-with-bookdrift";
 
 type ReaderSeed = {
   email: string;
@@ -205,11 +204,11 @@ export async function seedIfNeeded(): Promise<void> {
   const releases = await ensureReleases();
   await ensureLists(catalog);
 
-  const passwordHash = await hashPassword(DEMO_PASSWORD);
   for (const reader of READERS) {
     const existing = await queryOne<{ id: string }>("SELECT id FROM users WHERE username = ?", [reader.username]);
     if (existing) continue;
     const userId = newId();
+    const passwordHash = await hashPassword(randomBytes(24).toString("hex"));
     await query(
       `INSERT INTO users (id, email, username, display_name, password_hash, bio, profile_public, notify_release_day, notify_weekly_digest, created_at)
        VALUES (?, ?, ?, ?, ?, ?, 1, 1, 1, ?)`,
@@ -261,4 +260,3 @@ export async function seedIfNeeded(): Promise<void> {
   }
 }
 
-export { DEMO_PASSWORD };

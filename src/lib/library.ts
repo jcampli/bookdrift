@@ -63,6 +63,17 @@ const ITEM_SELECT = `
   LEFT JOIN shelves ON shelves.id = placements.shelf_id
 `;
 
+export function publicBook(book: BookView): BookView {
+  return {
+    ...book,
+    status: "",
+    rating: null,
+    progress: 0,
+    notes: "",
+    customShelves: [],
+  };
+}
+
 export function mapBook(row: ItemRow): BookView {
   const authors = parseJson<string[]>(row.authors, []);
   const palette = parseJson<string[]>(row.palette, []);

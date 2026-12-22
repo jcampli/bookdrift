@@ -92,6 +92,11 @@ export async function findUserByLogin(login: string): Promise<UserRow | null> {
   return queryOne<UserRow>("SELECT * FROM users WHERE email = ? OR username = ?", [value, value]);
 }
 
+export async function userByUsername(username: string): Promise<SessionUser | null> {
+  const row = await queryOne<UserRow>("SELECT * FROM users WHERE username = ?", [username.trim().toLowerCase()]);
+  return row ? mapUser(row) : null;
+}
+
 export async function authenticate(login: string, password: string): Promise<SessionUser | null> {
   const row = await findUserByLogin(login);
   if (!row) return null;

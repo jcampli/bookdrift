@@ -2,7 +2,7 @@ import { getSessionUser } from "@/lib/auth";
 import { ensureReady } from "@/lib/boot";
 import { query } from "@/lib/db";
 import { errorResponse, json } from "@/lib/http";
-import { listLibrary } from "@/lib/library";
+import { listLibrary, publicBook } from "@/lib/library";
 import { recommender } from "@/lib/recommend";
 import { listRooms } from "@/lib/shelves";
 
@@ -52,7 +52,7 @@ export async function GET() {
         displayName: reader.display_name,
         bio: reader.bio,
         room: readerRooms[0] ?? null,
-        books: books.filter((book) => book.placement),
+        books: books.filter((book) => book.placement).map(publicBook),
       });
     }
 

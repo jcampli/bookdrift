@@ -1,7 +1,7 @@
 import { ensureReady } from "@/lib/boot";
 import { asInt, queryOne } from "@/lib/db";
 import { errorResponse, json } from "@/lib/http";
-import { listLibrary } from "@/lib/library";
+import { listLibrary, publicBook } from "@/lib/library";
 import { listRooms } from "@/lib/shelves";
 
 export async function GET(_request: Request, context: { params: Promise<{ username: string }> }) {
@@ -19,7 +19,7 @@ export async function GET(_request: Request, context: { params: Promise<{ userna
     return json({
       profile: { username: user.username, displayName: user.display_name, bio: user.bio },
       rooms: await listRooms(user.id),
-      books: await listLibrary(user.id),
+      books: (await listLibrary(user.id)).map(publicBook),
     });
   } catch (error) {
     return errorResponse(error);

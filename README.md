@@ -11,7 +11,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). The first request creates `data/bookdrift.db`, applies migrations, and seeds demo readers.
 
-One-click demo login opens the `demo` shelf. Demo accounts use the password `read-with-bookdrift` if you sign in manually as `demo`, `elena-vasquez`, `jonah-reed`, or `priya-shah`.
+One-click demo login opens the sample `demo` shelf. The other seeded readers are public rooms you can browse.
 
 ## What you can do
 

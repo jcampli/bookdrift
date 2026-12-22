@@ -2,7 +2,8 @@ import { getSessionUser } from "@/lib/auth";
 import { ensureReady } from "@/lib/boot";
 import { query } from "@/lib/db";
 import { errorResponse, json } from "@/lib/http";
-import { listLibrary, publicBook } from "@/lib/library";
+import { listLibrary, tourBook } from "@/lib/library";
+import { listQuotes } from "@/lib/quotes";
 import { recommender } from "@/lib/recommend";
 import { listRooms } from "@/lib/shelves";
 
@@ -47,12 +48,14 @@ export async function GET() {
     for (const reader of readers) {
       const readerRooms = await listRooms(reader.id);
       const books = await listLibrary(reader.id);
+      const quotes = await listQuotes(reader.id);
       rooms.push({
         username: reader.username,
         displayName: reader.display_name,
         bio: reader.bio,
         room: readerRooms[0] ?? null,
-        books: books.filter((book) => book.placement).map(publicBook),
+        books: books.filter((book) => book.placement || books.some((other) => other.placement?.stackIds.includes(book.itemId))).map(tourBook),
+        quotes: quotes.slice(0, 4),
       });
     }
 

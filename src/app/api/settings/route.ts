@@ -14,14 +14,17 @@ export async function PATCH(request: Request) {
       profilePublic?: boolean;
       notifyReleaseDay?: boolean;
       notifyWeeklyDigest?: boolean;
+      yearlyGoal?: number;
     }>(request);
+    const goal = body.yearlyGoal === undefined ? null : Math.max(1, Math.min(365, Math.round(body.yearlyGoal)));
     await query(
       `UPDATE users SET
         display_name = COALESCE(?, display_name),
         bio = COALESCE(?, bio),
         profile_public = COALESCE(?, profile_public),
         notify_release_day = COALESCE(?, notify_release_day),
-        notify_weekly_digest = COALESCE(?, notify_weekly_digest)
+        notify_weekly_digest = COALESCE(?, notify_weekly_digest),
+        yearly_goal = COALESCE(?, yearly_goal)
        WHERE id = ?`,
       [
         body.displayName?.trim().slice(0, 40) ?? null,
@@ -29,6 +32,7 @@ export async function PATCH(request: Request) {
         body.profilePublic === undefined ? null : body.profilePublic ? 1 : 0,
         body.notifyReleaseDay === undefined ? null : body.notifyReleaseDay ? 1 : 0,
         body.notifyWeeklyDigest === undefined ? null : body.notifyWeeklyDigest ? 1 : 0,
+        goal,
         user.id,
       ],
     );

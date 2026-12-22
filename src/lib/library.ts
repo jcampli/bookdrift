@@ -22,6 +22,11 @@ export type BookView = {
   finishedAt: string | null;
   owned: boolean;
   loved: boolean;
+  sprayedEdge: string;
+  pageTabs: string;
+  favoriteSeal: boolean;
+  tropes: string[];
+  reflection: string;
   notes: string;
   customShelves: string[];
   isbn13: string | null;
@@ -29,7 +34,7 @@ export type BookView = {
   coverUrl: string;
   palette: string[];
   publisher: string;
-  placement: { shelfId: string; slotIndex: number; faceOut: boolean; roomId: string } | null;
+  placement: { shelfId: string; slotIndex: number; faceOut: boolean; stacked: boolean; stackIds: string[]; roomId: string } | null;
 };
 
 type ItemRow = {
@@ -50,6 +55,14 @@ type ItemRow = {
   finished_at: string | null;
   owned: number | null;
   loved: number | null;
+  stars: number | null;
+  sprayed_edge: string | null;
+  page_tabs: string | null;
+  favorite_seal: number | null;
+  tropes: string | null;
+  reflection: string | null;
+  stacked: number | null;
+  stack_ids: string | null;
   notes: string;
   custom_shelves: string;
   isbn13: string | null;
@@ -66,11 +79,12 @@ type ItemRow = {
 const ITEM_SELECT = `
   SELECT library_items.id AS item_id, works.id AS work_id, library_items.edition_id,
     works.title, works.authors, works.subjects, works.description, works.first_publish_year,
-    library_items.status, library_items.rating, library_items.progress, library_items.current_page, library_items.total_pages,
+    library_items.status, library_items.rating, library_items.stars, library_items.progress, library_items.current_page, library_items.total_pages,
     library_items.started_at, library_items.finished_at, library_items.owned, library_items.loved,
+    library_items.sprayed_edge, library_items.page_tabs, library_items.favorite_seal, library_items.tropes, library_items.reflection,
     library_items.notes, library_items.custom_shelves,
     editions.isbn13, editions.page_count, editions.cover_url, editions.palette, editions.publisher,
-    placements.shelf_id, placements.slot_index, placements.face_out, shelves.room_id
+    placements.shelf_id, placements.slot_index, placements.face_out, placements.stacked, placements.stack_ids, shelves.room_id
   FROM library_items
   JOIN works ON works.id = library_items.work_id
   LEFT JOIN editions ON editions.id = library_items.edition_id
@@ -91,7 +105,21 @@ export function publicBook(book: BookView): BookView {
     finishedAt: null,
     owned: false,
     loved: false,
+    sprayedEdge: book.sprayedEdge,
+    pageTabs: book.pageTabs,
+    favoriteSeal: book.favoriteSeal,
+    tropes: [],
+    reflection: "",
     notes: "",
+    customShelves: [],
+  };
+}
+
+export function tourBook(book: BookView): BookView {
+  return {
+    ...book,
+    notes: "",
+    reflection: "",
     customShelves: [],
   };
 }
@@ -109,7 +137,7 @@ export function mapBook(row: ItemRow): BookView {
     description: row.description,
     year: row.first_publish_year,
     status: row.status,
-    rating: row.rating,
+    rating: row.stars == null ? row.rating : Number(row.stars),
     progress: asInt(row.progress),
     progressPercent: asInt(row.progress),
     currentPage: row.current_page == null ? null : asInt(row.current_page),
@@ -118,6 +146,11 @@ export function mapBook(row: ItemRow): BookView {
     finishedAt: row.finished_at,
     owned: asInt(row.owned) === 1,
     loved: asInt(row.loved) === 1,
+    sprayedEdge: row.sprayed_edge || "none",
+    pageTabs: row.page_tabs || "none",
+    favoriteSeal: asInt(row.favorite_seal) === 1,
+    tropes: parseJson<string[]>(row.tropes, []),
+    reflection: row.reflection ?? "",
     notes: row.notes,
     customShelves: parseJson<string[]>(row.custom_shelves, []),
     isbn13: row.isbn13,
@@ -127,7 +160,7 @@ export function mapBook(row: ItemRow): BookView {
     publisher: row.publisher ?? "",
     placement:
       row.shelf_id && row.slot_index !== null && row.room_id
-        ? { shelfId: row.shelf_id, slotIndex: asInt(row.slot_index), faceOut: asInt(row.face_out) === 1, roomId: row.room_id }
+        ? { shelfId: row.shelf_id, slotIndex: asInt(row.slot_index), faceOut: asInt(row.face_out) === 1, stacked: asInt(row.stacked) === 1, stackIds: parseJson<string[]>(row.stack_ids, []), roomId: row.room_id }
         : null,
   };
 }
@@ -263,6 +296,11 @@ export async function updateLibraryItem(
     customShelves?: string[];
     owned?: boolean;
     loved?: boolean;
+    sprayedEdge?: string;
+    pageTabs?: string;
+    favoriteSeal?: boolean;
+    tropes?: string[];
+    reflection?: string;
   },
 ): Promise<BookView> {
   const current = await queryOne<{
@@ -312,6 +350,14 @@ export async function updateLibraryItem(
     synced.progressPercent = 100;
     if (synced.totalPages) synced.currentPage = synced.totalPages;
   }
+  if (patch.rating !== undefined && patch.rating !== null) {
+    const half = patch.rating * 2;
+    if (patch.rating < 0.5 || patch.rating > 5 || !Number.isInteger(half)) {
+      const error = new Error("Ratings use half stars from 0.5 to 5.");
+      (error as Error & { status: number }).status = 400;
+      throw error;
+    }
+  }
   const stamp = nowIso();
   const startedAt = status === "reading" || status === "finished" ? current.started_at ?? stamp : current.started_at;
   const finishedAt = status === "finished" ? current.finished_at ?? stamp : status === "reading" || status === "want_to_read" ? null : current.finished_at;
@@ -319,6 +365,12 @@ export async function updateLibraryItem(
     `UPDATE library_items SET
       status = ?,
       rating = COALESCE(?, rating),
+      stars = COALESCE(?, stars),
+      sprayed_edge = COALESCE(?, sprayed_edge),
+      page_tabs = COALESCE(?, page_tabs),
+      favorite_seal = COALESCE(?, favorite_seal),
+      tropes = COALESCE(?, tropes),
+      reflection = COALESCE(?, reflection),
       progress = ?,
       current_page = ?,
       total_pages = ?,
@@ -333,7 +385,13 @@ export async function updateLibraryItem(
      WHERE id = ? AND user_id = ?`,
     [
       status,
+      patch.rating === undefined ? null : patch.rating == null ? null : Math.floor(patch.rating),
       patch.rating === undefined ? null : patch.rating,
+      patch.sprayedEdge ?? null,
+      patch.pageTabs ?? null,
+      patch.favoriteSeal === undefined ? null : patch.favoriteSeal ? 1 : 0,
+      patch.tropes ? JSON.stringify(patch.tropes.slice(0, 8)) : null,
+      patch.reflection ?? null,
       synced.progressPercent,
       synced.currentPage,
       synced.totalPages,
@@ -350,7 +408,7 @@ export async function updateLibraryItem(
     ],
   );
   if (patch.rating === null) {
-    await query("UPDATE library_items SET rating = NULL WHERE id = ? AND user_id = ?", [itemId, userId]);
+    await query("UPDATE library_items SET rating = NULL, stars = NULL WHERE id = ? AND user_id = ?", [itemId, userId]);
   }
   await refreshUnlocks(userId);
   const book = await getLibraryItem(userId, itemId);

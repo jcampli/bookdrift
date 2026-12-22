@@ -16,7 +16,7 @@ export async function refreshUnlocks(userId: string): Promise<string[]> {
   );
   const placed = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM placements WHERE user_id = ?", [userId]);
   const stars = await queryOne<{ n: number }>(
-    "SELECT COUNT(*) AS n FROM library_items WHERE user_id = ? AND rating = 5",
+    "SELECT COUNT(*) AS n FROM library_items WHERE user_id = ? AND COALESCE(stars, rating) >= 5",
     [userId],
   );
   const watches = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM watches WHERE user_id = ?", [userId]);

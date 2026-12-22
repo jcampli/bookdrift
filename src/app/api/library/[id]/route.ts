@@ -1,7 +1,9 @@
 import { requireUser } from "@/lib/auth";
 import { ensureReady } from "@/lib/boot";
 import { assertSameOrigin, errorResponse, json, readJson } from "@/lib/http";
+import { cleanTropes, isPageTabs, isSprayedEdge } from "@/lib/flair";
 import { editionsForWork, getLibraryItem, updateLibraryItem } from "@/lib/library";
+import { listQuotes } from "@/lib/quotes";
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
   try {
@@ -10,7 +12,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     const { id } = await context.params;
     const book = await getLibraryItem(user.id, id);
     if (!book) return json({ error: "Book not found" }, 404);
-    return json({ book, editions: await editionsForWork(book.workId) });
+    return json({ book, editions: await editionsForWork(book.workId), quotes: await listQuotes(user.id, id) });
   } catch (error) {
     return errorResponse(error);
   }
@@ -33,8 +35,19 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       editionId?: string;
       owned?: boolean;
       loved?: boolean;
+      sprayedEdge?: string;
+      pageTabs?: string;
+      favoriteSeal?: boolean;
+      tropes?: string[];
+      reflection?: string;
     }>(request);
-    const book = await updateLibraryItem(user.id, id, body);
+    if (body.sprayedEdge && !isSprayedEdge(body.sprayedEdge)) return json({ error: "Unknown sprayed edge." }, 400);
+    if (body.pageTabs && !isPageTabs(body.pageTabs)) return json({ error: "Unknown page tabs." }, 400);
+    const book = await updateLibraryItem(user.id, id, {
+      ...body,
+      tropes: body.tropes ? cleanTropes(body.tropes) : undefined,
+      reflection: body.reflection?.slice(0, 800),
+    });
     return json({ book });
   } catch (error) {
     return errorResponse(error);

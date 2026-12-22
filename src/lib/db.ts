@@ -116,7 +116,43 @@ const LIBRARY_COLUMNS: { name: string; sqlite: string; postgres: string }[] = [
   { name: "started_at", sqlite: "TEXT", postgres: "TEXT" },
   { name: "owned", sqlite: "INTEGER NOT NULL DEFAULT 0", postgres: "INTEGER NOT NULL DEFAULT 0" },
   { name: "loved", sqlite: "INTEGER NOT NULL DEFAULT 0", postgres: "INTEGER NOT NULL DEFAULT 0" },
+  { name: "stars", sqlite: "REAL", postgres: "REAL" },
+  { name: "sprayed_edge", sqlite: "TEXT NOT NULL DEFAULT 'none'", postgres: "TEXT NOT NULL DEFAULT 'none'" },
+  { name: "page_tabs", sqlite: "TEXT NOT NULL DEFAULT 'none'", postgres: "TEXT NOT NULL DEFAULT 'none'" },
+  { name: "favorite_seal", sqlite: "INTEGER NOT NULL DEFAULT 0", postgres: "INTEGER NOT NULL DEFAULT 0" },
+  { name: "tropes", sqlite: "TEXT NOT NULL DEFAULT '[]'", postgres: "TEXT NOT NULL DEFAULT '[]'" },
+  { name: "reflection", sqlite: "TEXT NOT NULL DEFAULT ''", postgres: "TEXT NOT NULL DEFAULT ''" },
 ];
+
+const USER_COLUMNS: { name: string; sqlite: string; postgres: string }[] = [
+  { name: "yearly_goal", sqlite: "INTEGER NOT NULL DEFAULT 30", postgres: "INTEGER NOT NULL DEFAULT 30" },
+  { name: "reading_streak", sqlite: "INTEGER NOT NULL DEFAULT 0", postgres: "INTEGER NOT NULL DEFAULT 0" },
+  { name: "last_read_on", sqlite: "TEXT", postgres: "TEXT" },
+];
+
+const PLACEMENT_COLUMNS: { name: string; sqlite: string; postgres: string }[] = [
+  { name: "stacked", sqlite: "INTEGER NOT NULL DEFAULT 0", postgres: "INTEGER NOT NULL DEFAULT 0" },
+  { name: "stack_ids", sqlite: "TEXT NOT NULL DEFAULT '[]'", postgres: "TEXT NOT NULL DEFAULT '[]'" },
+];
+
+const EXTRA_TABLES = `
+CREATE TABLE IF NOT EXISTS quotes (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  library_item_id TEXT NOT NULL,
+  body TEXT NOT NULL,
+  page INTEGER,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS reading_sessions (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  library_item_id TEXT,
+  minutes INTEGER NOT NULL,
+  started_at TEXT NOT NULL,
+  ended_at TEXT NOT NULL
+);
+`;
 
 function ensureSqliteLibraryColumns(db: Database.Database): void {
   const existing = new Set(
@@ -136,6 +172,20 @@ function ensureSqliteLibraryColumns(db: Database.Database): void {
   ) WHERE total_pages IS NULL`);
   db.exec(`UPDATE library_items SET current_page = CAST(ROUND(progress * COALESCE(total_pages, 0) / 100.0) AS INTEGER)
     WHERE current_page IS NULL AND total_pages IS NOT NULL AND progress > 0`);
+  addSqliteColumns(db, "users", USER_COLUMNS);
+  addSqliteColumns(db, "placements", PLACEMENT_COLUMNS);
+  db.exec(EXTRA_TABLES);
+  db.exec(`UPDATE library_items SET stars = rating WHERE stars IS NULL AND rating IS NOT NULL`);
+}
+
+function addSqliteColumns(db: Database.Database, table: string, columns: { name: string; sqlite: string }[]): void {
+  const existing = new Set(
+    (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((column) => column.name),
+  );
+  if (!existing.size) return;
+  for (const column of columns) {
+    if (!existing.has(column.name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column.name} ${column.sqlite}`);
+  }
 }
 
 async function ensurePostgresLibraryColumns(): Promise<void> {
@@ -153,6 +203,14 @@ async function ensurePostgresLibraryColumns(): Promise<void> {
     await pool.query(`UPDATE library_items SET owned = 1 WHERE status = 'finished' AND owned = 0`);
     await pool.query(`UPDATE library_items SET loved = 1 WHERE rating >= 5 AND loved = 0`);
   }
+  for (const column of USER_COLUMNS) {
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ${column.name} ${column.postgres}`);
+  }
+  for (const column of PLACEMENT_COLUMNS) {
+    await pool.query(`ALTER TABLE placements ADD COLUMN IF NOT EXISTS ${column.name} ${column.postgres}`);
+  }
+  await pool.query(EXTRA_TABLES);
+  await pool.query(`UPDATE library_items SET stars = rating WHERE stars IS NULL AND rating IS NOT NULL`);
 }
 
 export async function ready(): Promise<void> {

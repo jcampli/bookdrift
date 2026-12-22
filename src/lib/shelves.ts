@@ -215,7 +215,53 @@ export async function placeBook(userId: string, itemId: string, shelfId: string,
 }
 
 export async function unplaceBook(userId: string, itemId: string): Promise<void> {
+  const stacked = await query<{ id: string; stack_ids: string }>(
+    "SELECT id, stack_ids FROM placements WHERE user_id = ? AND stacked = 1",
+    [userId],
+  );
+  for (const row of stacked) {
+    const ids = parseJson<string[]>(row.stack_ids, []);
+    if (ids.includes(itemId)) {
+      await query("UPDATE placements SET stack_ids = ? WHERE id = ?", [JSON.stringify(ids.filter((id) => id !== itemId)), row.id]);
+    }
+  }
   await query("DELETE FROM placements WHERE user_id = ? AND library_item_id = ?", [userId, itemId]);
+}
+
+export async function stackBooks(userId: string, itemId: string, companionIds: string[]): Promise<void> {
+  const placement = await queryOne<{ id: string; shelf_id: string }>(
+    "SELECT id, shelf_id FROM placements WHERE user_id = ? AND library_item_id = ?",
+    [userId, itemId],
+  );
+  if (!placement) {
+    const error = new Error("Place the book on a shelf before stacking it.");
+    (error as Error & { status: number }).status = 400;
+    throw error;
+  }
+  const shelf = await queryOne<{ kind: string }>("SELECT kind FROM shelves WHERE id = ?", [placement.shelf_id]);
+  if (shelf?.kind !== "row") {
+    const error = new Error("Stacks sit on the long shelves.");
+    (error as Error & { status: number }).status = 400;
+    throw error;
+  }
+  const unique = [...new Set(companionIds.filter((id) => id && id !== itemId))].slice(0, 2);
+  for (const companionId of unique) {
+    const item = await queryOne<{ id: string; owned: number; loved: number }>(
+      "SELECT id, owned, loved FROM library_items WHERE id = ? AND user_id = ?",
+      [companionId, userId],
+    );
+    if (!item || (asInt(item.owned) !== 1 && asInt(item.loved) !== 1)) {
+      const error = new Error("Only owned or loved books can join a stack.");
+      (error as Error & { status: number }).status = 400;
+      throw error;
+    }
+    await unplaceBook(userId, companionId);
+  }
+  await query("UPDATE placements SET stacked = ?, stack_ids = ?, face_out = 0 WHERE id = ?", [
+    unique.length ? 1 : 0,
+    JSON.stringify(unique),
+    placement.id,
+  ]);
 }
 
 export async function autoArrange(userId: string, roomId: string): Promise<number> {

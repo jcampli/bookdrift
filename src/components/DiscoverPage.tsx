@@ -10,7 +10,7 @@ import type { RoomView } from "@/lib/shelves";
 
 type DiscoverData = {
   lists: { slug: string; title: string; vibe: string; description: string; books: { workId: string; title: string; authors: string[]; coverUrl: string }[] }[];
-  rooms: { username: string; displayName: string; bio: string; room: RoomView | null; books: BookView[] }[];
+  rooms: { username: string; displayName: string; bio: string; room: RoomView | null; books: BookView[]; quotes?: { body: string; page: number | null }[] }[];
   recommendations: { workId: string; title: string; authors: string[]; coverUrl: string; reason: string }[];
 };
 
@@ -35,9 +35,22 @@ export function DiscoverPage() {
 
   return (
     <AppChrome>
-      <h1 className="serif" style={{ fontWeight: 500 }}>Discover</h1>
+      <h1 className="serif" style={{ fontWeight: 500 }}>Explore</h1>
       {message && <div className="toast" role="status">{message}</div>}
       <section>
+        <h2 className="serif">Rooms to wander</h2>
+        {data?.rooms.map((reader) => (
+          <div key={reader.username} className="card" style={{ padding: 12, marginBottom: 12 }}>
+            <Link href={`/u/${reader.username}`} className="serif" style={{ fontSize: 22, textDecoration: "none" }}>{reader.displayName}</Link>
+            <p className="muted">{reader.room?.name ? `${reader.room.name} · ` : ""}{reader.bio}</p>
+            {reader.room && <RoomScene room={reader.room} books={reader.books} onBookTap={(book) => add(book.workId, book.title)} />}
+            {reader.quotes?.[0] && <p className="muted">“{reader.quotes[0].body}”</p>}
+            <p className="muted">Tap a book to add it to your TBR.</p>
+          </div>
+        ))}
+      </section>
+
+      <section style={{ marginTop: 22 }}>
         <h2 className="serif">Recommend from my shelf</h2>
         <div style={{ display: "grid", gap: 8 }}>
           {data?.recommendations.map((item) => (
@@ -72,17 +85,6 @@ export function DiscoverPage() {
         ))}
       </section>
 
-      <section style={{ marginTop: 12 }}>
-        <h2 className="serif">Public rooms</h2>
-        {data?.rooms.map((reader) => (
-          <div key={reader.username} className="card" style={{ padding: 12, marginBottom: 12 }}>
-            <Link href={`/u/${reader.username}`} className="serif" style={{ fontSize: 22, textDecoration: "none" }}>{reader.displayName}</Link>
-            <p className="muted">{reader.bio}</p>
-            {reader.room && <RoomScene room={reader.room} books={reader.books} onBookTap={(book) => add(book.workId, book.title)} />}
-            <p className="muted">Tap a book to add it to your TBR.</p>
-          </div>
-        ))}
-      </section>
     </AppChrome>
   );
 }

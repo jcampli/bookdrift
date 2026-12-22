@@ -15,6 +15,9 @@ export type SessionUser = {
   profilePublic: boolean;
   notifyReleaseDay: boolean;
   notifyWeeklyDigest: boolean;
+  yearlyGoal: number;
+  readingStreak: number;
+  lastReadOn: string | null;
 };
 
 type UserRow = {
@@ -26,6 +29,9 @@ type UserRow = {
   profile_public: number;
   notify_release_day: number;
   notify_weekly_digest: number;
+  yearly_goal: number | null;
+  reading_streak: number | null;
+  last_read_on: string | null;
   password_hash: string;
 };
 
@@ -39,6 +45,9 @@ function mapUser(row: UserRow): SessionUser {
     profilePublic: asInt(row.profile_public) === 1,
     notifyReleaseDay: asInt(row.notify_release_day) === 1,
     notifyWeeklyDigest: asInt(row.notify_weekly_digest) === 1,
+    yearlyGoal: asInt(row.yearly_goal, 30) || 30,
+    readingStreak: asInt(row.reading_streak),
+    lastReadOn: row.last_read_on,
   };
 }
 

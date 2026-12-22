@@ -6,7 +6,7 @@ import { fallbackPalette } from "./palette";
 import { createRoomFromTemplate } from "./shelves";
 import { refreshUnlocks } from "./milestones";
 
-const DEMO_SEED = "stage2-v2";
+const DEMO_SEED = "realism-v3c";
 
 type SeedBook = {
   key: string;
@@ -17,6 +17,12 @@ type SeedBook = {
   place: boolean;
   faceOut?: boolean;
   progress: number;
+  sprayedEdge?: string;
+  pageTabs?: string;
+  favoriteSeal?: boolean;
+  tropes?: string[];
+  quote?: string;
+  quotePage?: number;
 };
 
 type ReaderSeed = {
@@ -26,11 +32,17 @@ type ReaderSeed = {
   bio: string;
   templateId: string;
   roomName: string;
+  wall: string;
+  shelfStyle: string;
+  lighting: string;
+  rug: string;
   windowView: string;
   art: string;
   plants: string;
   lamp: string;
   trinkets: string[];
+  yearlyGoal: number;
+  streak: number;
   books: SeedBook[];
   follows: string[];
   watches: string[];
@@ -41,41 +53,47 @@ const READERS: ReaderSeed[] = [
     email: "demo@bookdrift.local",
     username: "demo",
     displayName: "Demo Reader",
-    bio: "A sample shelf for trying Bookdrift. Rearrange anything.",
-    templateId: "sunlit-loft",
-    roomName: "Owned & loved",
-    windowView: "golden-hour",
-    art: "botanical",
-    plants: "monstera",
+    bio: "A gallery shelf for trying Bookdrift. Rearrange anything.",
+    templateId: "minimal-studio",
+    roomName: "Modern Gallery",
+    wall: "gallery",
+    shelfStyle: "lacquer",
+    lighting: "day",
+    rug: "linen",
+    windowView: "city-dusk",
+    art: "abstract",
+    plants: "succulent",
     lamp: "brass",
-    trinkets: ["stack", "mug", "candle", "cat", "bookends", "globe"],
+    trinkets: ["stack", "mug", "candle", "bookends", "globe"],
+    yearlyGoal: 30,
+    streak: 4,
     books: [
-      { key: "piranesi", status: "finished", rating: 5, owned: true, loved: true, place: true, faceOut: true, progress: 100 },
-      { key: "klara", status: "finished", rating: 5, owned: true, loved: true, place: true, faceOut: true, progress: 100 },
-      { key: "tomorrow", status: "finished", rating: 4, owned: true, loved: false, place: true, faceOut: true, progress: 100 },
-      { key: "night-circus", status: "finished", rating: 5, owned: true, loved: true, place: true, faceOut: true, progress: 100 },
-      { key: "educated", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100 },
-      { key: "pride", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100 },
-      { key: "moscow", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100 },
-      { key: "hobbit", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100 },
-      { key: "left-hand", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100 },
-      { key: "dune", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100 },
-      { key: "beloved", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100 },
-      { key: "achilles", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100 },
-      { key: "station-eleven", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100 },
-      { key: "thursday", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100 },
-      { key: "cerulean", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100 },
-      { key: "gatsby", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100 },
-      { key: "addie", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100 },
-      { key: "good-omens", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100 },
-      { key: "neverwhere", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100 },
-      { key: "lincoln", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100 },
-      { key: "circe", status: "reading", rating: 4, owned: true, loved: false, place: false, progress: 38 },
-      { key: "sweetgrass", status: "reading", rating: null, owned: true, loved: false, place: false, progress: 74 },
-      { key: "babel", status: "want_to_read", rating: null, owned: false, loved: false, place: false, progress: 0 },
-      { key: "hail-mary", status: "want_to_read", rating: null, owned: false, loved: false, place: false, progress: 0 },
-      { key: "name-wind", status: "want_to_read", rating: null, owned: true, loved: false, place: false, progress: 0 },
-      { key: "mexican-gothic", status: "want_to_read", rating: null, owned: false, loved: false, place: false, progress: 0 },
+      { key: "piranesi", status: "finished", rating: 5, owned: true, loved: true, place: true, faceOut: true, progress: 100, sprayedEdge: "gold", pageTabs: "pastel", favoriteSeal: true, tropes: ["Atmospheric", "Plot Twist"], quote: "The beauty of the House is immeasurable; its kindness infinite.", quotePage: 14 },
+      { key: "klara", status: "finished", rating: 4.5, owned: true, loved: true, place: true, faceOut: true, progress: 100, sprayedEdge: "marble", tropes: ["Atmospheric", "Speculative"] },
+      { key: "tomorrow", status: "finished", rating: 4, owned: true, loved: false, place: true, faceOut: true, progress: 100, sprayedEdge: "emerald", pageTabs: "earth", tropes: ["Found Family"] },
+      { key: "night-circus", status: "finished", rating: 5, owned: true, loved: true, place: true, faceOut: true, progress: 100, sprayedEdge: "galaxy", favoriteSeal: true, tropes: ["Atmospheric", "Slow Burn"] },
+      { key: "educated", status: "finished", rating: 4.5, owned: true, loved: true, place: true, progress: 100, sprayedEdge: "gold", tropes: ["Tearjerker"] },
+      { key: "pride", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100, pageTabs: "pastel", tropes: ["Enemies to Lovers", "Slow Burn"] },
+      { key: "moscow", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100, sprayedEdge: "crimson", favoriteSeal: true, tropes: ["Atmospheric"] },
+      { key: "hobbit", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100, tropes: ["Found Family", "Fast-Paced"] },
+      { key: "left-hand", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100, sprayedEdge: "galaxy", tropes: ["Speculative"] },
+      { key: "dune", status: "finished", rating: 4.5, owned: true, loved: true, place: true, progress: 100, sprayedEdge: "gold", tropes: ["Speculative", "Plot Twist"] },
+      { key: "beloved", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100, sprayedEdge: "crimson", tropes: ["Atmospheric", "Tearjerker"] },
+      { key: "achilles", status: "finished", rating: 4.5, owned: true, loved: false, place: true, progress: 100, pageTabs: "berry", tropes: ["Tearjerker", "Slow Burn"] },
+      { key: "station-eleven", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100, tropes: ["Atmospheric", "Speculative"] },
+      { key: "thursday", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100, tropes: ["Cozy"] },
+      { key: "cerulean", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100, tropes: ["Cozy", "Found Family"] },
+      { key: "gatsby", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100, tropes: ["Atmospheric"] },
+      { key: "addie", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100, sprayedEdge: "botanical", tropes: ["Slow Burn"] },
+      { key: "good-omens", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100, tropes: ["Fast-Paced"] },
+      { key: "neverwhere", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100, tropes: ["Atmospheric"] },
+      { key: "lincoln", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100, tropes: ["Plot Twist"] },
+      { key: "circe", status: "reading", rating: 4.5, owned: true, loved: false, place: false, progress: 38, tropes: ["Atmospheric", "Slow Burn"], quote: "I thought once that gods are the opposite of death, but I see now they are more dead than anything, for they are unchanging.", quotePage: 121 },
+      { key: "sweetgrass", status: "reading", rating: null, owned: true, loved: false, place: false, progress: 74, tropes: ["Cozy"] },
+      { key: "babel", status: "want_to_read", rating: null, owned: false, loved: false, place: false, progress: 0, tropes: ["Dark Academia"] },
+      { key: "hail-mary", status: "want_to_read", rating: null, owned: false, loved: false, place: false, progress: 0, tropes: ["Fast-Paced", "Speculative"] },
+      { key: "name-wind", status: "want_to_read", rating: null, owned: true, loved: false, place: false, progress: 0, tropes: ["Atmospheric"] },
+      { key: "mexican-gothic", status: "want_to_read", rating: null, owned: false, loved: false, place: false, progress: 0, tropes: ["Atmospheric"] },
     ],
     follows: ["Susanna Clarke", "Kazuo Ishiguro"],
     watches: ["Miss Lambert Steps Aboard Danger", "Modern Classic"],
@@ -84,21 +102,29 @@ const READERS: ReaderSeed[] = [
     email: "elena@bookdrift.local",
     username: "elena-vasquez",
     displayName: "Elena Vasquez",
-    bio: "Literary fiction, myth, and one chair by the window.",
-    templateId: "birch-alcove",
-    roomName: "Window shelf",
-    windowView: "morning-garden",
+    bio: "Walnut shelves, rainy windows, and annotated cloth spines.",
+    templateId: "evening-corner",
+    roomName: "Dark Academia Study",
+    wall: "ink",
+    shelfStyle: "walnut",
+    lighting: "night",
+    rug: "kilim",
+    windowView: "rainy-twilight",
     art: "literary",
-    plants: "pothos",
-    lamp: "ceramic",
-    trinkets: ["stack", "mug", "hourglass", "vinyl"],
+    plants: "dried",
+    lamp: "brass",
+    trinkets: ["candle", "globe", "bookends", "stack", "mug"],
+    yearlyGoal: 24,
+    streak: 6,
     books: [
-      { key: "beloved", status: "finished", rating: 5, owned: true, loved: true, place: true, faceOut: true, progress: 100 },
-      { key: "pachinko", status: "finished", rating: 5, owned: true, loved: true, place: true, faceOut: true, progress: 100 },
-      { key: "achilles", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100 },
-      { key: "normal-people", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100 },
-      { key: "gatsby", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100 },
-      { key: "cloud-cuckoo", status: "reading", rating: null, owned: true, loved: false, place: false, progress: 38 },
+      { key: "beloved", status: "finished", rating: 5, owned: true, loved: true, place: true, faceOut: true, progress: 100, sprayedEdge: "crimson", favoriteSeal: true, tropes: ["Atmospheric", "Tearjerker"], quote: "Freeing yourself was one thing, claiming ownership of that freed self was another.", quotePage: 95 },
+      { key: "pachinko", status: "finished", rating: 4.5, owned: true, loved: true, place: true, faceOut: true, progress: 100, sprayedEdge: "gold", pageTabs: "earth", tropes: ["Tearjerker"] },
+      { key: "achilles", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100, sprayedEdge: "gold", favoriteSeal: true, tropes: ["Slow Burn", "Tearjerker"] },
+      { key: "normal-people", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100, pageTabs: "berry", tropes: ["Slow Burn"] },
+      { key: "gatsby", status: "finished", rating: 4.5, owned: true, loved: false, place: true, progress: 100, sprayedEdge: "emerald", tropes: ["Atmospheric", "Dark Academia"] },
+      { key: "babel", status: "finished", rating: 4.5, owned: true, loved: true, place: true, progress: 100, sprayedEdge: "marble", pageTabs: "autumn", tropes: ["Dark Academia", "Plot Twist"] },
+      { key: "mexican-gothic", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100, tropes: ["Atmospheric", "Dark Academia"] },
+      { key: "cloud-cuckoo", status: "reading", rating: 4, owned: true, loved: false, place: false, progress: 42, tropes: ["Atmospheric"] },
       { key: "handmaid", status: "want_to_read", rating: null, owned: false, loved: false, place: false, progress: 0 },
       { key: "goldfinch", status: "want_to_read", rating: null, owned: false, loved: false, place: false, progress: 0 },
     ],
@@ -109,22 +135,29 @@ const READERS: ReaderSeed[] = [
     email: "jonah@bookdrift.local",
     username: "jonah-reed",
     displayName: "Jonah Reed",
-    bio: "Science fiction after dark, spines out.",
-    templateId: "evening-corner",
-    roomName: "Night shelf",
-    windowView: "rainy-twilight",
-    art: "starry",
-    plants: "dried",
+    bio: "Honey oak, trailing plants, and golden-hour pages.",
+    templateId: "sunlit-loft",
+    roomName: "Sunlit Botanical Loft",
+    wall: "sage",
+    shelfStyle: "oak",
+    lighting: "golden",
+    rug: "wool",
+    windowView: "golden-hour",
+    art: "botanical",
+    plants: "monstera",
     lamp: "fairy",
-    trinkets: ["candle", "globe", "cat", "bookends"],
+    trinkets: ["mug", "candle", "bookends", "globe", "stack"],
+    yearlyGoal: 20,
+    streak: 3,
     books: [
-      { key: "left-hand", status: "finished", rating: 5, owned: true, loved: true, place: true, faceOut: true, progress: 100 },
-      { key: "dune", status: "finished", rating: 5, owned: true, loved: true, place: true, faceOut: true, progress: 100 },
-      { key: "kindred", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100 },
-      { key: "parable", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100 },
-      { key: "station-eleven", status: "finished", rating: 5, owned: true, loved: true, place: true, faceOut: true, progress: 100 },
-      { key: "hail-mary", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100 },
-      { key: "sea-tranquility", status: "reading", rating: null, owned: true, loved: false, place: false, progress: 74 },
+      { key: "sweetgrass", status: "finished", rating: 5, owned: true, loved: true, place: true, faceOut: true, progress: 100, sprayedEdge: "botanical", favoriteSeal: true, pageTabs: "earth", tropes: ["Cozy"], quote: "All flourishing is mutual.", quotePage: 20 },
+      { key: "cerulean", status: "finished", rating: 4.5, owned: true, loved: true, place: true, faceOut: true, progress: 100, sprayedEdge: "emerald", tropes: ["Cozy", "Found Family"] },
+      { key: "kindred", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100, sprayedEdge: "crimson", tropes: ["Speculative", "Plot Twist"] },
+      { key: "parable", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100, tropes: ["Speculative"] },
+      { key: "pachinko", status: "finished", rating: 4.5, owned: true, loved: true, place: true, faceOut: true, progress: 100, pageTabs: "pastel", tropes: ["Tearjerker"] },
+      { key: "hobbit", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100, tropes: ["Found Family"] },
+      { key: "circe", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100, sprayedEdge: "gold", tropes: ["Atmospheric"] },
+      { key: "sea-tranquility", status: "reading", rating: 4, owned: true, loved: false, place: false, progress: 61, tropes: ["Atmospheric", "Speculative"] },
       { key: "1984", status: "want_to_read", rating: null, owned: false, loved: false, place: false, progress: 0 },
     ],
     follows: ["Octavia E. Butler", "Emily St. John Mandel"],
@@ -134,23 +167,29 @@ const READERS: ReaderSeed[] = [
     email: "priya@bookdrift.local",
     username: "priya-shah",
     displayName: "Priya Shah",
-    bio: "Essays, cozy mysteries, and a fern that keeps winning.",
-    templateId: "minimal-studio",
-    roomName: "Studio wall",
-    windowView: "city-dusk",
-    art: "abstract",
-    plants: "succulent",
-    lamp: "ceramic",
-    trinkets: ["mug", "stack", "vinyl", "candle"],
+    bio: "Garland, a snow globe, and mysteries for long evenings.",
+    templateId: "birch-alcove",
+    roomName: "Cozy Holiday Nook",
+    wall: "clay",
+    shelfStyle: "espresso",
+    lighting: "night",
+    rug: "wool",
+    windowView: "morning-garden",
+    art: "coastal",
+    plants: "pothos",
+    lamp: "fairy",
+    trinkets: ["garland", "snowglobe", "candle", "mug", "stack", "bookends"],
+    yearlyGoal: 18,
+    streak: 8,
     books: [
-      { key: "educated", status: "finished", rating: 5, owned: true, loved: true, place: true, faceOut: true, progress: 100 },
-      { key: "sweetgrass", status: "finished", rating: 5, owned: true, loved: true, place: true, faceOut: true, progress: 100 },
-      { key: "thursday", status: "finished", rating: 4, owned: true, loved: false, place: true, faceOut: true, progress: 100 },
-      { key: "cerulean", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100 },
-      { key: "atomic", status: "finished", rating: 3, owned: true, loved: false, place: true, progress: 100 },
-      { key: "chemistry", status: "reading", rating: null, owned: true, loved: false, place: false, progress: 38 },
+      { key: "thursday", status: "finished", rating: 4.5, owned: true, loved: true, place: true, faceOut: true, progress: 100, sprayedEdge: "crimson", pageTabs: "autumn", tropes: ["Cozy"], quote: "The Thursday Murder Club.", quotePage: 1 },
+      { key: "cerulean", status: "finished", rating: 5, owned: true, loved: true, place: true, faceOut: true, progress: 100, sprayedEdge: "botanical", favoriteSeal: true, tropes: ["Cozy", "Found Family"] },
+      { key: "midnight-library", status: "finished", rating: 4, owned: true, loved: false, place: true, faceOut: true, progress: 100, tropes: ["Atmospheric"] },
+      { key: "educated", status: "finished", rating: 4.5, owned: true, loved: true, place: true, progress: 100, sprayedEdge: "gold", tropes: ["Tearjerker"] },
+      { key: "good-omens", status: "finished", rating: 5, owned: true, loved: true, place: true, progress: 100, tropes: ["Fast-Paced"] },
+      { key: "beach-read", status: "finished", rating: 4, owned: true, loved: false, place: true, progress: 100, pageTabs: "berry", tropes: ["Slow Burn"] },
+      { key: "chemistry", status: "reading", rating: 4, owned: true, loved: false, place: false, progress: 55, tropes: ["Atmospheric"] },
       { key: "sapiens", status: "want_to_read", rating: null, owned: false, loved: false, place: false, progress: 0 },
-      { key: "midnight-library", status: "want_to_read", rating: null, owned: true, loved: false, place: false, progress: 0 },
     ],
     follows: ["Richard Osman", "Robin Wall Kimmerer"],
     watches: ["Brothers and Sisters"],
@@ -266,10 +305,11 @@ async function writeBook(userId: string, entry: { workId: string; editionId: str
   const currentPage = book.progress > 0 ? Math.round((book.progress / 100) * entry.pages) : null;
   if (existing) {
     await query(
-      `UPDATE library_items SET status = ?, rating = ?, progress = ?, current_page = ?, total_pages = ?, started_at = ?, owned = ?, loved = ?, finished_at = ?, updated_at = ?
+      `UPDATE library_items SET status = ?, rating = ?, stars = ?, progress = ?, current_page = ?, total_pages = ?, started_at = ?, owned = ?, loved = ?, sprayed_edge = ?, page_tabs = ?, favorite_seal = ?, tropes = ?, finished_at = ?, updated_at = ?
        WHERE id = ?`,
       [
         book.status,
+        book.rating == null ? null : Math.floor(book.rating),
         book.rating,
         book.progress,
         currentPage,
@@ -277,23 +317,29 @@ async function writeBook(userId: string, entry: { workId: string; editionId: str
         book.status === "reading" || book.status === "finished" ? stamp : null,
         book.owned ? 1 : 0,
         book.loved ? 1 : 0,
+        book.sprayedEdge ?? "none",
+        book.pageTabs ?? "none",
+        book.favoriteSeal ? 1 : 0,
+        JSON.stringify(book.tropes ?? []),
         book.status === "finished" ? stamp : null,
         stamp,
         existing.id,
       ],
     );
+    await writeQuote(userId, existing.id, book);
     return existing.id;
   }
   const itemId = newId();
   await query(
-    `INSERT INTO library_items (id, user_id, work_id, edition_id, status, rating, progress, current_page, total_pages, started_at, owned, loved, notes, custom_shelves, created_at, updated_at, finished_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '[]', ?, ?, ?)`,
+    `INSERT INTO library_items (id, user_id, work_id, edition_id, status, rating, stars, progress, current_page, total_pages, started_at, owned, loved, sprayed_edge, page_tabs, favorite_seal, tropes, notes, custom_shelves, created_at, updated_at, finished_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '[]', ?, ?, ?)`,
     [
       itemId,
       userId,
       entry.workId,
       entry.editionId,
       book.status,
+      book.rating == null ? null : Math.floor(book.rating),
       book.rating,
       book.progress,
       currentPage,
@@ -301,12 +347,26 @@ async function writeBook(userId: string, entry: { workId: string; editionId: str
       book.status === "reading" || book.status === "finished" ? stamp : null,
       book.owned ? 1 : 0,
       book.loved ? 1 : 0,
+      book.sprayedEdge ?? "none",
+      book.pageTabs ?? "none",
+      book.favoriteSeal ? 1 : 0,
+      JSON.stringify(book.tropes ?? []),
       stamp,
       stamp,
       book.status === "finished" ? stamp : null,
     ],
   );
+  await writeQuote(userId, itemId, book);
   return itemId;
+}
+
+async function writeQuote(userId: string, itemId: string, book: SeedBook): Promise<void> {
+  await query("DELETE FROM quotes WHERE user_id = ? AND library_item_id = ?", [userId, itemId]);
+  if (!book.quote) return;
+  await query(
+    "INSERT INTO quotes (id, user_id, library_item_id, body, page, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+    [newId(), userId, itemId, book.quote, book.quotePage ?? null, nowIso()],
+  );
 }
 
 async function dressRoom(userId: string, reader: ReaderSeed): Promise<string> {
@@ -316,8 +376,8 @@ async function dressRoom(userId: string, reader: ReaderSeed): Promise<string> {
   );
   const roomId = room?.id ?? (await createRoomFromTemplate(userId, reader.roomName, reader.templateId));
   await query(
-    `UPDATE rooms SET name = ?, window_view = ?, art = ?, plants = ?, lamp = ?, trinkets = ? WHERE id = ?`,
-    [reader.roomName, reader.windowView, reader.art, reader.plants, reader.lamp, JSON.stringify(reader.trinkets), roomId],
+    `UPDATE rooms SET name = ?, template_id = ?, wall = ?, window_view = ?, lighting = ?, shelf_style = ?, rug = ?, art = ?, plants = ?, lamp = ?, trinkets = ? WHERE id = ?`,
+    [reader.roomName, reader.templateId, reader.wall, reader.windowView, reader.lighting, reader.shelfStyle, reader.rug, reader.art, reader.plants, reader.lamp, JSON.stringify(reader.trinkets), roomId],
   );
   return roomId;
 }
@@ -332,6 +392,41 @@ async function applyReaderShelf(userId: string, reader: ReaderSeed, catalog: Map
     const itemId = await writeBook(userId, entry, book);
     if (book.place && (book.owned || book.loved)) await placeOnRoom(userId, roomId, itemId, Boolean(book.faceOut), cursor);
   }
+  const rowPrimary = await queryOne<{ library_item_id: string }>(
+    `SELECT placements.library_item_id
+     FROM placements JOIN shelves ON shelves.id = placements.shelf_id
+     WHERE placements.user_id = ? AND shelves.kind = 'row' AND shelves.room_id = ?
+     ORDER BY placements.slot_index LIMIT 1`,
+    [userId, roomId],
+  );
+  const companions = await query<{ id: string }>(
+    `SELECT library_items.id
+     FROM library_items
+     LEFT JOIN placements ON placements.library_item_id = library_items.id
+     WHERE library_items.user_id = ? AND placements.id IS NULL AND (library_items.owned = 1 OR library_items.loved = 1)
+     ORDER BY library_items.created_at LIMIT 2`,
+    [userId],
+  );
+  if (rowPrimary && companions.length) {
+    await query("UPDATE placements SET stacked = 1, stack_ids = ? WHERE library_item_id = ?", [
+      JSON.stringify(companions.map((row) => row.id)),
+      rowPrimary.library_item_id,
+    ]);
+  }
+  await query(
+    "UPDATE users SET bio = ?, yearly_goal = ?, reading_streak = ?, last_read_on = ? WHERE id = ?",
+    [reader.bio, reader.yearlyGoal, reader.streak, nowIso().slice(0, 10), userId],
+  );
+  await query(
+    "UPDATE rooms SET name = ? WHERE user_id = ? AND sort_order = 1",
+    ["Reading nook", userId],
+  );
+  await query("DELETE FROM reading_sessions WHERE user_id = ?", [userId]);
+  const stamp = nowIso();
+  await query(
+    "INSERT INTO reading_sessions (id, user_id, library_item_id, minutes, started_at, ended_at) VALUES (?, ?, NULL, ?, ?, ?)",
+    [newId(), userId, 46, stamp, stamp],
+  );
   await refreshUnlocks(userId);
 }
 

@@ -38,9 +38,46 @@ try {
     ["started_at", "TEXT"],
     ["owned", "INTEGER NOT NULL DEFAULT 0"],
     ["loved", "INTEGER NOT NULL DEFAULT 0"],
+    ["stars", "REAL"],
+    ["sprayed_edge", "TEXT NOT NULL DEFAULT 'none'"],
+    ["page_tabs", "TEXT NOT NULL DEFAULT 'none'"],
+    ["favorite_seal", "INTEGER NOT NULL DEFAULT 0"],
+    ["tropes", "TEXT NOT NULL DEFAULT '[]'"],
+    ["reflection", "TEXT NOT NULL DEFAULT ''"],
   ]) {
     await client.query(`ALTER TABLE library_items ADD COLUMN IF NOT EXISTS ${column[0]} ${column[1]}`);
   }
+  for (const column of [
+    ["yearly_goal", "INTEGER NOT NULL DEFAULT 30"],
+    ["reading_streak", "INTEGER NOT NULL DEFAULT 0"],
+    ["last_read_on", "TEXT"],
+  ]) {
+    await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ${column[0]} ${column[1]}`);
+  }
+  for (const column of [
+    ["stacked", "INTEGER NOT NULL DEFAULT 0"],
+    ["stack_ids", "TEXT NOT NULL DEFAULT '[]'"],
+  ]) {
+    await client.query(`ALTER TABLE placements ADD COLUMN IF NOT EXISTS ${column[0]} ${column[1]}`);
+  }
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS quotes (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      library_item_id TEXT NOT NULL,
+      body TEXT NOT NULL,
+      page INTEGER,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS reading_sessions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      library_item_id TEXT,
+      minutes INTEGER NOT NULL,
+      started_at TEXT NOT NULL,
+      ended_at TEXT NOT NULL
+    );
+  `);
 } finally {
   await client.end();
 }

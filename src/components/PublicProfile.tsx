@@ -8,13 +8,13 @@ import type { BookView } from "@/lib/library";
 import type { RoomView } from "@/lib/shelves";
 
 export function PublicProfile({ username }: { username: string }) {
-  const [data, setData] = useState<{ profile: { displayName: string; bio: string; username: string }; rooms: RoomView[]; books: BookView[] } | null>(null);
+  const [data, setData] = useState<{ profile: { displayName: string; bio: string; username: string }; rooms: RoomView[]; books: BookView[]; quotes?: { body: string; page: number | null }[] } | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [roomId, setRoomId] = useState<string | null>(null);
 
   useEffect(() => {
-    api<{ profile: { displayName: string; bio: string; username: string }; rooms: RoomView[]; books: BookView[] }>(`/api/profile/${username}`)
+    api<{ profile: { displayName: string; bio: string; username: string }; rooms: RoomView[]; books: BookView[]; quotes?: { body: string; page: number | null }[] }>(`/api/profile/${username}`)
       .then((payload) => {
         setData(payload);
         setRoomId(payload.rooms[0]?.id ?? null);
@@ -56,6 +56,7 @@ export function PublicProfile({ username }: { username: string }) {
                 }}
               />
             )}
+            {data.quotes?.[0] && <p className="muted">“{data.quotes[0].body}”{data.quotes[0].page ? ` · p. ${data.quotes[0].page}` : ""}</p>}
             {message && <p className="muted">{message}</p>}
           </>
         )}

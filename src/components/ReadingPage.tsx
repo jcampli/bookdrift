@@ -3,13 +3,17 @@
 import { useEffect, useState } from "react";
 import { AppChrome } from "./AppChrome";
 import { BookDetailSheet } from "./BookDetailSheet";
+import { CozyRead } from "./CozyRead";
 import { ProgressEditor } from "./ProgressEditor";
+import { ShareStudio } from "./ShareStudio";
 import { api } from "./api";
 import type { BookView } from "@/lib/library";
 
 export function ReadingPage() {
   const [books, setBooks] = useState<BookView[]>([]);
   const [active, setActive] = useState<BookView | null>(null);
+  const [cozy, setCozy] = useState<BookView | null>(null);
+  const [share, setShare] = useState(false);
   const [message, setMessage] = useState("");
 
   async function reload() {
@@ -28,6 +32,10 @@ export function ReadingPage() {
     <AppChrome>
       <h1 className="serif" style={{ fontWeight: 500 }}>Currently Reading</h1>
       <p className="muted">Live progress for the books open on your table.</p>
+      <div className="chip-row">
+        <button className="chip" onClick={() => setShare(true)}>Share Card</button>
+        {reading[0] && <button className="chip" onClick={() => setCozy(reading[0])}>Cozy Read</button>}
+      </div>
       {message && <p>{message}</p>}
       <div className="reading-list">
         {reading.map((book) => (
@@ -39,7 +47,12 @@ export function ReadingPage() {
               <button className="reading-title" onClick={() => setActive(book)}>
                 <strong className="serif">{book.title}</strong>
                 <span className="muted">{book.authors.join(", ")}</span>
+                {book.rating ? <span className="muted">{book.rating}★</span> : null}
+                <span className="chip-row" style={{ paddingBottom: 0 }}>
+                  {book.tropes.map((trope) => <span key={trope} className="badge">{trope}</span>)}
+                </span>
               </button>
+              <button className="chip" onClick={() => setCozy(book)}>Cozy Read</button>
               <ProgressEditor
                 book={book}
                 onSave={async (patch) => {
@@ -70,6 +83,8 @@ export function ReadingPage() {
           <BookDetailSheet book={active} onClose={() => setActive(null)} onChanged={reload} />
         </>
       )}
+      {cozy && <CozyRead book={cozy} onClose={() => setCozy(null)} onChanged={reload} />}
+      {share && <ShareStudio books={books} onClose={() => setShare(false)} />}
     </AppChrome>
   );
 }

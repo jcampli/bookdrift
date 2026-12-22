@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { AppChrome } from "./AppChrome";
 import { api } from "./api";
 import type { BookView } from "@/lib/library";
+import { TROPES } from "@/lib/flair";
 
 type Hit = {
   title: string;
@@ -26,6 +27,7 @@ export function LibraryPage() {
   const [message, setMessage] = useState("");
   const [scanner, setScanner] = useState(false);
   const [isbn, setIsbn] = useState("");
+  const [trope, setTrope] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function reload() {
@@ -95,13 +97,22 @@ export function LibraryPage() {
         </section>
       )}
 
-      <section style={{ marginTop: 18, display: "grid", gap: 8 }}>
-        {books.filter((book) => book.status === "want_to_read").map((book) => (
+      <div className="chip-row" style={{ marginTop: 12 }}>
+        <button className={`chip ${!trope ? "on" : ""}`} onClick={() => setTrope("")}>All moods</button>
+        {TROPES.map((item) => (
+          <button key={item} className={`chip ${trope === item ? "on" : ""}`} onClick={() => setTrope(item)}>{item}</button>
+        ))}
+      </div>
+      <section style={{ marginTop: 8, display: "grid", gap: 8 }}>
+        {books.filter((book) => book.status === "want_to_read" && (!trope || book.tropes.includes(trope))).map((book) => (
           <div key={book.itemId} className="card" style={{ display: "flex", gap: 10, padding: 10, alignItems: "center" }}>
             {book.coverUrl && <img src={book.coverUrl} alt="" width={42} height={64} style={{ objectFit: "cover" }} />}
             <div style={{ flex: 1 }}>
               <strong className="serif">{book.title}</strong>
-              <div className="muted">{book.authors.join(", ")}{book.owned ? " · Owned" : ""}</div>
+              <div className="muted">{book.authors.join(", ")}{book.owned ? " · Owned" : ""}{book.rating ? ` · ${book.rating}★` : ""}</div>
+              <div className="chip-row" style={{ paddingBottom: 0 }}>
+                {book.tropes.map((item) => <span key={item} className="badge">{item}</span>)}
+              </div>
             </div>
             <div style={{ display: "grid", gap: 6 }}>
               <button className="btn" onClick={async () => {

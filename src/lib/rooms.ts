@@ -39,15 +39,16 @@ export const WINDOWS = [
 export const LIGHTING = [
   { id: "day", name: "Day" },
   { id: "golden", name: "Golden hour" },
-  { id: "evening", name: "Evening" },
+  { id: "night", name: "Night" },
 ];
 
 export const SHELVES = [
-  { id: "oak", name: "Oak", color: "#c4a574", edge: "#8d7048" },
-  { id: "walnut", name: "Walnut", color: "#6d4c3d", edge: "#3f2a22" },
-  { id: "birch", name: "Birch", color: "#e4d3b0", edge: "#b79b72" },
-  { id: "lacquer", name: "White lacquer", color: "#f4f1ea", edge: "#d5d0c6" },
-  { id: "steel", name: "Black steel", color: "#2c3136", edge: "#1a1d20" },
+  { id: "oak", name: "Honey Oak", color: "#c4a574", edge: "#8d7048", grain: "#a98452", recess: "#6d5334" },
+  { id: "walnut", name: "Walnut", color: "#6d4c3d", edge: "#3f2a22", grain: "#4a3228", recess: "#2a1c16" },
+  { id: "espresso", name: "Espresso", color: "#3b2a24", edge: "#241814", grain: "#2a1c18", recess: "#160f0c" },
+  { id: "lacquer", name: "Gallery White", color: "#f4f1ea", edge: "#d5d0c6", grain: "#e7e1d6", recess: "#cfc8bc" },
+  { id: "birch", name: "Birch", color: "#e4d3b0", edge: "#b79b72", grain: "#d2be96", recess: "#a89068" },
+  { id: "steel", name: "Black steel", color: "#2c3136", edge: "#1a1d20", grain: "#3a4148", recess: "#14171a" },
 ];
 
 export const RUGS = [
@@ -98,6 +99,8 @@ export const TRINKETS: Trinket[] = [
   { id: "globe", name: "Crystal sphere", blurb: "A snow-globe quiet, lit from within.", core: true },
   { id: "vinyl", name: "Record sleeve", blurb: "A sleeve leaned against the shelf.", core: true },
   { id: "candle", name: "Glow candle", blurb: "A short candle with a soft halo.", core: true },
+  { id: "garland", name: "Evergreen garland", blurb: "A winter garland for the top shelf.", core: true },
+  { id: "snowglobe", name: "Snow globe", blurb: "A glass globe with a quiet flurry.", core: true },
   { id: "cat", name: "Cat figurine", blurb: "A small cat keeping the ledge.", core: true },
   { id: "vase", name: "Stone vase", blurb: "A quiet cylinder for the ledge.", core: true },
   { id: "bust", name: "Small bust", blurb: "A plaster head, gallery scale.", core: true },
@@ -123,6 +126,12 @@ export function wallColor(id: string): string {
   return WALLS.find((item) => item.id === id)?.color ?? "#efe6d6";
 }
 
-export function shelfTone(id: string): { color: string; edge: string } {
+export function shelfTone(id: string): { color: string; edge: string; grain: string; recess: string } {
   return SHELVES.find((item) => item.id === id) ?? SHELVES[0];
+}
+
+export function lightingMode(id: string): "day" | "golden" | "night" {
+  if (id === "golden") return "golden";
+  if (id === "night" || id === "evening") return "night";
+  return "day";
 }

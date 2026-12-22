@@ -4,11 +4,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AppChrome } from "./AppChrome";
 import { BookDetailSheet } from "./BookDetailSheet";
 import { RoomScene } from "./RoomScene";
+import { ShareStudio } from "./ShareStudio";
+import { TROPES } from "@/lib/flair";
+import { LIGHTING } from "@/lib/rooms";
+import { lightingMode } from "@/lib/room-types";
 import { DecorThumb } from "./room-art";
 import { api } from "./api";
 import type { BookView } from "@/lib/library";
 import type { RoomView } from "@/lib/shelves";
-import { ARTS, LAMPS, LIGHTING, PLANTS, RUGS, SHELVES, TEMPLATES, TRINKETS, WALLS, WINDOWS } from "@/lib/rooms";
+import { ARTS, LAMPS, PLANTS, RUGS, SHELVES, TEMPLATES, TRINKETS, WALLS, WINDOWS } from "@/lib/rooms";
 
 type TrinketState = { id: string; name: string; unlocked: boolean; unlock?: string; core: boolean };
 
@@ -20,7 +24,8 @@ export function RoomPage() {
   const [moveMode, setMoveMode] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selectedRef = useRef<string | null>(null);
-  const [panel, setPanel] = useState<"none" | "decor" | "unplaced" | "book" | "trinkets" | "new">("none");
+  const [panel, setPanel] = useState<"none" | "decor" | "unplaced" | "book" | "trinkets" | "new" | "share">("none");
+  const [trope, setTrope] = useState("");
   const [activeBook, setActiveBook] = useState<BookView | null>(null);
   const [query, setQuery] = useState("");
   const [shelfFilter, setShelfFilter] = useState<"owned" | "loved">("owned");
@@ -43,9 +48,15 @@ export function RoomPage() {
     return books.filter((book) => {
       if (!book.owned && !book.loved) return false;
       if (shelfFilter === "loved") return book.loved;
+      if (trope && !book.tropes.includes(trope) && !books.some((other) => other.placement?.stackIds.includes(book.itemId) && other.tropes.includes(trope))) return false;
       return true;
     });
-  }, [books, shelfFilter]);
+  }, [books, shelfFilter, trope]);
+  const sceneBooks = useMemo(() => {
+    const visible = new Set(shelfBooks.map((book) => book.itemId));
+    const companions = books.filter((book) => shelfBooks.some((placed) => placed.placement?.stackIds.includes(book.itemId)) && !visible.has(book.itemId));
+    return [...shelfBooks, ...companions];
+  }, [books, shelfBooks]);
   const unplaced = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return books.filter((book) => (book.owned || book.loved) && !book.placement && (!needle || book.title.toLowerCase().includes(needle) || book.authors.join(" ").toLowerCase().includes(needle)));
@@ -83,9 +94,18 @@ export function RoomPage() {
       </div>
 
       {room && (
+        <div className="chip-row" style={{ marginTop: 8 }}>
+          {LIGHTING.map((item) => (
+            <button key={item.id} className={`chip ${lightingMode(room.lighting) === item.id ? "on" : ""}`} onClick={() => patchRoom({ lighting: item.id })}>{item.name}</button>
+          ))}
+          <button className="chip" onClick={() => setPanel("share")}>Share Card</button>
+        </div>
+      )}
+
+      {room && (
         <RoomScene
           room={room}
-          books={shelfBooks}
+          books={sceneBooks}
           interactive
           moveMode={moveMode}
           selectedId={selectedId}
@@ -110,6 +130,12 @@ export function RoomPage() {
         <button className={`chip ${shelfFilter === "loved" ? "on" : ""}`} onClick={() => setShelfFilter("loved")}>Loved favorites</button>
         <button className={`chip ${panel === "unplaced" ? "on" : ""}`} onClick={() => setPanel("unplaced")}>Unplaced · {books.filter((book) => (book.owned || book.loved) && !book.placement).length}</button>
         <button className="chip" onClick={() => setPanel("trinkets")}>Trinkets</button>
+      </div>
+      <div className="chip-row">
+        <button className={`chip ${!trope ? "on" : ""}`} onClick={() => setTrope("")}>All moods</button>
+        {TROPES.map((item) => (
+          <button key={item} className={`chip ${trope === item ? "on" : ""}`} onClick={() => setTrope(item)}>{item}</button>
+        ))}
       </div>
       {moveMode && <p className="muted">Tap a book, then tap a slot. Scrolling stays free.</p>}
 
@@ -197,7 +223,11 @@ export function RoomPage() {
       )}
 
       {panel === "book" && activeBook && (
-        <BookDetailSheet book={activeBook} onClose={() => setPanel("none")} onChanged={reload} showUnplace />
+        <BookDetailSheet book={activeBook} onClose={() => setPanel("none")} onChanged={reload} showUnplace companions={books.filter((book) => book.owned || book.loved)} />
+      )}
+
+      {panel === "share" && (
+        <ShareStudio books={books} roomName={room?.name} onClose={() => setPanel("none")} />
       )}
 
       {panel === "new" && (

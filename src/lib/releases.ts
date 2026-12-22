@@ -105,6 +105,12 @@ export async function addOverride(input: {
     (error as Error & { status: number }).status = 400;
     throw error;
   }
+  const release = await queryOne("SELECT id FROM releases WHERE id = ?", [input.releaseId]);
+  if (!release) {
+    const error = new Error("Release not found");
+    (error as Error & { status: number }).status = 404;
+    throw error;
+  }
   await query(
     `INSERT INTO release_overrides (id, release_id, user_id, release_date, note, scope, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,

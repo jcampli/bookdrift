@@ -1,6 +1,6 @@
 import { getSessionUser, requireUser } from "@/lib/auth";
 import { ensureReady } from "@/lib/boot";
-import { assertSameOrigin, errorResponse, json, readJson } from "@/lib/http";
+import { assertSameOrigin, clientIp, errorResponse, json, rateLimit, readJson } from "@/lib/http";
 import {
   addOverride,
   createManualRelease,
@@ -29,6 +29,9 @@ export async function POST(request: Request) {
     assertSameOrigin(request);
     await ensureReady();
     const user = await requireUser();
+    if (!rateLimit(`release:${user.id}:${clientIp(request)}`, 40, 15 * 60 * 1000)) {
+      return json({ error: "Too many release updates. Try again in a few minutes." }, 429);
+    }
     const body = await readJson<{
       action?: string;
       releaseId?: string;

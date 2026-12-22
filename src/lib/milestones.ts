@@ -1,6 +1,17 @@
 import { asInt, nowIso, query, queryOne } from "./db";
 import { TRINKETS } from "./rooms";
 
+const BINGO_LINES = [
+  ["winter", "blue-cover", "owned-unread"],
+  ["five-star", "under-300", "fantasy-scifi"],
+  ["buddy-read", "new-author", "cozy-30"],
+  ["winter", "five-star", "buddy-read"],
+  ["blue-cover", "under-300", "new-author"],
+  ["owned-unread", "fantasy-scifi", "cozy-30"],
+  ["winter", "under-300", "cozy-30"],
+  ["owned-unread", "under-300", "buddy-read"],
+];
+
 function seasonId(date = new Date()): string {
   const month = date.getUTCMonth();
   if (month === 11 || month <= 1) return "winter";
@@ -21,6 +32,9 @@ export async function refreshUnlocks(userId: string): Promise<string[]> {
   );
   const watches = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM watches WHERE user_id = ?", [userId]);
   const imported = await queryOne<{ value: string }>("SELECT value FROM meta WHERE key = ?", [`import:${userId}`]);
+  const bingo = await query<{ square_id: string }>("SELECT square_id FROM bingo_progress WHERE user_id = ?", [userId]);
+  const stamped = new Set(bingo.map((row) => row.square_id));
+  const bingoLine = BINGO_LINES.some((line) => line.every((id) => stamped.has(id)));
 
   const earned = new Set<string>();
   if (asInt(placed?.n) >= 1) earned.add("first-spine");
@@ -29,6 +43,10 @@ export async function refreshUnlocks(userId: string): Promise<string[]> {
   if (asInt(stars?.n) >= 1) earned.add("five-star");
   if (asInt(watches?.n) >= 1) earned.add("watcher");
   if (imported?.value === "1") earned.add("importer");
+  if (bingoLine) {
+    earned.add("golden-wax-seal");
+    earned.add("crystal-snow-lantern");
+  }
   earned.add(seasonId());
 
   const newly: string[] = [];

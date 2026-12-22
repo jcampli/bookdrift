@@ -1003,6 +1003,35 @@ function trinketShape(uid: string, id: string, x: number, y: number, lighting: s
       </g>
     );
   }
+  if (id === "golden-wax-seal") {
+    return (
+      <g>
+        <ellipse cx={x + 12} cy={y + 1} rx="11" ry="2.2" fill="rgba(40,28,18,0.22)" />
+        <circle cx={x + 12} cy={y - 11} r="10" fill="#c9a227" />
+        <circle cx={x + 12} cy={y - 11} r="8.2" fill="#e0b15a" />
+        <circle cx={x + 12} cy={y - 11} r="6.4" fill="none" stroke="#8d6a12" strokeWidth="0.8" />
+        <path d={`M${x + 12} ${y - 16.5} l1.3 2.6 2.9.3-2.2 1.9.7 2.8-2.7-1.6-2.7 1.6.7-2.8-2.2-1.9 2.9-.3z`} fill="#8d6a12" />
+        <ellipse cx={x + 9} cy={y - 14} rx="2.4" ry="1.4" fill="#fff6d2" opacity="0.55" />
+      </g>
+    );
+  }
+  if (id === "crystal-snow-lantern") {
+    const night = lightingMode(lighting) === "night";
+    return (
+      <g>
+        <ellipse cx={x + 12} cy={y + 1} rx="10" ry="2.2" fill="rgba(40,28,18,0.22)" />
+        {night && <circle cx={x + 12} cy={y - 14} r="14" fill="#ffe7b0" opacity="0.35" />}
+        <rect x={x + 6} y={y - 22} width="12" height="18" rx="2" fill="#d7e7f2" stroke="#9bb4c4" />
+        <rect x={x + 7.2} y={y - 20.5} width="9.6" height="15" rx="1.4" fill="#f4fbff" opacity="0.7" />
+        <circle cx={x + 10} cy={y - 12} r="1.1" fill="#fff" />
+        <circle cx={x + 14} cy={y - 9} r="0.8" fill="#fff" />
+        <circle cx={x + 12} cy={y - 15} r="0.7" fill="#fff" />
+        <path d={`M${x + 8} ${y - 22} h8 l-1.5 -3 h-5 z`} fill={`url(#${uid}-brass)`} />
+        <rect x={x + 11} y={y - 27} width="2" height="3" rx="0.6" fill="#8d6a32" />
+        <path d={`M${x + 8.4} ${y - 18} v10`} stroke="#fff" strokeOpacity="0.55" />
+      </g>
+    );
+  }
   if (id === "botanical-press") {
     return (
       <g>

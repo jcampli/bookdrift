@@ -483,6 +483,7 @@ export async function seedIfNeeded(): Promise<void> {
   const mark = await queryOne<{ value: string }>("SELECT value FROM meta WHERE key = ?", ["demo_seed"]);
   if (mark?.value === DEMO_SEED) {
     await seedPlaylists(catalog);
+    await ensureDemoReaderFeatures();
     return;
   }
   for (const reader of READERS) {
@@ -495,6 +496,47 @@ export async function seedIfNeeded(): Promise<void> {
   await query(
     "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
     ["demo_seed", DEMO_SEED],
+  );
+  await ensureDemoReaderFeatures();
+}
+
+async function ensureDemoReaderFeatures(): Promise<void> {
+  const demo = await queryOne<{ id: string }>("SELECT id FROM users WHERE username = 'demo'");
+  if (!demo) return;
+  const piranesi = await queryOne<{ id: string }>(
+    `SELECT library_items.id
+     FROM library_items
+     JOIN works ON works.id = library_items.work_id
+     WHERE library_items.user_id = ? AND works.title = 'Piranesi'`,
+    [demo.id],
+  );
+  if (piranesi) {
+    const existing = await queryOne<{ id: string }>("SELECT id FROM book_notes WHERE user_id = ? AND book_item_id = ?", [demo.id, piranesi.id]);
+    if (!existing) {
+      const stamp = nowIso();
+      const samples = [
+        ["character", "Piranesi", "The caretaker of the House, who measures its tides and keeps a careful journal."],
+        ["character", "The Other", "A quiet visitor who leaves notes and seems to know a world beyond the House."],
+        ["world", "The House", "An infinite hall of statues, clouds, and tides, with drowned lower halls and a distant Upper Hall."],
+      ] as const;
+      for (const [kind, name, note] of samples) {
+        await query(
+          "INSERT INTO book_notes (id, user_id, book_item_id, kind, name, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+          [newId(), demo.id, piranesi.id, kind, name, note, stamp],
+        );
+      }
+    }
+    await query("UPDATE library_items SET format = 'special_edition' WHERE id = ? AND format = 'hardcover'", [piranesi.id]);
+  }
+  await query(
+    `UPDATE library_items SET format = 'kindle'
+     WHERE user_id = ? AND format = 'hardcover' AND work_id = (SELECT id FROM works WHERE title = 'Circe' LIMIT 1)`,
+    [demo.id],
+  );
+  await query(
+    `UPDATE library_items SET format = 'paperback'
+     WHERE user_id = ? AND format = 'hardcover' AND work_id = (SELECT id FROM works WHERE title = 'Braiding Sweetgrass' LIMIT 1)`,
+    [demo.id],
   );
 }
 

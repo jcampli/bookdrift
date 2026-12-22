@@ -134,6 +134,8 @@ export const TRINKETS: Trinket[] = [
   { id: "pastel-vase", name: "Pastel ceramic vase", blurb: "A soft vase for the ledge.", core: false, unlock: "Spring Bloom Pack" },
   { id: "garden-window", name: "Sunlit garden window", blurb: "Garden light for the room.", core: false, unlock: "Spring Bloom Pack" },
   { id: "botanical-press", name: "Botanical press frame", blurb: "Pressed leaves in a small frame.", core: false, unlock: "Spring Bloom Pack" },
+  { id: "golden-wax-seal", name: "Golden wax seal", blurb: "A rare seal for finishing a bingo line.", core: false, unlock: "Complete a Reading Bingo line" },
+  { id: "crystal-snow-lantern", name: "Crystal snow lantern", blurb: "A glass lantern lit by a finished bingo line.", core: false, unlock: "Complete a Reading Bingo line" },
 ];
 
 export const PACK_TRINKET_IDS = TRINKETS.filter((item) => item.unlock?.includes("Pack")).map((item) => item.id);

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { BookView } from "@/lib/library";
+import { BOOK_FORMATS } from "@/lib/book-format";
 import { PAGE_TABS, SPRAYED_EDGES, TROPES } from "@/lib/flair";
 import { api } from "./api";
 import { CozyRead } from "./CozyRead";
@@ -46,6 +47,13 @@ export function BookDetailSheet({
   const [seriesName, setSeriesName] = useState(book.seriesName);
   const [seriesNumber, setSeriesNumber] = useState(book.seriesNumber?.toString() ?? "");
   const [seriesTotal, setSeriesTotal] = useState(book.seriesTotal?.toString() ?? "");
+  const [dnfPage, setDnfPage] = useState(book.dnfPage?.toString() ?? "");
+  const [dnfReason, setDnfReason] = useState(book.dnfReason);
+  const [loanedTo, setLoanedTo] = useState(book.loanedTo);
+  const [noteKind, setNoteKind] = useState<"character" | "world" | "plot">("character");
+  const [noteName, setNoteName] = useState("");
+  const [noteBody, setNoteBody] = useState("");
+  const [worldNotes, setWorldNotes] = useState<{ id: string; kind: string; name: string; note: string }[]>([]);
 
   useEffect(() => {
     setLive(book);
@@ -62,7 +70,16 @@ export function BookDetailSheet({
     setSeriesName(book.seriesName);
     setSeriesNumber(book.seriesNumber?.toString() ?? "");
     setSeriesTotal(book.seriesTotal?.toString() ?? "");
+    setDnfPage(book.dnfPage?.toString() ?? "");
+    setDnfReason(book.dnfReason);
+    setLoanedTo(book.loanedTo);
   }, [book]);
+
+  useEffect(() => {
+    api<{ notes: { id: string; kind: string; name: string; note: string }[] }>(`/api/notes?itemId=${encodeURIComponent(book.itemId)}`)
+      .then((data) => setWorldNotes(data.notes))
+      .catch(() => undefined);
+  }, [book.itemId]);
 
   useEffect(() => {
     api<{ editions: { id: string; publisher: string; cover_url: string; isbn13: string | null }[]; quotes: Quote[] }>(`/api/library/${book.itemId}`)
@@ -111,6 +128,61 @@ export function BookDetailSheet({
         <button className={`chip ${loved ? "on" : ""}`} onClick={() => setLoved((value) => !value)}>{loved ? "Loved" : "Mark loved"}</button>
         <button className="chip" onClick={() => setCozy(true)}>Cozy Read</button>
       </div>
+      <p className="muted" style={{ marginTop: 12 }}>Format</p>
+      <div className="chip-row format-pills" role="group" aria-label="Format">
+        {BOOK_FORMATS.map((format) => (
+          <button key={format} className={`chip ${live.format === format ? "on" : ""}`} onClick={() => patch({ format })}>{formatLabel(format)}</button>
+        ))}
+      </div>
+      {status === "dnf" && (
+        <div style={{ marginTop: 10 }}>
+          <input className="field" inputMode="numeric" value={dnfPage} onChange={(event) => setDnfPage(event.target.value)} placeholder="Page stopped" />
+          <input className="field" style={{ marginTop: 8 }} value={dnfReason} onChange={(event) => setDnfReason(event.target.value)} placeholder="Short reason" />
+        </div>
+      )}
+      <div className="toolbar-row" style={{ marginTop: 12 }}>
+        <button className="quiet-btn" onClick={() => patch({ reread: true })}>Log a Re-read</button>
+        <span className="muted">{live.status === "finished" || live.rereadCount > 0 ? `Read ${1 + live.rereadCount}×` : "Not finished yet"}</span>
+      </div>
+      <p className="muted" style={{ marginTop: 12 }}>Loan tracker</p>
+      {live.loanedTo ? (
+        <div className="toolbar-row">
+          <span>Lent to {live.loanedTo}{live.loanedAt ? ` · ${live.loanedAt}` : ""}</span>
+          <button className="quiet-btn" onClick={() => patch({ loanedTo: "" })}>Mark Returned</button>
+        </div>
+      ) : (
+        <div className="toolbar-row">
+          <input className="field" style={{ flex: 1 }} value={loanedTo} onChange={(event) => setLoanedTo(event.target.value)} placeholder="Lent to Sarah" />
+          <button className="quiet-btn" onClick={() => patch({ loanedTo, loanedAt: new Date().toISOString().slice(0, 10) })}>Save loan</button>
+        </div>
+      )}
+      <p className="muted" style={{ marginTop: 12 }}>Characters & World</p>
+      <div style={{ display: "grid", gap: 8 }}>
+        {worldNotes.map((item) => (
+          <div key={item.id} className="card" style={{ padding: 10 }}>
+            <strong className="serif">{item.name}</strong>
+            <div className="muted">{item.kind === "world" ? "World" : item.kind === "plot" ? "Plot" : "Character"}</div>
+            <div>{item.note}</div>
+            <button className="chip" style={{ marginTop: 6 }} onClick={async () => {
+              await api(`/api/notes?id=${encodeURIComponent(item.id)}`, { method: "DELETE" });
+              setWorldNotes((current) => current.filter((note) => note.id !== item.id));
+            }}>Remove</button>
+          </div>
+        ))}
+      </div>
+      <div className="segmented" role="group" aria-label="Note kind" style={{ marginTop: 8 }}>
+        <button className={noteKind === "character" ? "on" : ""} onClick={() => setNoteKind("character")}>Character</button>
+        <button className={noteKind === "world" ? "on" : ""} onClick={() => setNoteKind("world")}>World</button>
+        <button className={noteKind === "plot" ? "on" : ""} onClick={() => setNoteKind("plot")}>Plot</button>
+      </div>
+      <input className="field" style={{ marginTop: 8 }} value={noteName} onChange={(event) => setNoteName(event.target.value)} placeholder="Name or place" />
+      <input className="field" style={{ marginTop: 8 }} value={noteBody} onChange={(event) => setNoteBody(event.target.value)} placeholder="Who they are, or the lore" />
+      <button className="quiet-btn" style={{ marginTop: 8 }} onClick={async () => {
+        const data = await api<{ note: { id: string; kind: string; name: string; note: string } }>("/api/notes", { method: "POST", body: JSON.stringify({ itemId: book.itemId, kind: noteKind, name: noteName, note: noteBody }) });
+        setWorldNotes((current) => [...current, data.note]);
+        setNoteName("");
+        setNoteBody("");
+      }}>Add note</button>
       {(status === "reading" || live.progressPercent > 0) && (
         <ProgressEditor book={live} onSave={(progress) => patch(progress)} />
       )}
@@ -208,7 +280,7 @@ export function BookDetailSheet({
       )}
       <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
         <button className="btn" onClick={async () => {
-          await patch({ status, rating: rating || null, notes, owned, loved, sprayedEdge, pageTabs, favoriteSeal, tropes, reflection, seriesName, seriesNumber: seriesNumber ? Number(seriesNumber) : null, seriesTotal: seriesTotal ? Number(seriesTotal) : null });
+          await patch({ status, rating: rating || null, notes, owned, loved, sprayedEdge, pageTabs, favoriteSeal, tropes, reflection, seriesName, seriesNumber: seriesNumber ? Number(seriesNumber) : null, seriesTotal: seriesTotal ? Number(seriesTotal) : null, dnfPage: dnfPage ? Number(dnfPage) : null, dnfReason });
           onClose();
         }}>Save</button>
         {showUnplace && (
@@ -229,4 +301,12 @@ function labelFor(status: string): string {
   if (status === "reading") return "Currently reading";
   if (status === "finished") return "Finished";
   return "Did not finish";
+}
+
+function formatLabel(format: string): string {
+  if (format === "special_edition") return "Special Edition";
+  if (format === "kindle") return "Kindle";
+  if (format === "audiobook") return "Audiobook";
+  if (format === "paperback") return "Paperback";
+  return "Hardcover";
 }

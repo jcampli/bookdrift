@@ -123,6 +123,57 @@ export async function readingStats(userId: string) {
     "SELECT COUNT(*) AS n FROM library_items WHERE user_id = ? AND status = 'reading'",
     [userId],
   );
+  const tropeRows = await query<{ tropes: string | null }>(
+    "SELECT tropes FROM library_items WHERE user_id = ? AND status IN ('finished', 'reading', 'dnf')",
+    [userId],
+  );
+  const tropeCounts = new Map<string, number>();
+  for (const row of tropeRows) {
+    for (const trope of parseTropes(row.tropes)) tropeCounts.set(trope, (tropeCounts.get(trope) ?? 0) + 1);
+  }
+  const tropes = [...tropeCounts.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 6);
+  const formatRows = await query<{ format: string | null; n: number }>(
+    "SELECT COALESCE(format, 'hardcover') AS format, COUNT(*) AS n FROM library_items WHERE user_id = ? GROUP BY COALESCE(format, 'hardcover')",
+    [userId],
+  );
+  const formats = ["hardcover", "paperback", "kindle", "audiobook", "special_edition"].map((name) => ({
+    name,
+    count: asInt(formatRows.find((row) => row.format === name)?.n),
+  }));
+  const finishedRows = await query<{ finished_at: string | null; total_pages: number | null; page_count: number | null }>(
+    `SELECT library_items.finished_at, library_items.total_pages, editions.page_count
+     FROM library_items
+     LEFT JOIN editions ON editions.id = library_items.edition_id
+     WHERE library_items.user_id = ? AND library_items.status = 'finished' AND library_items.finished_at LIKE ?`,
+    [userId, `${year}%`],
+  );
+  const months = Array.from({ length: 12 }, (_, index) => {
+    const key = `${year}-${String(index + 1).padStart(2, "0")}`;
+    const books = finishedRows.filter((row) => row.finished_at?.startsWith(key));
+    return {
+      month: key,
+      books: books.length,
+      pages: books.reduce((sum, row) => sum + asInt(row.total_pages ?? row.page_count), 0),
+    };
+  });
+  const pageTotal = await queryOne<{ n: number }>(
+    `SELECT COALESCE(SUM(COALESCE(library_items.total_pages, editions.page_count, 0)), 0) AS n
+     FROM library_items
+     LEFT JOIN editions ON editions.id = library_items.edition_id
+     WHERE library_items.user_id = ? AND library_items.status = 'finished'`,
+    [userId],
+  );
+  const allMinutes = await queryOne<{ n: number }>(
+    "SELECT COALESCE(SUM(minutes), 0) AS n FROM reading_sessions WHERE user_id = ?",
+    [userId],
+  );
+  const finishedAll = await queryOne<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM library_items WHERE user_id = ? AND status = 'finished'",
+    [userId],
+  );
   return {
     year,
     month,
@@ -141,5 +192,22 @@ export async function readingStats(userId: string) {
     lastReadOn: user?.last_read_on ?? null,
     ownedCount: asInt(owned?.n),
     readingCount: asInt(reading?.n),
+    tropes,
+    topMood: tropes[0]?.name ?? null,
+    formats,
+    months,
+    totalBooks: asInt(finishedAll?.n),
+    totalPages: asInt(pageTotal?.n),
+    totalMinutes: asInt(allMinutes?.n),
   };
+}
+
+function parseTropes(value: string | null): string[] {
+  if (!value) return [];
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+  } catch {
+    return [];
+  }
 }

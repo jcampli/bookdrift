@@ -6,6 +6,7 @@ import { api } from "./api";
 import type { BookView } from "@/lib/library";
 import { TROPES } from "@/lib/flair";
 import Link from "next/link";
+import { TbrJar } from "./TbrJar";
 
 type Hit = {
   title: string;
@@ -29,6 +30,8 @@ export function LibraryPage() {
   const [scanner, setScanner] = useState(false);
   const [isbn, setIsbn] = useState("");
   const [trope, setTrope] = useState("");
+  const [jar, setJar] = useState(false);
+  const [view, setView] = useState<"tbr" | "dnf">("tbr");
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function reload() {
@@ -69,6 +72,7 @@ export function LibraryPage() {
         <button className="quiet-btn" onClick={() => setScanner(true)}>Scan ISBN</button>
         <button className="quiet-btn" onClick={() => fileRef.current?.click()}>Import CSV</button>
         <Link href="/series" className="quiet-btn" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Series</Link>
+        <button className="quiet-btn" onClick={() => setJar(true)}>TBR Jar</button>
         <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={async (event) => {
           const file = event.target.files?.[0];
           if (!file) return;
@@ -99,7 +103,11 @@ export function LibraryPage() {
         </section>
       )}
 
-      <div className="toolbar-row" style={{ marginTop: 16 }}>
+      <div className="segmented" role="group" aria-label="Library view" style={{ marginTop: 16 }}>
+        <button className={view === "tbr" ? "on" : ""} onClick={() => setView("tbr")}>To read</button>
+        <button className={view === "dnf" ? "on" : ""} onClick={() => setView("dnf")}>DNF</button>
+      </div>
+      <div className="toolbar-row" style={{ marginTop: 12 }}>
         <label className="muted" htmlFor="tbr-mood">Mood</label>
         <select id="tbr-mood" className="filter-select" value={trope} onChange={(event) => setTrope(event.target.value)}>
           <option value="">All moods</option>
@@ -107,12 +115,13 @@ export function LibraryPage() {
         </select>
       </div>
       <section style={{ marginTop: 8, display: "grid", gap: 8 }}>
-        {books.filter((book) => book.status === "want_to_read" && (!trope || book.tropes.includes(trope))).map((book) => (
+        {books.filter((book) => book.status === (view === "dnf" ? "dnf" : "want_to_read") && (!trope || book.tropes.includes(trope))).map((book) => (
           <div key={book.itemId} className="card" style={{ display: "flex", gap: 10, padding: 10, alignItems: "center" }}>
             {book.coverUrl && <img src={book.coverUrl} alt="" width={42} height={64} style={{ objectFit: "cover" }} />}
             <div style={{ flex: 1 }}>
               <strong className="serif">{book.title}</strong>
-              <div className="muted">{book.authors.join(", ")}{book.owned ? " · Owned" : ""}{book.rating ? ` · ${book.rating}★` : ""}</div>
+              <div className="muted">{book.authors.join(", ")}{book.owned ? " · Owned" : ""}{book.rating ? ` · ${book.rating}★` : ""}{book.loanedTo ? ` · Lent to ${book.loanedTo}` : ""}</div>
+              {view === "dnf" && <div className="muted">{book.dnfPage ? `Stopped on page ${book.dnfPage}` : "Did not finish"}{book.dnfReason ? ` · ${book.dnfReason}` : ""}</div>}
               <div className="chip-row" style={{ paddingBottom: 0 }}>
                 {book.tropes.map((item) => <span key={item} className="badge">{item}</span>)}
               </div>
@@ -131,8 +140,10 @@ export function LibraryPage() {
             </div>
           </div>
         ))}
-        {!books.some((book) => book.status === "want_to_read") && <p className="muted">Your TBR is empty. Search or scan a book to add one.</p>}
+        {view === "tbr" && !books.some((book) => book.status === "want_to_read") && <p className="muted">Your TBR is empty. Search or scan a book to add one.</p>}
+        {view === "dnf" && !books.some((book) => book.status === "dnf") && <p className="muted">No unfinished books are archived here.</p>}
       </section>
+      {jar && <TbrJar books={books} onClose={() => setJar(false)} onChanged={reload} />}
 
       {scanner && <Scanner isbn={isbn} setIsbn={setIsbn} onLookup={lookup} onClose={() => setScanner(false)} onFound={(value) => { setIsbn(value); }} />}
     </AppChrome>

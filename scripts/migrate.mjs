@@ -47,6 +47,13 @@ try {
     ["series_name", "TEXT NOT NULL DEFAULT ''"],
     ["series_number", "INTEGER"],
     ["series_total", "INTEGER"],
+    ["dnf_page", "INTEGER"],
+    ["dnf_reason", "TEXT NOT NULL DEFAULT ''"],
+    ["reread_count", "INTEGER NOT NULL DEFAULT 0"],
+    ["reread_dates", "TEXT NOT NULL DEFAULT '[]'"],
+    ["format", "TEXT NOT NULL DEFAULT 'hardcover'"],
+    ["loaned_to", "TEXT NOT NULL DEFAULT ''"],
+    ["loaned_at", "TEXT"],
   ]) {
     await client.query(`ALTER TABLE library_items ADD COLUMN IF NOT EXISTS ${column[0]} ${column[1]}`);
   }
@@ -135,6 +142,24 @@ try {
     );
     CREATE INDEX IF NOT EXISTS idx_reading_playlists_user ON reading_playlists (user_id);
     CREATE INDEX IF NOT EXISTS idx_reading_playlists_book ON reading_playlists (book_item_id);
+    CREATE TABLE IF NOT EXISTS bingo_progress (
+      user_id TEXT NOT NULL,
+      square_id TEXT NOT NULL,
+      book_item_id TEXT,
+      completed_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, square_id)
+    );
+    CREATE TABLE IF NOT EXISTS book_notes (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      book_item_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      name TEXT NOT NULL,
+      note TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_book_notes_item ON book_notes (user_id, book_item_id);
+    CREATE INDEX IF NOT EXISTS idx_bingo_progress_user ON bingo_progress (user_id);
   `);
 } finally {
   await client.end();

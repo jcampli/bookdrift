@@ -39,6 +39,12 @@ export function AddBookSheet({
   const [scanner, setScanner] = useState(false);
   const [message, setMessage] = useState("");
   const [pick, setPick] = useState<Hit | null>(null);
+  const [mode, setMode] = useState<"search" | "isbn" | "shelf">("search");
+  const [photo, setPhoto] = useState("");
+  const [batch, setBatch] = useState("");
+  const [scanNote, setScanNote] = useState("");
+  const [matches, setMatches] = useState<{ title: string; authors: string[]; hit: Hit | null; selected: boolean }[]>([]);
+  const [scanning, setScanning] = useState(false);
 
   async function search() {
     const data = await api<{ hits: Hit[] }>(`/api/search?q=${encodeURIComponent(q)}`);
@@ -79,11 +85,75 @@ export function AddBookSheet({
       <div className="sheet">
         <div className="sheet-head"><h2 className="serif">Add Book</h2><button className="chip" onClick={onClose}>Close</button></div>
         <p className="muted">{counter}</p>
-        <div style={{ display: "flex", gap: 8 }}>
-          <input className="field" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search title or author" onKeyDown={(event) => event.key === "Enter" && search()} />
-          <button className="btn" onClick={search}>Search</button>
+        <div className="segmented" role="tablist" aria-label="Add book method" style={{ width: "100%", marginBottom: 12 }}>
+          <button className={mode === "search" ? "on" : ""} onClick={() => setMode("search")}>Search</button>
+          <button className={mode === "isbn" ? "on" : ""} onClick={() => { setMode("isbn"); setScanner(true); }}>Scan ISBN</button>
+          <button className={mode === "shelf" ? "on" : ""} onClick={() => setMode("shelf")}>Snap Shelf Photo</button>
         </div>
-        <button className="chip" style={{ marginTop: 10 }} onClick={() => setScanner(true)}>Scan ISBN</button>
+        {mode === "search" && (
+          <div style={{ display: "flex", gap: 8 }}>
+            <input className="field" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search title or author" onKeyDown={(event) => event.key === "Enter" && search()} />
+            <button className="btn" onClick={search}>Search</button>
+          </div>
+        )}
+        {mode === "shelf" && (
+          <ShelfScan
+            photo={photo}
+            batch={batch}
+            note={scanNote}
+            matches={matches}
+            scanning={scanning}
+            onPhoto={async (file) => {
+              setScanning(true);
+              setScanNote("");
+              try {
+                const image = await compressShelfPhoto(file);
+                setPhoto(image);
+                const data = await api<{ mode: string; matches: { title: string; authors: string[]; hit: Hit | null }[]; note?: string }>("/api/shelf-scan", {
+                  method: "POST",
+                  body: JSON.stringify({ image }),
+                });
+                setMatches(data.matches.map((item) => ({ ...item, selected: Boolean(item.hit) })));
+                setScanNote(data.mode === "manual_assist"
+                  ? "Automatic spine recognition turns on when OPENAI_API_KEY is set. Type or paste titles below to add them in one tap."
+                  : data.matches.length ? "Check the books to add." : "No titles were readable. Paste them below.");
+              } catch (error) {
+                setScanNote(error instanceof Error ? error.message : "Could not read that photo.");
+              } finally {
+                setScanning(false);
+              }
+            }}
+            onBatch={setBatch}
+            onFind={async () => {
+              setScanning(true);
+              try {
+                const titles = batch.split("\n").map((line) => line.trim()).filter(Boolean);
+                const data = await api<{ matches: { title: string; authors: string[]; hit: Hit | null }[] }>("/api/shelf-scan", {
+                  method: "POST",
+                  body: JSON.stringify({ titles }),
+                });
+                setMatches(data.matches.map((item) => ({ ...item, selected: Boolean(item.hit) })));
+              } catch (error) {
+                setScanNote(error instanceof Error ? error.message : "Could not match those titles.");
+              } finally {
+                setScanning(false);
+              }
+            }}
+            onToggle={(index) => setMatches((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, selected: !item.selected } : item))}
+            onAdd={async () => {
+              const chosen = matches.filter((item) => item.selected && item.hit);
+              try {
+                for (const item of chosen) {
+                  if (item.hit) await add(item.hit, "shelf");
+                }
+                setMessage(chosen.length ? `Added ${chosen.length} book${chosen.length === 1 ? "" : "s"} to ${roomName}.` : "Choose at least one matched book.");
+              } catch (error) {
+                if (error instanceof ApiError && error.code === "BOOK_LIMIT_REACHED") onLimit();
+                else setMessage(error instanceof Error ? error.message : "Could not add those books.");
+              }
+            }}
+          />
+        )}
         {message && <p className="muted">{message}</p>}
         <div style={{ display: "grid", gap: 8, marginTop: 12 }}>
           {hits.map((hit) => (
@@ -106,9 +176,83 @@ export function AddBookSheet({
             <button className="chip" onClick={() => add(pick, "reading")}>Currently Reading</button>
           </div>
         )}
-        {scanner && <MiniScanner isbn={isbn} setIsbn={setIsbn} onLookup={lookup} onClose={() => setScanner(false)} onFound={setIsbn} />}
+        {(scanner || mode === "isbn") && <MiniScanner isbn={isbn} setIsbn={setIsbn} onLookup={lookup} onClose={() => { setScanner(false); setMode("search"); }} onFound={setIsbn} />}
       </div>
     </>
+  );
+}
+
+async function compressShelfPhoto(file: File): Promise<string> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Could not read that photo.");
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.82);
+  } catch {
+    return await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result ?? ""));
+      reader.onerror = () => reject(new Error("Could not read that photo."));
+      reader.readAsDataURL(file);
+    });
+  }
+}
+
+function ShelfScan({
+  photo,
+  batch,
+  note,
+  matches,
+  scanning,
+  onPhoto,
+  onBatch,
+  onFind,
+  onToggle,
+  onAdd,
+}: {
+  photo: string;
+  batch: string;
+  note: string;
+  matches: { title: string; authors: string[]; hit: Hit | null; selected: boolean }[];
+  scanning: boolean;
+  onPhoto: (file: File) => Promise<void>;
+  onBatch: (value: string) => void;
+  onFind: () => Promise<void>;
+  onToggle: (index: number) => void;
+  onAdd: () => Promise<void>;
+}) {
+  return (
+    <div className="shelf-scan">
+      {photo && <img className="shelf-photo" src={photo} alt="Shelf photo" />}
+      <label className="quiet-btn shelf-photo-btn">
+        {photo ? "Choose another photo" : "Take or choose a shelf photo"}
+        <input type="file" accept="image/*" capture="environment" hidden onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) void onPhoto(file);
+        }} />
+      </label>
+      {scanning && <p className="muted">Reading the shelf…</p>}
+      {note && <p className="muted">{note}</p>}
+      <textarea className="field" rows={4} value={batch} onChange={(event) => onBatch(event.target.value)} placeholder={"One title per line\nPiranesi\nCirce"} />
+      <button className="quiet-btn" style={{ marginTop: 8 }} onClick={() => void onFind()} disabled={scanning || !batch.trim()}>Find these books</button>
+      <div style={{ display: "grid", gap: 8, marginTop: 12 }}>
+        {matches.map((item, index) => (
+          <label key={`${item.title}-${index}`} className="card scan-match">
+            <input type="checkbox" checked={item.selected} disabled={!item.hit} onChange={() => onToggle(index)} />
+            <span>
+              <strong className="serif">{item.hit?.title ?? item.title}</strong>
+              <span className="muted">{item.hit ? item.authors.join(", ") : "No catalog match yet"}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+      {matches.length > 0 && <button className="btn" style={{ marginTop: 10 }} onClick={() => void onAdd()}>Add selected to shelf</button>}
+    </div>
   );
 }
 

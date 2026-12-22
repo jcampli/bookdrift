@@ -20,20 +20,27 @@ type Stats = {
   ownedCount: number;
   readingCount: number;
   streak: number;
+  topMood: string | null;
+  totalBooks: number;
+  totalPages: number;
+  totalMinutes: number;
+  yearMinutes: number;
 };
 
-type Kind = "shelf" | "reading" | "wrap";
+type Kind = "shelf" | "reading" | "wrap" | "wrapped";
 
 export function ShareStudio({
   books,
   roomName,
+  initialKind = "shelf",
   onClose,
 }: {
   books: BookView[];
   roomName?: string;
+  initialKind?: Kind;
   onClose: () => void;
 }) {
-  const [kind, setKind] = useState<Kind>("shelf");
+  const [kind, setKind] = useState<Kind>(initialKind);
   const [stats, setStats] = useState<Stats | null>(null);
   const [preview, setPreview] = useState("");
   const [message, setMessage] = useState("");
@@ -77,6 +84,7 @@ export function ShareStudio({
           <button className={`chip ${kind === "shelf" ? "on" : ""}`} onClick={() => setKind("shelf")}>My Shelf</button>
           <button className={`chip ${kind === "reading" ? "on" : ""}`} onClick={() => setKind("reading")}>Currently Reading</button>
           <button className={`chip ${kind === "wrap" ? "on" : ""}`} onClick={() => setKind("wrap")}>Monthly Wrap-Up</button>
+          <button className={`chip ${kind === "wrapped" ? "on" : ""}`} onClick={() => setKind("wrapped")}>Bookdrift Wrapped</button>
         </div>
         {preview ? <img className="share-preview" src={preview} alt="Share card preview" /> : <p className="muted">Drawing the card…</p>}
         <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
@@ -207,6 +215,36 @@ async function drawCard(kind: Kind, books: BookView[], stats: Stats, reading: Bo
     ctx.fillStyle = "#1f1a17";
     ctx.font = "34px Georgia, serif";
     ctx.fillText(stats.monthTop ? `Top book: ${stats.monthTop.title}` : "A month of pages, still unfolding.", 80, 1760);
+  }
+
+  if (kind === "wrapped") {
+    ctx.fillStyle = "#1f1a17";
+    ctx.font = "52px Georgia, serif";
+    ctx.fillText("Bookdrift Wrapped", 80, 280);
+    ctx.font = "32px Georgia, serif";
+    ctx.fillStyle = "#6f675e";
+    ctx.fillText(String(stats.year), 80, 330);
+    const mins = stats.totalMinutes || stats.yearMinutes || 0;
+    const readingTime = mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`;
+    const rows = [
+      [`${stats.totalBooks}`, "books finished"],
+      [`${stats.totalPages}`, "pages read"],
+      [stats.topMood || "A quiet shelf", "top mood"],
+      [stats.topBook ? stats.topBook.title : "Still choosing", "highest-rated favorite"],
+      [readingTime, "reading time"],
+    ];
+    rows.forEach((row, index) => {
+      const y = 400 + index * 230;
+      ctx.fillStyle = "#fbf8f3";
+      roundRect(ctx, 80, y, 920, 190, 28);
+      ctx.fill();
+      ctx.fillStyle = "#8c4a32";
+      ctx.font = "56px Georgia, serif";
+      wrapText(ctx, row[0], 120, y + 100, 840, 60);
+      ctx.fillStyle = "#1f1a17";
+      ctx.font = "32px Georgia, serif";
+      ctx.fillText(row[1], 120, y + 155);
+    });
   }
 
   ctx.fillStyle = "#6f675e";

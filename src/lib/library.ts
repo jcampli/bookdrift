@@ -1,4 +1,7 @@
 import { asInt, asString, newId, nowIso, parseJson, query, queryOne } from "./db";
+import { isBookFormat, type BookFormat } from "./book-format";
+
+export { BOOK_FORMATS, isBookFormat, type BookFormat } from "./book-format";
 import { coverForIsbn } from "./catalog";
 import { fallbackPalette } from "./palette";
 import { refreshUnlocks } from "./milestones";
@@ -38,6 +41,13 @@ export type BookView = {
   coverUrl: string;
   palette: string[];
   publisher: string;
+  format: BookFormat;
+  dnfPage: number | null;
+  dnfReason: string;
+  rereadCount: number;
+  rereadDates: string[];
+  loanedTo: string;
+  loanedAt: string | null;
   placement: { shelfId: string; slotIndex: number; faceOut: boolean; stacked: boolean; stackIds: string[]; roomId: string } | null;
 };
 
@@ -77,6 +87,13 @@ type ItemRow = {
   cover_url: string | null;
   palette: string | null;
   publisher: string | null;
+  book_format: string | null;
+  dnf_page: number | null;
+  dnf_reason: string | null;
+  reread_count: number | null;
+  reread_dates: string | null;
+  loaned_to: string | null;
+  loaned_at: string | null;
   shelf_id: string | null;
   slot_index: number | null;
   face_out: number | null;
@@ -91,6 +108,8 @@ const ITEM_SELECT = `
     library_items.sprayed_edge, library_items.page_tabs, library_items.favorite_seal, library_items.tropes, library_items.reflection,
     library_items.notes, library_items.custom_shelves, library_items.series_name, library_items.series_number, library_items.series_total,
     editions.isbn13, editions.page_count, editions.cover_url, editions.palette, editions.publisher,
+    library_items.format AS book_format, library_items.dnf_page, library_items.dnf_reason,
+    library_items.reread_count, library_items.reread_dates, library_items.loaned_to, library_items.loaned_at,
     placements.shelf_id, placements.slot_index, placements.face_out, placements.stacked, placements.stack_ids, shelves.room_id
   FROM library_items
   JOIN works ON works.id = library_items.work_id
@@ -119,6 +138,12 @@ export function publicBook(book: BookView): BookView {
     reflection: "",
     notes: "",
     customShelves: [],
+    dnfPage: null,
+    dnfReason: "",
+    rereadCount: 0,
+    rereadDates: [],
+    loanedTo: "",
+    loanedAt: null,
   };
 }
 
@@ -128,6 +153,10 @@ export function tourBook(book: BookView): BookView {
     notes: "",
     reflection: "",
     customShelves: [],
+    dnfPage: null,
+    dnfReason: "",
+    loanedTo: "",
+    loanedAt: null,
   };
 }
 
@@ -168,6 +197,13 @@ export function mapBook(row: ItemRow): BookView {
     coverUrl: row.cover_url || (row.isbn13 ? coverForIsbn(row.isbn13) : ""),
     palette: palette.length ? palette : fallbackPalette(`${row.title}|${authors.join(",")}`),
     publisher: row.publisher ?? "",
+    format: isBookFormat(row.book_format ?? "") ? row.book_format as BookFormat : "hardcover",
+    dnfPage: row.dnf_page == null ? null : asInt(row.dnf_page),
+    dnfReason: row.dnf_reason ?? "",
+    rereadCount: asInt(row.reread_count),
+    rereadDates: parseJson<string[]>(row.reread_dates, []),
+    loanedTo: row.loaned_to ?? "",
+    loanedAt: row.loaned_at,
     placement:
       row.shelf_id && row.slot_index !== null && row.room_id
         ? { shelfId: row.shelf_id, slotIndex: asInt(row.slot_index), faceOut: asInt(row.face_out) === 1, stacked: asInt(row.stacked) === 1, stackIds: parseJson<string[]>(row.stack_ids, []), roomId: row.room_id }
@@ -315,6 +351,12 @@ export async function updateLibraryItem(
     seriesName?: string;
     seriesNumber?: number | null;
     seriesTotal?: number | null;
+    format?: string;
+    dnfPage?: number | null;
+    dnfReason?: string;
+    loanedTo?: string;
+    loanedAt?: string | null;
+    reread?: boolean;
   },
 ): Promise<BookView> {
   const current = await queryOne<{
@@ -328,8 +370,15 @@ export async function updateLibraryItem(
     owned: number;
     loved: number;
     edition_id: string | null;
+    format: string | null;
+    dnf_page: number | null;
+    dnf_reason: string | null;
+    reread_count: number | null;
+    reread_dates: string | null;
+    loaned_to: string | null;
+    loaned_at: string | null;
   }>(
-    "SELECT id, status, progress, current_page, total_pages, started_at, finished_at, owned, loved, edition_id FROM library_items WHERE id = ? AND user_id = ?",
+    "SELECT id, status, progress, current_page, total_pages, started_at, finished_at, owned, loved, edition_id, format, dnf_page, dnf_reason, reread_count, reread_dates, loaned_to, loaned_at FROM library_items WHERE id = ? AND user_id = ?",
     [itemId, userId],
   );
   if (!current) {
@@ -337,7 +386,7 @@ export async function updateLibraryItem(
     (error as Error & { status: number }).status = 404;
     throw error;
   }
-  let status = patch.status ?? current.status;
+  let status = patch.reread ? "reading" : patch.status ?? current.status;
   const allowed = new Set(["reading", "finished", "want_to_read", "dnf"]);
   if (!allowed.has(status)) {
     const error = new Error("Unknown reading status");
@@ -359,10 +408,19 @@ export async function updateLibraryItem(
     percentTouched: patch.progressPercent !== undefined || patch.progress !== undefined,
     totalTouched: patch.totalPages !== undefined,
   });
-  if (synced.progressPercent > 0 && status === "want_to_read" && patch.status === undefined) status = "reading";
+  if (patch.reread) {
+    synced.progressPercent = 0;
+    synced.currentPage = 0;
+  }
+  if (synced.progressPercent > 0 && status === "want_to_read" && patch.status === undefined && !patch.reread) status = "reading";
   if (status === "finished") {
     synced.progressPercent = 100;
     if (synced.totalPages) synced.currentPage = synced.totalPages;
+  }
+  if (patch.format !== undefined && !isBookFormat(patch.format)) {
+    const error = new Error("Unknown book format");
+    (error as Error & { status: number }).status = 400;
+    throw error;
   }
   if (patch.rating !== undefined && patch.rating !== null) {
     const half = patch.rating * 2;
@@ -373,8 +431,22 @@ export async function updateLibraryItem(
     }
   }
   const stamp = nowIso();
-  const startedAt = status === "reading" || status === "finished" ? current.started_at ?? stamp : current.started_at;
-  const finishedAt = status === "finished" ? current.finished_at ?? stamp : status === "reading" || status === "want_to_read" ? null : current.finished_at;
+  const startedAt = patch.reread ? stamp : status === "reading" || status === "finished" ? current.started_at ?? stamp : current.started_at;
+  const finishedAt = status === "finished" ? current.finished_at ?? stamp : status === "reading" || status === "want_to_read" || status === "dnf" ? null : current.finished_at;
+  const rereadDates = parseJson<string[]>(current.reread_dates, []);
+  const nextRereadCount = patch.reread ? asInt(current.reread_count) + 1 : asInt(current.reread_count);
+  const nextRereadDates = patch.reread ? [...rereadDates, stamp].slice(-40) : rereadDates;
+  const nextFormat = patch.format && isBookFormat(patch.format) ? patch.format : isBookFormat(current.format ?? "") ? current.format : "hardcover";
+  const nextDnfPage = status === "dnf"
+    ? patch.dnfPage === undefined ? current.dnf_page ?? synced.currentPage : patch.dnfPage
+    : patch.dnfPage === undefined ? current.dnf_page : patch.dnfPage;
+  const nextDnfReason = status === "dnf"
+    ? (patch.dnfReason ?? current.dnf_reason ?? "").slice(0, 240)
+    : patch.dnfReason === undefined ? current.dnf_reason ?? "" : patch.dnfReason.slice(0, 240);
+  const nextLoanedTo = patch.loanedTo === undefined ? current.loaned_to ?? "" : patch.loanedTo.trim().slice(0, 80);
+  const nextLoanedAt = patch.loanedTo !== undefined
+    ? nextLoanedTo ? (patch.loanedAt || current.loaned_at || stamp.slice(0, 10)) : null
+    : patch.loanedAt === undefined ? current.loaned_at : patch.loanedAt;
   await query(
     `UPDATE library_items SET
       status = ?,
@@ -397,6 +469,13 @@ export async function updateLibraryItem(
       series_name = COALESCE(?, series_name),
       series_number = COALESCE(?, series_number),
       series_total = COALESCE(?, series_total),
+      format = ?,
+      dnf_page = ?,
+      dnf_reason = ?,
+      reread_count = ?,
+      reread_dates = ?,
+      loaned_to = ?,
+      loaned_at = ?,
       updated_at = ?,
       finished_at = ?
      WHERE id = ? AND user_id = ?`,
@@ -421,12 +500,22 @@ export async function updateLibraryItem(
       patch.seriesName === undefined ? null : patch.seriesName.slice(0, 80),
       patch.seriesNumber === undefined ? null : patch.seriesNumber,
       patch.seriesTotal === undefined ? null : patch.seriesTotal,
+      nextFormat,
+      nextDnfPage,
+      nextDnfReason,
+      nextRereadCount,
+      JSON.stringify(nextRereadDates),
+      nextLoanedTo,
+      nextLoanedAt,
       stamp,
       finishedAt,
       itemId,
       userId,
     ],
   );
+  if (status === "dnf") {
+    await query("DELETE FROM placements WHERE library_item_id = ? AND user_id = ?", [itemId, userId]);
+  }
   if (patch.rating === null) {
     await query("UPDATE library_items SET rating = NULL, stars = NULL WHERE id = ? AND user_id = ?", [itemId, userId]);
   }

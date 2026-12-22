@@ -43,6 +43,12 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       seriesName?: string;
       seriesNumber?: number | null;
       seriesTotal?: number | null;
+      format?: string;
+      dnfPage?: number | null;
+      dnfReason?: string;
+      loanedTo?: string;
+      loanedAt?: string | null;
+      reread?: boolean;
     }>(request);
     if (body.sprayedEdge && !isSprayedEdge(body.sprayedEdge)) return json({ error: "Unknown sprayed edge." }, 400);
     if (body.pageTabs && !isPageTabs(body.pageTabs)) return json({ error: "Unknown page tabs." }, 400);

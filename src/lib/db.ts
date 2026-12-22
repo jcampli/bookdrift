@@ -125,6 +125,13 @@ const LIBRARY_COLUMNS: { name: string; sqlite: string; postgres: string }[] = [
   { name: "series_name", sqlite: "TEXT NOT NULL DEFAULT ''", postgres: "TEXT NOT NULL DEFAULT ''" },
   { name: "series_number", sqlite: "INTEGER", postgres: "INTEGER" },
   { name: "series_total", sqlite: "INTEGER", postgres: "INTEGER" },
+  { name: "dnf_page", sqlite: "INTEGER", postgres: "INTEGER" },
+  { name: "dnf_reason", sqlite: "TEXT NOT NULL DEFAULT ''", postgres: "TEXT NOT NULL DEFAULT ''" },
+  { name: "reread_count", sqlite: "INTEGER NOT NULL DEFAULT 0", postgres: "INTEGER NOT NULL DEFAULT 0" },
+  { name: "reread_dates", sqlite: "TEXT NOT NULL DEFAULT '[]'", postgres: "TEXT NOT NULL DEFAULT '[]'" },
+  { name: "format", sqlite: "TEXT NOT NULL DEFAULT 'hardcover'", postgres: "TEXT NOT NULL DEFAULT 'hardcover'" },
+  { name: "loaned_to", sqlite: "TEXT NOT NULL DEFAULT ''", postgres: "TEXT NOT NULL DEFAULT ''" },
+  { name: "loaned_at", sqlite: "TEXT", postgres: "TEXT" },
 ];
 
 const USER_COLUMNS: { name: string; sqlite: string; postgres: string }[] = [
@@ -213,6 +220,24 @@ CREATE TABLE IF NOT EXISTS reading_playlists (
 );
 CREATE INDEX IF NOT EXISTS idx_reading_playlists_user ON reading_playlists (user_id);
 CREATE INDEX IF NOT EXISTS idx_reading_playlists_book ON reading_playlists (book_item_id);
+CREATE TABLE IF NOT EXISTS bingo_progress (
+  user_id TEXT NOT NULL,
+  square_id TEXT NOT NULL,
+  book_item_id TEXT,
+  completed_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, square_id)
+);
+CREATE TABLE IF NOT EXISTS book_notes (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  book_item_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  name TEXT NOT NULL,
+  note TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_book_notes_item ON book_notes (user_id, book_item_id);
+CREATE INDEX IF NOT EXISTS idx_bingo_progress_user ON bingo_progress (user_id);
 `;
 
 function ensureSqliteLibraryColumns(db: Database.Database): void {

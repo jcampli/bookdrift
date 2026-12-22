@@ -18,6 +18,7 @@ import { AddBookSheet } from "./AddBookSheet";
 import { DecorShop } from "./DecorShop";
 import { PlusModal, type BillingState } from "./PlusModal";
 import { SeriesPanel } from "./SeriesPanel";
+import { ReadingBingo } from "./ReadingBingo";
 import Link from "next/link";
 
 type TrinketState = { id: string; name: string; unlocked: boolean; unlock?: string; core: boolean };
@@ -31,7 +32,7 @@ export function RoomPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedDecorId, setSelectedDecorId] = useState<string | null>(null);
   const selectedRef = useRef<string | null>(null);
-  const [panel, setPanel] = useState<"none" | "decor" | "unplaced" | "book" | "trinkets" | "new" | "share" | "add" | "shop" | "plus" | "series" | "rename" | "more">("none");
+  const [panel, setPanel] = useState<"none" | "decor" | "unplaced" | "book" | "trinkets" | "new" | "share" | "add" | "shop" | "plus" | "series" | "rename" | "more" | "bingo">("none");
   const [billing, setBilling] = useState<BillingState | null>(null);
   const [roomName, setRoomName] = useState("");
   const [renameValue, setRenameValue] = useState("");
@@ -193,6 +194,7 @@ export function RoomPage() {
           <div className="more-list">
             <button className="more-row" onClick={() => setPanel("unplaced")}><span>Unplaced books</span><span className="muted">{unplacedCount}</span></button>
             <button className="more-row" onClick={() => setPanel("trinkets")}><span>Milestones & trinkets</span></button>
+            <button className="more-row" onClick={() => setPanel("bingo")}><span>Reading Bingo</span></button>
             <button className="more-row" onClick={() => setPanel("share")}><span>Share card</span></button>
             <button className="more-row" onClick={() => setPanel("series")}><span>Series on this shelf</span></button>
             <Link href="/series" className="more-row"><span>Series progress</span></Link>
@@ -289,6 +291,8 @@ export function RoomPage() {
       {panel === "book" && activeBook && (
         <BookDetailSheet book={activeBook} onClose={() => setPanel("none")} onChanged={reload} showUnplace companions={books.filter((book) => book.owned || book.loved)} />
       )}
+
+      {panel === "bingo" && <ReadingBingo books={books} onClose={() => setPanel("none")} />}
 
       {panel === "share" && (
         <ShareStudio books={books} roomName={room?.name} onClose={() => setPanel("none")} />

@@ -10,6 +10,8 @@ import type { BookView } from "@/lib/library";
 import { DecorShop } from "./DecorShop";
 import { PlusModal, type BillingState } from "./PlusModal";
 import { ReadingPlaylists } from "./ReadingPlaylists";
+import { ReadingBingo } from "./ReadingBingo";
+import { ReadingStats } from "./ReadingStats";
 
 type User = {
   username: string;
@@ -28,6 +30,13 @@ type Stats = {
   yearlyGoal: number;
   finishedThisYear: number;
   streak: number;
+  averageRating: number | null;
+  tropes: { name: string; count: number }[];
+  formats: { name: string; count: number }[];
+  months: { month: string; books: number; pages: number }[];
+  totalMinutes: number;
+  totalBooks: number;
+  totalPages: number;
 };
 
 export function YouPage() {
@@ -42,6 +51,8 @@ export function YouPage() {
   const [billing, setBilling] = useState<BillingState | null>(null);
   const [plus, setPlus] = useState(false);
   const [shop, setShop] = useState(false);
+  const [bingo, setBingo] = useState(false);
+  const [wrapped, setWrapped] = useState(false);
 
   useEffect(() => {
     api<{ user: User }>("/api/auth/me").then((data) => {
@@ -82,6 +93,20 @@ export function YouPage() {
           <input className="field" inputMode="numeric" value={goal} onChange={(event) => setGoal(Number(event.target.value) || 1)} />
         </div>
       </div>
+      {stats?.tropes && <ReadingStats stats={stats} onWrapped={() => setWrapped(true)} />}
+      <div className="you-links">
+        <button className="more-row" onClick={() => setBingo(true)}><span>Reading Bingo</span></button>
+      </div>
+      {books.some((book) => book.loanedTo) && (
+        <section className="card" style={{ padding: 12, marginTop: 14 }}>
+          <strong className="serif">Loaned books</strong>
+          <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
+            {books.filter((book) => book.loanedTo).map((book) => (
+              <div key={book.itemId} className="muted">{book.title} · Lent to {book.loanedTo}</div>
+            ))}
+          </div>
+        </section>
+      )}
       <button className="quiet-btn" style={{ marginTop: 12 }} onClick={() => setShare(true)}>Share card</button>
       <div className="card" style={{ padding: 12, marginTop: 14 }}>
         <ReadingPlaylists />
@@ -142,6 +167,8 @@ export function YouPage() {
         router.replace("/login");
       }}>Sign out</button>
       {share && <ShareStudio books={books} onClose={() => setShare(false)} />}
+      {wrapped && <ShareStudio books={books} initialKind="wrapped" onClose={() => setWrapped(false)} />}
+      {bingo && <ReadingBingo books={books} onClose={() => setBingo(false)} />}
       {plus && billing && <PlusModal billing={billing} onClose={() => setPlus(false)} onChanged={async () => {
         const data = await api<{ billing: BillingState }>("/api/billing");
         setBilling(data.billing);

@@ -13,6 +13,7 @@ export const SHELF_TRINKET_IDS = new Set([
   "glow-snowglobe", "hearth-wreath", "cocoa-mug", "velvet-pumpkins", "black-tapers",
   "raven-bookends", "cobweb-lantern", "cider-mug", "knit-throw", "acorn-lamp",
   "pastel-vase", "botanical-press", "hourglass", "clock", "first-spine",
+  "golden-wax-seal", "crystal-snow-lantern",
 ]);
 
 export const HANGING_TRINKET_IDS = new Set([

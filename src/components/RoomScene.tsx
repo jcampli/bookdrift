@@ -7,8 +7,10 @@ import {
   PLANT_DEFAULT,
   RUG_DEFAULT,
   WINDOW_DEFAULT,
+  clampWall,
   defaultTrinketPos,
   frameDefault,
+  frameSize,
   isShelfTrinket,
   lampDefault,
   lampGlowCenter,
@@ -218,8 +220,19 @@ export const RoomScene = memo(function RoomScene({
     const start = svgPoint(svg, current.x, current.y);
     const now = svgPoint(svg, clientX, clientY);
     if (!start || !now) return;
-    const dx = now.x - start.x;
-    const dy = now.y - start.y;
+    let dx = now.x - start.x;
+    let dy = now.y - start.y;
+    if (current.el.getAttribute("data-layer") === "wall" && current.id !== "window") {
+      const originX = Number(current.el.getAttribute("data-decor-x"));
+      const originY = Number(current.el.getAttribute("data-decor-y"));
+      const size = {
+        w: Number(current.el.getAttribute("data-decor-w")) || 78,
+        h: Number(current.el.getAttribute("data-decor-h")) || 96,
+      };
+      const clamped = clampWall(originX + dx, originY + dy, size);
+      dx = clamped.x - originX;
+      dy = clamped.y - originY;
+    }
     const transform = `translate3d(${dx}px, ${dy}px, 0)`;
     current.el.style.transform = transform;
     current.el.style.willChange = "transform";
@@ -418,28 +431,9 @@ export const RoomScene = memo(function RoomScene({
         <rect width="390" height="640" fill={`url(#${uid}-plaster)`} opacity={room.wall === "ink" ? 0.22 : 0.5} />
         <rect width="390" height="640" fill={wall} opacity={room.wall === "ink" ? 0.62 : 0.34} />
         <rect width="390" height="640" fill={`url(#${uid}-wall-wash)`} />
-        {gallery.map((frame) => {
-          const artPos = resolvePos(layout, frame.id, frame.id === "art" ? ART_DEFAULT : frameDefault(frame.id), shape);
-          const cut = frame.art === "photo" ? { width: 72, height: 92 } : realisticCutout(frame.art);
-          return (
-            <g
-              key={frame.id}
-              data-decor={frame.id}
-              data-decor-x={artPos.x}
-              data-decor-y={artPos.y}
-              onPointerDown={(event) => beginDecor(frame.id, event)}
-              style={{ cursor: moveMode ? "grab" : undefined }}
-            >
-              <FramedArt uid={`${uid}-${frame.id}`} art={frame.art} ink={ink} x={artPos.x} y={artPos.y} lighting={room.lighting} photo={frame.photo} />
-              {moveMode && (
-                <rect x={artPos.x - 4} y={artPos.y - 4} width={(cut?.width ?? 78) + 8} height={(cut?.height ?? 96) + 8} rx="4" fill={selectedDecorId === frame.id ? "rgba(255,214,140,0.16)" : "transparent"} stroke={selectedDecorId === frame.id ? "#c47a3a" : "rgba(140,74,50,0.55)"} strokeDasharray="3 2" />
-              )}
-            </g>
-          );
-        })}
-        <ShelfCase uid={uid} shelf={shelf} shelfStyle={room.shelfStyle} shelfShape={shape} />
         {room.windowView !== "none" && (
           <g
+            data-layer="wall"
             data-decor="window"
             data-decor-x={windowPos.x}
             data-decor-y={windowPos.y}
@@ -461,6 +455,32 @@ export const RoomScene = memo(function RoomScene({
             )}
           </g>
         )}
+        {gallery.map((frame) => {
+          const size = frameSize(frame.art, Boolean(frame.photo) || frame.art === "photo");
+          const saved = resolvePos(layout, frame.id, frame.id === "art" ? ART_DEFAULT : frameDefault(frame.id), shape);
+          const artPos = clampWall(saved.x, saved.y, size);
+          return (
+            <g
+              key={frame.id}
+              data-layer="wall"
+              data-decor={frame.id}
+              data-decor-x={artPos.x}
+              data-decor-y={artPos.y}
+              data-decor-w={size.w}
+              data-decor-h={size.h}
+              onPointerDown={(event) => beginDecor(frame.id, event)}
+              style={{ cursor: moveMode ? "grab" : undefined }}
+            >
+              <FramedArt uid={`${uid}-${frame.id}`} art={frame.art} ink={ink} x={artPos.x} y={artPos.y} lighting={room.lighting} photo={frame.photo} />
+              {moveMode && (
+                <rect x={artPos.x - 4} y={artPos.y - 4} width={size.w + 8} height={size.h + 8} rx="4" fill={selectedDecorId === frame.id ? "rgba(255,214,140,0.16)" : "transparent"} stroke={selectedDecorId === frame.id ? "#c47a3a" : "rgba(140,74,50,0.55)"} strokeDasharray="3 2" />
+              )}
+            </g>
+          );
+        })}
+        <g data-layer="shelf">
+          <ShelfCase uid={uid} shelf={shelf} shelfStyle={room.shelfStyle} shelfShape={shape} />
+        </g>
         {shape === "floating" && (
           <ShelfBoard uid={uid} y={geom.top} shelf={shelf} shelfStyle={room.shelfStyle} shelfShape={shape} />
         )}

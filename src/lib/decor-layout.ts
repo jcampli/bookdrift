@@ -1,3 +1,4 @@
+import { realisticCutout } from "./realistic";
 import { shelfGeometry, shelfSnapSlots, shelfSurfaces, shelfXBounds } from "./shelf-geometry";
 
 export type DecorSurface = "top" | "row0" | "row1" | "ledge" | "floor" | "wall" | "hang" | "stack";
@@ -48,6 +49,10 @@ export const HANG_DEFAULT: DecorPos = { x: 195, y: 190, surface: "hang" };
 export const WINDOW_DEFAULT: DecorPos = { x: 122, y: 22, surface: "wall" };
 export const WINDOW_WIDTH = 162;
 export const WINDOW_HEIGHT = 128;
+export const WALL_LEFT = 4;
+export const WALL_RIGHT = 386;
+export const WALL_TOP = 4;
+export const WALL_BOTTOM = 544;
 
 export type StackPad = { x: number; y: number; w: number; top: number; bottom: number };
 
@@ -162,10 +167,19 @@ export function clampFloor(x: number, y: number, minY = 548, maxY = 626): DecorP
   };
 }
 
-export function clampWall(x: number, y: number): DecorPos {
+export function frameSize(art: string, photo = false): { w: number; h: number } {
+  if (photo || art === "photo") return { w: 72, h: 92 };
+  const cutout = realisticCutout(art);
+  if (cutout) return { w: cutout.width, h: cutout.height };
+  return { w: 78, h: 96 };
+}
+
+export function clampWall(x: number, y: number, size = { w: 78, h: 96 }): DecorPos {
+  const maxX = Math.max(WALL_LEFT, WALL_RIGHT - size.w);
+  const maxY = Math.max(WALL_TOP, WALL_BOTTOM - size.h);
   return {
-    x: clamp(x, 8, 318),
-    y: clamp(y, 8, 148),
+    x: clamp(x, WALL_LEFT, maxX),
+    y: clamp(y, WALL_TOP, maxY),
     surface: "wall",
   };
 }
@@ -221,13 +235,16 @@ export function placeDecor(
   id: string,
   x: number,
   y: number,
-  room: { lamp: string; shelfShape?: string },
+  room: { lamp: string; shelfShape?: string; gallery?: { id: string; art: string; photo?: string }[] },
   stacks: StackPad[] = [],
   pointer?: { x: number; y: number },
 ): DecorPos {
   const shape = room.shelfShape;
   if (id === "window") return clampWindow(x, y);
-  if (id === "art" || WALL_FRAME_IDS.has(id)) return clampWall(x, y);
+  if (id === "art" || WALL_FRAME_IDS.has(id)) {
+    const frame = room.gallery?.find((item) => item.id === id);
+    return clampWall(x, y, frameSize(frame?.art ?? "botanical", Boolean(frame?.photo) || frame?.art === "photo"));
+  }
   if (id === "rug") return { x: clamp(x, 168, 222), y: clamp(y, 568, 618), surface: "floor" };
   if (canSitOnStack(id)) {
     const stack = stackUnder(x, y, stacks) ?? (pointer ? stackUnder(pointer.x, pointer.y, stacks) : null);

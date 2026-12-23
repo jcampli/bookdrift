@@ -5,6 +5,7 @@ import { RegisterSW } from "@/components/RegisterSW";
 import { APP_NAME } from "@/lib/brand";
 import { AppErrorBoundary } from "@/components/AppErrorBoundary";
 import { NativeBoot } from "@/components/NativeBoot";
+import { BillingBoot } from "@/components/BillingBoot";
 import { OfflineBanner } from "@/components/OfflineBanner";
 
 const serif = Fraunces({ subsets: ["latin"], variable: "--font-serif" });
@@ -46,6 +47,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AppErrorBoundary>
           <OfflineBanner />
           <NativeBoot />
+          <BillingBoot />
           {children}
         </AppErrorBoundary>
         <RegisterSW />

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { DECOR_PACKS } from "@/lib/decor-packs";
 import { isNativeStore, productIdForCheckout, purchaseNative } from "@/lib/billing";
+import { FALLBACK_PRICES, NATIVE_BILLING_UNCONFIGURED } from "@/lib/billing/products";
 import { TRINKETS } from "@/lib/rooms";
 import { realisticCutout } from "@/lib/realistic";
 import { DecorThumb } from "./room-art";
@@ -49,9 +50,17 @@ export function DecorShop({
 }) {
   const [native, setNative] = useState(false);
   const [notice, setNotice] = useState("");
+  const [prices, setPrices] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    setNative(isNativeStore());
+    const nativeStore = isNativeStore();
+    setNative(nativeStore);
+    if (!nativeStore) return;
+    void import("@/lib/billing/revenuecat").then(async (billingClient) => {
+      const catalog = await billingClient.loadStoreCatalog();
+      setPrices(catalog.prices);
+      if (!catalog.configured) setNotice(NATIVE_BILLING_UNCONFIGURED);
+    });
   }, []);
 
   async function unlock(packId: string) {
@@ -59,7 +68,9 @@ export function DecorShop({
       const productId = productIdForCheckout(packId);
       if (!productId) return;
       const result = await purchaseNative(productId);
+      if (result.cancelled) return;
       setNotice(result.message);
+      if (result.ok) await onChanged();
       return;
     }
     const data = await api<{ url?: string }>("/api/billing/checkout", { method: "POST", body: JSON.stringify({ kind: packId }) });
@@ -97,7 +108,7 @@ export function DecorShop({
                 </div>
                 {owned ? <p className="muted">Unlocked{onPlace ? " · tap an object to place it" : ""}</p> : (
                   <button className="btn" style={{ marginTop: 8 }} onClick={() => unlock(pack.id)}>
-                    Unlock {pack.price}
+                    Unlock {native ? (prices[productIdForCheckout(pack.id) ?? ""] || FALLBACK_PRICES[(productIdForCheckout(pack.id) ?? "bookdrift_pack_winter")] || pack.price) : pack.price}
                   </button>
                 )}
               </div>

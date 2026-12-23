@@ -1,0 +1,73 @@
+export const PLUS_ENTITLEMENT = "bookdrift_plus";
+
+export const IAP_PRODUCTS = {
+  plusMonthly: "bookdrift_plus_monthly",
+  plusAnnual: "bookdrift_plus_annual",
+  decorWinter: "bookdrift_pack_winter",
+  decorHalloween: "bookdrift_pack_halloween",
+  decorAutumn: "bookdrift_pack_autumn",
+  decorSpring: "bookdrift_pack_spring",
+} as const;
+
+export type IapProductId = (typeof IAP_PRODUCTS)[keyof typeof IAP_PRODUCTS];
+
+export const ALL_IAP_PRODUCT_IDS: IapProductId[] = [
+  IAP_PRODUCTS.plusMonthly,
+  IAP_PRODUCTS.plusAnnual,
+  IAP_PRODUCTS.decorWinter,
+  IAP_PRODUCTS.decorHalloween,
+  IAP_PRODUCTS.decorAutumn,
+  IAP_PRODUCTS.decorSpring,
+];
+
+export const SUBSCRIPTION_PRODUCT_IDS = new Set<string>([
+  IAP_PRODUCTS.plusMonthly,
+  IAP_PRODUCTS.plusAnnual,
+]);
+
+export const CHECKOUT_KIND_TO_PRODUCT: Record<string, IapProductId> = {
+  plus_month: IAP_PRODUCTS.plusMonthly,
+  plus_year: IAP_PRODUCTS.plusAnnual,
+  pack_winter_holiday: IAP_PRODUCTS.decorWinter,
+  pack_halloween: IAP_PRODUCTS.decorHalloween,
+  pack_autumn: IAP_PRODUCTS.decorAutumn,
+  pack_spring: IAP_PRODUCTS.decorSpring,
+};
+
+export const PRODUCT_TO_PACK: Record<string, string> = {
+  [IAP_PRODUCTS.decorWinter]: "pack_winter_holiday",
+  [IAP_PRODUCTS.decorHalloween]: "pack_halloween",
+  [IAP_PRODUCTS.decorAutumn]: "pack_autumn",
+  [IAP_PRODUCTS.decorSpring]: "pack_spring",
+  decor_pack_winter: "pack_winter_holiday",
+  decor_pack_halloween: "pack_halloween",
+  decor_pack_autumn: "pack_autumn",
+  decor_pack_spring: "pack_spring",
+};
+
+export const FALLBACK_PRICES: Record<IapProductId, string> = {
+  bookdrift_plus_monthly: "$3.99/mo",
+  bookdrift_plus_annual: "$34.99/yr",
+  bookdrift_pack_winter: "$1.99",
+  bookdrift_pack_halloween: "$1.99",
+  bookdrift_pack_autumn: "$1.99",
+  bookdrift_pack_spring: "$1.99",
+};
+
+export const NATIVE_BILLING_UNCONFIGURED = "In-app purchases are being configured for this build";
+
+export function normalizeProductId(productId: string | null | undefined): string {
+  return (productId ?? "").trim().split(":")[0] ?? "";
+}
+
+export function isPlusProduct(productId: string | null | undefined): boolean {
+  return SUBSCRIPTION_PRODUCT_IDS.has(normalizeProductId(productId));
+}
+
+export function packIdForProduct(productId: string | null | undefined): string | null {
+  return PRODUCT_TO_PACK[normalizeProductId(productId)] ?? null;
+}
+
+export function productIdForCheckout(kind: string): IapProductId | null {
+  return CHECKOUT_KIND_TO_PRODUCT[kind] ?? null;
+}

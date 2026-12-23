@@ -128,7 +128,12 @@ export function YouPage() {
           <button className="quiet-btn" onClick={async () => {
             if (native) {
               const result = await restorePurchases();
+              if (result.cancelled) return;
               setMessage(result.message);
+              if (result.ok) {
+                const data = await api<{ billing: BillingState }>("/api/billing");
+                setBilling(data.billing);
+              }
               return;
             }
             await api("/api/billing/restore", { method: "POST", body: "{}" });
@@ -208,6 +213,8 @@ export function YouPage() {
 
       {message && <p className="muted">{message}</p>}
       <button className="btn secondary" style={{ marginTop: 16 }} onClick={async () => {
+        const { logOutRevenueCat } = await import("@/lib/billing/revenuecat");
+        await logOutRevenueCat().catch(() => undefined);
         await api("/api/auth/logout", { method: "POST", body: "{}" });
         router.replace("/login");
       }}>Sign out</button>

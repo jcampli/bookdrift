@@ -222,8 +222,8 @@ export async function placeBook(userId: string, itemId: string, shelfId: string,
     (error as Error & { status: number }).status = 400;
     throw error;
   }
-  const occupant = await queryOne<{ id: string; library_item_id: string }>(
-    "SELECT id, library_item_id FROM placements WHERE shelf_id = ? AND slot_index = ?",
+  const occupant = await queryOne<{ id: string; library_item_id: string; face_out: number; display_mode: string | null }>(
+    "SELECT id, library_item_id, face_out, display_mode FROM placements WHERE shelf_id = ? AND slot_index = ?",
     [shelfId, slotIndex],
   );
   const current = await queryOne<{ id: string; shelf_id: string; slot_index: number; face_out: number; display_mode: string | null }>(
@@ -248,9 +248,12 @@ export async function placeBook(userId: string, itemId: string, shelfId: string,
         "INSERT INTO placements (id, user_id, library_item_id, shelf_id, slot_index, face_out, display_mode) VALUES (?, ?, ?, ?, ?, ?, ?)",
         [newId(), userId, itemId, shelfId, slotIndex, face, mode],
       );
+      const occupantMode = occupant.display_mode === "edges" || occupant.display_mode === "face" || occupant.display_mode === "spine"
+        ? occupant.display_mode
+        : asInt(occupant.face_out) === 1 ? "face" : "spine";
       await query(
         "INSERT INTO placements (id, user_id, library_item_id, shelf_id, slot_index, face_out, display_mode) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        [newId(), userId, occupant.library_item_id, current.shelf_id, current.slot_index, 0, "spine"],
+        [newId(), userId, occupant.library_item_id, current.shelf_id, current.slot_index, occupantMode === "face" ? 1 : 0, occupantMode],
       );
     } else {
       await query("DELETE FROM placements WHERE id = ?", [occupant.id]);
@@ -284,7 +287,7 @@ export async function setDisplayMode(userId: string, itemId: string, displayMode
   }
   const placement = await queryOne<{ id: string }>(
     "SELECT id FROM placements WHERE user_id = ? AND library_item_id = ?",
-    [itemId, userId],
+    [userId, itemId],
   );
   if (!placement) {
     const error = new Error("Place the book on a shelf before turning it.");

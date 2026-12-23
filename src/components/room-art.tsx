@@ -209,9 +209,6 @@ export function RoomDefs({ uid, shelf, shelfStyle = "oak" }: { uid: string; shel
         <stop offset="0.35" stopColor="#ffd089" stopOpacity="0.28" />
         <stop offset="1" stopColor="#ffb15a" stopOpacity="0.0" />
       </linearGradient>
-      <clipPath id={`${uid}-window-clip`}>
-        <rect x="130" y="30" width="146" height="110" rx="2" />
-      </clipPath>
       <linearGradient id={`${uid}-edge-gold`} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stopColor="#f7e7b0" />
         <stop offset="0.5" stopColor="#c9a227" />
@@ -246,13 +243,20 @@ function frame(uid: string, x: number, y: number, w: number, h: number, ink: Ink
   );
 }
 
-export function WindowArt({ uid, view, lighting, ink }: { uid: string; view: string; lighting: string; ink: Ink }) {
+export function WindowArt({ uid, view, lighting, ink, x = 122, y = 22 }: { uid: string; view: string; lighting: string; ink: Ink; x?: number; y?: number }) {
   const kind = view === "city" ? "city-dusk" : view === "garden" ? "morning-garden" : view === "sea" ? "golden-hour" : view;
   const mode = lightingMode(lighting);
   const scene = WINDOW_SCENES[kind];
   if (kind === "none") return null;
+  const dx = x - 122;
+  const dy = y - 22;
   return (
-    <g>
+    <g transform={`translate(${dx} ${dy})`}>
+      <defs>
+        <clipPath id={`${uid}-window-clip`}>
+          <rect x="130" y="30" width="146" height="110" rx="2" />
+        </clipPath>
+      </defs>
       <rect x="122" y="22" width="162" height="128" rx="5" fill="#d8c4a4" />
       <rect x="124" y="24" width="158" height="122" rx="4" fill="#efe4d2" stroke={ink} strokeOpacity="0.28" />
       <g clipPath={`url(#${uid}-window-clip)`}>
@@ -1189,7 +1193,13 @@ export const TrinketArt = memo(function TrinketArt({
   onItemTap?: (id: string) => void;
   reactId?: string | null;
 }) {
-  const ordered = [...ids].sort((a, b) => (a === "stack" ? -1 : b === "stack" ? 1 : 0));
+  const ordered = [...ids].sort((a, b) => {
+    if (a === "stack") return -1;
+    if (b === "stack") return 1;
+    const aTop = layout?.[a]?.surface === "stack" ? 1 : 0;
+    const bTop = layout?.[b]?.surface === "stack" ? 1 : 0;
+    return aTop - bTop;
+  });
   return (
     <g>
       {ordered.map((id) => {

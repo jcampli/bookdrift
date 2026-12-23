@@ -124,15 +124,31 @@ export function RoomPage() {
     const faceOut = room.shelves.find((shelf) => shelf.id === shelfId)?.kind === "ledge";
     const moving = books.find((book) => book.itemId === itemId);
     const displayMode = moving?.placement?.displayMode ?? (faceOut ? "face" : "spine");
-    setBooks((current) => current.map((book) => {
-      if (book.itemId === itemId) {
-        return { ...book, placement: { shelfId, slotIndex, faceOut: displayMode === "face", displayMode, stacked: false, stackIds: [], roomId: room.id } };
-      }
-      if (book.placement?.shelfId === shelfId && book.placement.slotIndex === slotIndex) {
-        return { ...book, placement: null };
-      }
-      return book;
-    }));
+    setBooks((current) => {
+      const movingBook = current.find((book) => book.itemId === itemId);
+      const occupant = current.find((book) => book.itemId !== itemId && book.placement?.shelfId === shelfId && book.placement.slotIndex === slotIndex);
+      return current.map((book) => {
+        if (book.itemId === itemId) {
+          return { ...book, placement: { shelfId, slotIndex, faceOut: displayMode === "face", displayMode, stacked: false, stackIds: [], roomId: room.id } };
+        }
+        if (occupant && book.itemId === occupant.itemId) {
+          if (!movingBook?.placement) return { ...book, placement: null };
+          return {
+            ...book,
+            placement: {
+              shelfId: movingBook.placement.shelfId,
+              slotIndex: movingBook.placement.slotIndex,
+              faceOut: occupant.placement?.faceOut ?? false,
+              displayMode: occupant.placement?.displayMode ?? "spine",
+              stacked: false,
+              stackIds: [],
+              roomId: room.id,
+            },
+          };
+        }
+        return book;
+      });
+    });
     selectBook(null);
     try {
       await api("/api/placements", { method: "POST", body: JSON.stringify({ itemId, shelfId, slotIndex, faceOut: displayMode === "face", displayMode }) });
@@ -190,6 +206,35 @@ export function RoomPage() {
     setPanel("book");
   }, []);
 
+  const setShelfDisplay = useCallback(async (itemId: string, displayMode: "spine" | "face" | "edges") => {
+    setBooks((current) => current.map((book) => book.itemId === itemId && book.placement
+      ? { ...book, placement: { ...book.placement, displayMode, faceOut: displayMode === "face", stacked: false, stackIds: [] } }
+      : book));
+    try {
+      await api("/api/placements", { method: "POST", body: JSON.stringify({ itemId, displayMode }) });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not turn that book.");
+      await reload();
+    }
+  }, [reload]);
+
+  const setShelfStack = useCallback(async (itemId: string, stacked: boolean, stackIds: string[]) => {
+    setBooks((current) => current.map((book) => {
+      if (book.itemId === itemId && book.placement) {
+        return { ...book, placement: { ...book.placement, stacked, stackIds: stacked ? stackIds : [], displayMode: "spine", faceOut: false } };
+      }
+      if (stacked && stackIds.includes(book.itemId)) return { ...book, placement: null };
+      return book;
+    }));
+    try {
+      await api("/api/placements", { method: "POST", body: JSON.stringify({ itemId, stacked, stackIds }) });
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not stack that book.");
+      await reload();
+    }
+  }, [reload]);
+
   return (
     <AppChrome>
       {error && <p>{error}</p>}
@@ -240,16 +285,12 @@ export function RoomPage() {
         {moveMode && selectedId && room && (
           <div className="chip-row" style={{ padding: "0 12px 8px" }}>
             {DISPLAY_MODES.map((mode) => (
-              <button key={mode.id} className={`chip ${books.find((book) => book.itemId === selectedId)?.placement?.displayMode === mode.id ? "on" : ""}`} onClick={async () => {
-                await api("/api/placements", { method: "POST", body: JSON.stringify({ itemId: selectedId, displayMode: mode.id }) });
-                await reload();
-              }}>{mode.name}</button>
+              <button key={mode.id} className={`chip ${books.find((book) => book.itemId === selectedId)?.placement?.displayMode === mode.id && !books.find((book) => book.itemId === selectedId)?.placement?.stacked ? "on" : ""}`} onClick={() => { void setShelfDisplay(selectedId, mode.id); }}>{mode.name}</button>
             ))}
-            <button className="chip" onClick={async () => {
+            <button className={`chip ${books.find((book) => book.itemId === selectedId)?.placement?.stacked ? "on" : ""}`} onClick={() => {
               const book = books.find((item) => item.itemId === selectedId);
-              await api("/api/placements", { method: "POST", body: JSON.stringify({ itemId: selectedId, stacked: !book?.placement?.stacked, stackIds: book?.placement?.stackIds ?? [] }) });
-              await reload();
-            }}>{books.find((book) => book.itemId === selectedId)?.placement?.stacked ? "Stand up" : "Lay flat"}</button>
+              void setShelfStack(selectedId, !book?.placement?.stacked, book?.placement?.stackIds ?? []);
+            }}>{books.find((book) => book.itemId === selectedId)?.placement?.stacked ? "Stand up" : "Horizontal Stack"}</button>
           </div>
         )}
 
@@ -470,7 +511,7 @@ export function RoomPage() {
       )}
 
       {panel === "book" && activeBook && (
-        <BookDetailSheet book={activeBook} onClose={() => setPanel("none")} onChanged={reload} showUnplace companions={books.filter((book) => book.owned || book.loved)} />
+        <BookDetailSheet book={books.find((book) => book.itemId === activeBook.itemId) ?? activeBook} onClose={() => setPanel("none")} onChanged={reload} showUnplace companions={books.filter((book) => book.owned || book.loved)} />
       )}
 
       {panel === "bingo" && <ReadingBingo books={books} onClose={() => setPanel("none")} />}

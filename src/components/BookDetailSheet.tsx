@@ -234,10 +234,14 @@ export function BookDetailSheet({
           <p className="muted">On the shelf</p>
           <div className="chip-row">
             {DISPLAY_MODES.map((mode) => (
-              <button key={mode.id} className={`chip ${displayMode === mode.id ? "on" : ""}`} onClick={async () => {
+              <button key={mode.id} className={`chip ${displayMode === mode.id && !book.placement?.stacked ? "on" : ""}`} onClick={async () => {
                 setDisplayMode(mode.id);
-                await api("/api/placements", { method: "POST", body: JSON.stringify({ itemId: book.itemId, displayMode: mode.id }) });
-                await onChanged();
+                try {
+                  await api("/api/placements", { method: "POST", body: JSON.stringify({ itemId: book.itemId, displayMode: mode.id }) });
+                  await onChanged();
+                } catch {
+                  setDisplayMode(book.placement?.displayMode ?? (book.placement?.faceOut ? "face" : "spine"));
+                }
               }}>{mode.name}</button>
             ))}
           </div>
@@ -273,7 +277,7 @@ export function BookDetailSheet({
           <button className="chip" onClick={async () => {
             await api("/api/placements", { method: "POST", body: JSON.stringify({ itemId: book.itemId, stacked: true, stackIds: stackPick }) });
             await onChanged();
-          }}>Lay flat as a stack</button>
+          }}>Horizontal Stack</button>
           {book.placement.stacked && (
             <button className="chip" onClick={async () => {
               await api("/api/placements", { method: "POST", body: JSON.stringify({ itemId: book.itemId, stacked: false, stackIds: [] }) });

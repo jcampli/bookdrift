@@ -270,7 +270,7 @@ a { color: inherit; }
   overflow: hidden;
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
-  touch-action: pan-y;
+  touch-action: none;
 }
 
 .room-stage.moving,

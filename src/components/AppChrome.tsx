@@ -58,9 +58,10 @@ function NavIcon({ name }: { name: (typeof LINKS)[number]["icon"] }) {
 export function AppChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [ready, setReady] = useState(() => readAuthCache());
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
+    if (readAuthCache()) setReady(true);
     api<{ user: { username: string } | null }>("/api/auth/me")
       .then((data) => {
         if (!data.user) {

@@ -1,4 +1,4 @@
-const CACHE = "bookdrift-shell-v4";
+const CACHE = "bookdrift-shell-v5";
 const SHELL = ["/", "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png", "/audio/rain.m4a", "/audio/fire.m4a", "/audio/cafe.m4a", "/audio/thunder.m4a"];
 
 self.addEventListener("install", (event) => {

@@ -81,6 +81,13 @@ Non-consumable Fandom & Fantasy Packs:
 | `bookdrift_pack_iron_wolf` | Iron Wolf (`pack_iron_wolf`) | $2.99 |
 | `bookdrift_pack_starlit_court` | Starlit Court (`pack_starlit_court`) | $2.99 |
 | `bookdrift_pack_storm_scales` | Storm & Scales (`pack_storm_scales`) | $2.99 |
+| `bookdrift_pack_ember_stag` | Ember & Stag (`pack_ember_stag`) | $2.99 |
+| `bookdrift_pack_shire_hearth` | Shire & Hearth (`pack_shire_hearth`) | $2.99 |
+| `bookdrift_pack_candlelit_academy` | Candlelit Academy (`pack_candlelit_academy`) | $2.99 |
+| `bookdrift_pack_sands_moons` | Sands & Twin Moons (`pack_sands_moons`) | $2.99 |
+| `bookdrift_pack_crescent_city` | Crescent Metropolis (`pack_crescent_city`) | $2.99 |
+| `bookdrift_pack_gilded_masquerade` | Gilded Masquerade (`pack_gilded_masquerade`) | $2.99 |
+| `bookdrift_pack_dungeon_loot` | Dungeon Loot & Crown (`pack_dungeon_loot`) | $2.99 |
 
 Pack ownership is stored in `users.decor_packs` on both SQLite and PostgreSQL. No extra migration is required beyond the existing `decor_packs` column.
 
@@ -88,13 +95,13 @@ App Store Connect:
 
 1. Open the Bookdrift app → Subscriptions and create a subscription group named Bookdrift+.
 2. Add `bookdrift_plus_monthly` and `bookdrift_plus_annual` to that group, with the prices above.
-3. Open In-App Purchases and create `bookdrift_plus_lifetime` plus the four seasonal pack IDs and the three fantasy pack IDs as **Non-Consumable**.
+3. Open In-App Purchases and create `bookdrift_plus_lifetime` plus the four seasonal pack IDs and the ten fantasy pack IDs as **Non-Consumable**.
 4. Submit the products with the app build. Add a sandbox tester under Users and Access.
 
 Google Play Console:
 
 1. Open Monetize → Subscriptions and create `bookdrift_plus_monthly` and `bookdrift_plus_annual`.
-2. Open Monetize → In-app products and create `bookdrift_plus_lifetime`, the four seasonal pack IDs, and the three fantasy pack IDs as one-time products.
+2. Open Monetize → In-app products and create `bookdrift_plus_lifetime`, the four seasonal pack IDs, and the ten fantasy pack IDs as one-time products.
 3. Activate each product and add license testers.
 
 The native shell never opens Stripe or any other web checkout. If the RevenueCat public keys are missing from a native build, Bookdrift shows “In-app purchases are being configured for this build” and does not crash.

@@ -29,6 +29,13 @@ export const SHELF_TRINKET_IDS = new Set([
   "gilded-relic-harp", "gilded-court-mask", "gilded-relic-crown", "starlight-cauldron",
   "starstone-shadow-dagger", "painted-drawer-chest", "cloaked-tea-reader", "obsidian-bat-wings",
   "twin-dragon-bookends", "riders-steel-dagger", "charred-battle-codex", "stormglass-lantern",
+  "silver-stag-statue", "obsidian-wyvern", "flaming-gold-greatsword", "emerald-sovereign-amulet",
+  "golden-ring-velvet", "elven-leaf-brooch", "wizard-lantern-staff", "hearth-pipe-mug",
+  "snowy-owl-spellbooks", "floating-candle-trio", "glowing-potion-vials", "brass-spectacles-quill",
+  "ivory-desert-blade", "luminous-spice-vial", "sand-beast-bookends", "brass-desert-compass",
+  "eight-pointed-star-relic", "ivory-signal-horn", "obsidian-shadow-wolf", "neon-gold-glass-lantern",
+  "crimson-rose-bell-jar", "brass-skeleton-keys", "gold-pocket-watch", "feathered-masquerade-mask",
+  "crowned-show-cat", "glowing-loot-chest", "enchanted-iron-gauntlet", "goblin-brew-bomb",
 ]);
 
 export const SLEEPING_PET_IDS = new Set(["sleeping-dog", "sleeping-cat"]);

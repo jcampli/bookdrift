@@ -73,6 +73,90 @@ export const DECOR_PACKS = [
     blurb: "Lightning cliffside storm, an obsidian crest rug, a wings emblem, and rider relics.",
     items: ["lightning-cliffside", "obsidian-gold-rug", "storm-wings-crest", "twin-dragon-bookends", "riders-steel-dagger", "charred-battle-codex", "stormglass-lantern"],
   },
+  {
+    id: "pack_ember_stag",
+    name: "Ember & Stag",
+    price: "$2.99",
+    amount: 299,
+    section: "fantasy",
+    blurb: "Glass castle horizon, a forest-and-gold rug, a silver stag crest, and ember relics.",
+    items: [
+      "glass-castle-horizon", "forest-gold-stag", "art-silver-stag-crest",
+      "silver-stag-statue", "obsidian-wyvern", "flaming-gold-greatsword", "emerald-sovereign-amulet",
+    ],
+  },
+  {
+    id: "pack_shire_hearth",
+    name: "Shire & Hearth",
+    price: "$2.99",
+    amount: 299,
+    section: "fantasy",
+    blurb: "A round cottage window, a hearth patchwork rug, a misty hills map, and fireside keepsakes.",
+    items: [
+      "round-green-cottage", "hearth-patchwork", "art-misty-hills-map",
+      "golden-ring-velvet", "elven-leaf-brooch", "wizard-lantern-staff", "hearth-pipe-mug",
+    ],
+  },
+  {
+    id: "pack_candlelit_academy",
+    name: "Candlelit Academy",
+    price: "$2.99",
+    amount: 299,
+    section: "fantasy",
+    blurb: "A starry great-hall arch, a scarlet house rug, castle towers, and candlelit academy relics.",
+    items: [
+      "starry-great-hall", "scarlet-gold-house", "art-enchanted-castle-towers",
+      "snowy-owl-spellbooks", "floating-candle-trio", "glowing-potion-vials", "brass-spectacles-quill",
+    ],
+  },
+  {
+    id: "pack_sands_moons",
+    name: "Sands & Twin Moons",
+    price: "$2.99",
+    amount: 299,
+    section: "fantasy",
+    blurb: "Twin-moon desert dunes, a terracotta weave, a desert horizon print, and sand-worn relics.",
+    items: [
+      "twin-moon-dunes", "terracotta-desert", "art-desert-horizon-moons",
+      "ivory-desert-blade", "luminous-spice-vial", "sand-beast-bookends", "brass-desert-compass",
+    ],
+  },
+  {
+    id: "pack_crescent_city",
+    name: "Crescent Metropolis",
+    price: "$2.99",
+    amount: 299,
+    section: "fantasy",
+    blurb: "A moonlit neon skyline, midnight velvet, an eight-pointed star, and city-night relics.",
+    items: [
+      "moonlit-neon-skyline", "midnight-city-velvet", "art-eight-pointed-star",
+      "eight-pointed-star-relic", "ivory-signal-horn", "obsidian-shadow-wolf", "neon-gold-glass-lantern",
+    ],
+  },
+  {
+    id: "pack_gilded_masquerade",
+    name: "Gilded Masquerade",
+    price: "$2.99",
+    amount: 299,
+    section: "fantasy",
+    blurb: "A velvet balcony, a crimson masquerade rug, carnival lanterns, and gilded keepsakes.",
+    items: [
+      "velvet-curtain-balcony", "gilded-crimson-masquerade", "art-midnight-carnival-lanterns",
+      "crimson-rose-bell-jar", "brass-skeleton-keys", "gold-pocket-watch", "feathered-masquerade-mask",
+    ],
+  },
+  {
+    id: "pack_dungeon_loot",
+    name: "Dungeon Loot & Crown",
+    price: "$2.99",
+    amount: 299,
+    section: "fantasy",
+    blurb: "A neon dungeon portal, a heart-trimmed arena rug, an achievement sign, and crowned loot.",
+    items: [
+      "neon-dungeon-portal", "heart-arena", "art-neon-achievement",
+      "crowned-show-cat", "glowing-loot-chest", "enchanted-iron-gauntlet", "goblin-brew-bomb",
+    ],
+  },
 ] as const;
 
 export type PackId = (typeof DECOR_PACKS)[number]["id"];

@@ -103,6 +103,13 @@ export function packPriceId(kind: string): string | undefined {
   if (kind === "pack_iron_wolf") return process.env.STRIPE_PRICE_PACK_IRON_WOLF?.trim();
   if (kind === "pack_starlit_court") return process.env.STRIPE_PRICE_PACK_STARLIT_COURT?.trim();
   if (kind === "pack_storm_scales") return process.env.STRIPE_PRICE_PACK_STORM_SCALES?.trim();
+  if (kind === "pack_ember_stag") return process.env.STRIPE_PRICE_PACK_EMBER_STAG?.trim();
+  if (kind === "pack_shire_hearth") return process.env.STRIPE_PRICE_PACK_SHIRE_HEARTH?.trim();
+  if (kind === "pack_candlelit_academy") return process.env.STRIPE_PRICE_PACK_CANDLELIT_ACADEMY?.trim();
+  if (kind === "pack_sands_moons") return process.env.STRIPE_PRICE_PACK_SANDS_MOONS?.trim();
+  if (kind === "pack_crescent_city") return process.env.STRIPE_PRICE_PACK_CRESCENT_CITY?.trim();
+  if (kind === "pack_gilded_masquerade") return process.env.STRIPE_PRICE_PACK_GILDED_MASQUERADE?.trim();
+  if (kind === "pack_dungeon_loot") return process.env.STRIPE_PRICE_PACK_DUNGEON_LOOT?.trim();
   if (kind.startsWith("pack_")) return process.env.STRIPE_PRICE_DECOR_PACK?.trim();
   return undefined;
 }

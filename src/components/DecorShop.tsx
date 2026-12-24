@@ -23,6 +23,34 @@ const PACK_PREVIEWS: Record<string, string[]> = {
     "gilded-relic-harp", "gilded-court-mask", "starlight-cauldron",
     "obsidian-bat-wings", "starstone-shadow-dagger", "cloaked-tea-reader",
   ],
+  pack_ember_stag: [
+    "glass-castle-horizon", "art-silver-stag-crest", "silver-stag-statue",
+    "obsidian-wyvern", "flaming-gold-greatsword", "emerald-sovereign-amulet",
+  ],
+  pack_shire_hearth: [
+    "round-green-cottage", "art-misty-hills-map", "golden-ring-velvet",
+    "elven-leaf-brooch", "wizard-lantern-staff", "hearth-pipe-mug",
+  ],
+  pack_candlelit_academy: [
+    "starry-great-hall", "art-enchanted-castle-towers", "snowy-owl-spellbooks",
+    "floating-candle-trio", "glowing-potion-vials", "brass-spectacles-quill",
+  ],
+  pack_sands_moons: [
+    "twin-moon-dunes", "art-desert-horizon-moons", "ivory-desert-blade",
+    "luminous-spice-vial", "sand-beast-bookends", "brass-desert-compass",
+  ],
+  pack_crescent_city: [
+    "moonlit-neon-skyline", "art-eight-pointed-star", "eight-pointed-star-relic",
+    "ivory-signal-horn", "obsidian-shadow-wolf", "neon-gold-glass-lantern",
+  ],
+  pack_gilded_masquerade: [
+    "velvet-curtain-balcony", "art-midnight-carnival-lanterns", "crimson-rose-bell-jar",
+    "brass-skeleton-keys", "gold-pocket-watch", "feathered-masquerade-mask",
+  ],
+  pack_dungeon_loot: [
+    "neon-dungeon-portal", "art-neon-achievement", "crowned-show-cat",
+    "glowing-loot-chest", "enchanted-iron-gauntlet", "goblin-brew-bomb",
+  ],
 };
 
 function itemKind(id: string): "window" | "rug" | "art" | "trinket" {

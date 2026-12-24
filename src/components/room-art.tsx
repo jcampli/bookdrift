@@ -1240,7 +1240,7 @@ export const TrinketArt = memo(function TrinketArt({
             {id === "garden-window" && <GardenWindowGlow lighting={lighting} x={pos.x} y={pos.y} />}
             {!hanging && !windowed && realisticCutout(id) && (
               <>
-                {(id === "crystal-snow-lantern" || id === "cobweb-lantern" || id === "twinkle-lights" || id === "mars-amber-lantern" || id === "stormglass-lantern" || id === "starlight-orbs" || id === "starlight-cauldron") && (lightingMode(lighting) === "night" || lightingMode(lighting) === "golden") && (
+                {(id === "crystal-snow-lantern" || id === "cobweb-lantern" || id === "twinkle-lights" || id === "mars-amber-lantern" || id === "stormglass-lantern" || id === "starlight-orbs" || id === "starlight-cauldron" || id === "wizard-lantern-staff" || id === "floating-candle-trio" || id === "glowing-potion-vials" || id === "neon-gold-glass-lantern" || id === "glowing-loot-chest" || id === "emerald-sovereign-amulet" || id === "flaming-gold-greatsword" || id === "luminous-spice-vial" || id === "eight-pointed-star-relic" || id === "gold-pocket-watch" || id === "goblin-brew-bomb") && (lightingMode(lighting) === "night" || lightingMode(lighting) === "golden") && (
                   <circle cx={pos.x} cy={pos.y - (realisticCutout(id)?.height ?? 40) * 0.62} r={lightingMode(lighting) === "night" ? 22 : 16} fill={`url(#${uid}-lamp-glow)`} opacity={lightingMode(lighting) === "night" ? 0.55 : 0.32} />
                 )}
                 <RealisticCutout id={id} x={pos.x} y={id === "cloaked-tea-reader" ? pos.y + 10 : pos.y} lighting={lighting} anchor="bottom" align="center" />

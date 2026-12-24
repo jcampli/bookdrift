@@ -17,6 +17,13 @@ export const IAP_PRODUCTS = {
   decorIronWolf: "bookdrift_pack_iron_wolf",
   decorStarlitCourt: "bookdrift_pack_starlit_court",
   decorStormScales: "bookdrift_pack_storm_scales",
+  decorEmberStag: "bookdrift_pack_ember_stag",
+  decorShireHearth: "bookdrift_pack_shire_hearth",
+  decorCandlelitAcademy: "bookdrift_pack_candlelit_academy",
+  decorSandsMoons: "bookdrift_pack_sands_moons",
+  decorCrescentCity: "bookdrift_pack_crescent_city",
+  decorGildedMasquerade: "bookdrift_pack_gilded_masquerade",
+  decorDungeonLoot: "bookdrift_pack_dungeon_loot",
 } as const;
 
 export type IapProductId = (typeof IAP_PRODUCTS)[keyof typeof IAP_PRODUCTS];
@@ -32,6 +39,13 @@ export const ALL_IAP_PRODUCT_IDS: IapProductId[] = [
   IAP_PRODUCTS.decorIronWolf,
   IAP_PRODUCTS.decorStarlitCourt,
   IAP_PRODUCTS.decorStormScales,
+  IAP_PRODUCTS.decorEmberStag,
+  IAP_PRODUCTS.decorShireHearth,
+  IAP_PRODUCTS.decorCandlelitAcademy,
+  IAP_PRODUCTS.decorSandsMoons,
+  IAP_PRODUCTS.decorCrescentCity,
+  IAP_PRODUCTS.decorGildedMasquerade,
+  IAP_PRODUCTS.decorDungeonLoot,
 ];
 
 export const SUBSCRIPTION_PRODUCT_IDS = new Set<string>([
@@ -54,6 +68,13 @@ export const CHECKOUT_KIND_TO_PRODUCT: Record<string, IapProductId> = {
   pack_iron_wolf: IAP_PRODUCTS.decorIronWolf,
   pack_starlit_court: IAP_PRODUCTS.decorStarlitCourt,
   pack_storm_scales: IAP_PRODUCTS.decorStormScales,
+  pack_ember_stag: IAP_PRODUCTS.decorEmberStag,
+  pack_shire_hearth: IAP_PRODUCTS.decorShireHearth,
+  pack_candlelit_academy: IAP_PRODUCTS.decorCandlelitAcademy,
+  pack_sands_moons: IAP_PRODUCTS.decorSandsMoons,
+  pack_crescent_city: IAP_PRODUCTS.decorCrescentCity,
+  pack_gilded_masquerade: IAP_PRODUCTS.decorGildedMasquerade,
+  pack_dungeon_loot: IAP_PRODUCTS.decorDungeonLoot,
 };
 
 export const PRODUCT_TO_PACK: Record<string, string> = {
@@ -64,6 +85,13 @@ export const PRODUCT_TO_PACK: Record<string, string> = {
   [IAP_PRODUCTS.decorIronWolf]: "pack_iron_wolf",
   [IAP_PRODUCTS.decorStarlitCourt]: "pack_starlit_court",
   [IAP_PRODUCTS.decorStormScales]: "pack_storm_scales",
+  [IAP_PRODUCTS.decorEmberStag]: "pack_ember_stag",
+  [IAP_PRODUCTS.decorShireHearth]: "pack_shire_hearth",
+  [IAP_PRODUCTS.decorCandlelitAcademy]: "pack_candlelit_academy",
+  [IAP_PRODUCTS.decorSandsMoons]: "pack_sands_moons",
+  [IAP_PRODUCTS.decorCrescentCity]: "pack_crescent_city",
+  [IAP_PRODUCTS.decorGildedMasquerade]: "pack_gilded_masquerade",
+  [IAP_PRODUCTS.decorDungeonLoot]: "pack_dungeon_loot",
   decor_pack_winter: "pack_winter_holiday",
   decor_pack_halloween: "pack_halloween",
   decor_pack_autumn: "pack_autumn",
@@ -71,6 +99,13 @@ export const PRODUCT_TO_PACK: Record<string, string> = {
   decor_pack_iron_wolf: "pack_iron_wolf",
   decor_pack_starlit_court: "pack_starlit_court",
   decor_pack_storm_scales: "pack_storm_scales",
+  decor_pack_ember_stag: "pack_ember_stag",
+  decor_pack_shire_hearth: "pack_shire_hearth",
+  decor_pack_candlelit_academy: "pack_candlelit_academy",
+  decor_pack_sands_moons: "pack_sands_moons",
+  decor_pack_crescent_city: "pack_crescent_city",
+  decor_pack_gilded_masquerade: "pack_gilded_masquerade",
+  decor_pack_dungeon_loot: "pack_dungeon_loot",
 };
 
 export const FALLBACK_PRICES: Record<IapProductId, string> = {
@@ -84,6 +119,13 @@ export const FALLBACK_PRICES: Record<IapProductId, string> = {
   bookdrift_pack_iron_wolf: "$2.99",
   bookdrift_pack_starlit_court: "$2.99",
   bookdrift_pack_storm_scales: "$2.99",
+  bookdrift_pack_ember_stag: "$2.99",
+  bookdrift_pack_shire_hearth: "$2.99",
+  bookdrift_pack_candlelit_academy: "$2.99",
+  bookdrift_pack_sands_moons: "$2.99",
+  bookdrift_pack_crescent_city: "$2.99",
+  bookdrift_pack_gilded_masquerade: "$2.99",
+  bookdrift_pack_dungeon_loot: "$2.99",
 };
 
 export const NATIVE_BILLING_UNCONFIGURED = "In-app purchases are being configured for this build";

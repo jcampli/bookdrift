@@ -599,17 +599,21 @@ export function LampArt({ uid, kind, lighting, x, y }: { uid: string; kind: stri
   if (kind === "fairy") {
     return (
       <g transform={`translate(${dx} ${dy})`}>
-        <path d="M24 166 C80 190, 140 152, 200 176 C260 200, 320 156, 368 178" stroke="#8d6a32" strokeWidth="1.5" fill="none" />
-        {[40, 78, 116, 154, 192, 230, 268, 306, 344].map((bx, index) => {
-          const by = 176 + (index % 2 === 0 ? 7 : -5);
-          return (
-            <g key={bx} className="fairy-bulb" style={{ animationDelay: `${index * 0.18}s` }}>
-              <circle cx={bx} cy={by} r={mode === "night" ? 14 : 9} fill={`url(#${uid}-lamp-glow)`} opacity={mode === "night" ? 0.95 : 0.55} />
-              <circle cx={bx} cy={by} r="3" fill={`url(#${uid}-bulb)`} />
-              <circle cx={bx - 0.6} cy={by - 0.7} r="0.8" fill="#fff8e4" />
-            </g>
-          );
-        })}
+        <FairyString
+          uid={`${uid}-lamp-fairy`}
+          lighting={lighting}
+          anchors={[
+            { x: 24, y: 168 },
+            { x: 92, y: 162 },
+            { x: 160, y: 170 },
+            { x: 228, y: 161 },
+            { x: 296, y: 169 },
+            { x: 368, y: 164 },
+          ]}
+          sag={11}
+          bulbsPerSwag={2}
+          hang={6.5}
+        />
       </g>
     );
   }
@@ -1461,36 +1465,237 @@ export function ShelfBoard({ uid, y, shelf, shelfStyle = "oak", shelfShape: shap
   );
 }
 
-export function FairyCaseLights({ shape, lighting }: { shape: string; lighting: string }) {
-  const geom = shelfGeometry(shape);
+type FairyPoint = { x: number; y: number };
+
+function catenaryPath(anchors: FairyPoint[], sag: number): string {
+  if (!anchors.length) return "";
+  let d = `M${anchors[0].x.toFixed(2)} ${anchors[0].y.toFixed(2)}`;
+  for (let index = 0; index < anchors.length - 1; index += 1) {
+    const start = anchors[index];
+    const end = anchors[index + 1];
+    const cx = (start.x + end.x) / 2;
+    const cy = Math.max(start.y, end.y) + sag;
+    d += ` Q${cx.toFixed(2)} ${cy.toFixed(2)} ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
+  }
+  return d;
+}
+
+function pointOnSwag(start: FairyPoint, end: FairyPoint, t: number, sag: number): FairyPoint {
+  const cx = (start.x + end.x) / 2;
+  const cy = Math.max(start.y, end.y) + sag;
+  const mt = 1 - t;
+  return {
+    x: mt * mt * start.x + 2 * mt * t * cx + t * t * end.x,
+    y: mt * mt * start.y + 2 * mt * t * cy + t * t * end.y,
+  };
+}
+
+function fairyTiming(index: number): { duration: number; delay: number } {
+  const duration = 2.4 + ((index * 0.47) % 2.4);
+  const delay = (index * 0.61 + (index % 3) * 0.28) % duration;
+  return { duration, delay };
+}
+
+function MicroFairyBulb({
+  uid,
+  x,
+  y,
+  hang,
+  index,
+  scale = 1,
+}: {
+  uid: string;
+  x: number;
+  y: number;
+  hang: number;
+  index: number;
+  scale?: number;
+}) {
+  const { duration, delay } = fairyTiming(index);
+  const bulbY = y + hang;
+  return (
+    <g
+      className="micro-fairy"
+      style={{ animationDuration: `${duration.toFixed(2)}s`, animationDelay: `${delay.toFixed(2)}s` }}
+    >
+      <line x1={x} y1={y} x2={x} y2={bulbY - 2.1 * scale} stroke="#6a4a28" strokeWidth={0.45 * scale} />
+      <circle className="micro-fairy-bloom micro-fairy-bloom-far" cx={x} cy={bulbY} r={11.5 * scale} fill={`url(#${uid}-fairy-bloom)`} />
+      <circle className="micro-fairy-bloom micro-fairy-bloom-mid" cx={x} cy={bulbY} r={6.4 * scale} fill={`url(#${uid}-fairy-bloom)`} />
+      <ellipse className="micro-fairy-glass" cx={x} cy={bulbY} rx={2.05 * scale} ry={2.85 * scale} fill={`url(#${uid}-fairy-glass)`} />
+      <ellipse className="micro-fairy-filament" cx={x} cy={bulbY + 0.2 * scale} rx={0.5 * scale} ry={0.95 * scale} fill="#fffef2" />
+      <circle cx={x - 0.55 * scale} cy={bulbY - 0.9 * scale} r={0.48 * scale} fill="#fffef2" opacity="0.9" />
+      <path
+        className="micro-fairy-sparkle"
+        style={{ animationDuration: `${(3.1 + (index % 5) * 0.34).toFixed(2)}s`, animationDelay: `${(delay + 0.4).toFixed(2)}s` }}
+        d={`M${x} ${bulbY - 3.4 * scale} L${x + 0.45 * scale} ${bulbY - 0.45 * scale} L${x + 3.4 * scale} ${bulbY} L${x + 0.45 * scale} ${bulbY + 0.45 * scale} L${x} ${bulbY + 3.4 * scale} L${x - 0.45 * scale} ${bulbY + 0.45 * scale} L${x - 3.4 * scale} ${bulbY} L${x - 0.45 * scale} ${bulbY - 0.45 * scale} Z`}
+        fill="#fff8dc"
+      />
+    </g>
+  );
+}
+
+function FairyString({
+  uid,
+  lighting,
+  anchors,
+  sag,
+  bulbsPerSwag,
+  hang,
+  subtle = false,
+}: {
+  uid: string;
+  lighting: string;
+  anchors: FairyPoint[];
+  sag: number;
+  bulbsPerSwag: number;
+  hang: number;
+  subtle?: boolean;
+}) {
   const mode = lightingMode(lighting);
-  const bright = mode === "night" || mode === "golden";
-  const y = Math.max(18, geom.caseTop - 8);
-  const bulbs = shape === "arched"
-    ? [48, 86, 124, 162, 195, 228, 266, 304, 342]
-    : shape === "ladder"
-      ? [86, 118, 150, 182, 214, 246, 278, 310]
-      : [28, 64, 100, 136, 172, 208, 244, 280, 316, 352];
-  const path = shape === "arched"
-    ? `M28 ${y + 28} Q195 ${y - 18} 362 ${y + 28}`
-    : shape === "ladder"
-      ? `M78 ${y + 6} Q195 ${y + 18} 312 ${y + 6}`
-      : `M18 ${y + 8} C90 ${y - 6}, 150 ${y + 16}, 210 ${y + 4} C270 ${y - 8}, 320 ${y + 14}, 372 ${y + 6}`;
+  const bulbs: { x: number; y: number; hang: number; index: number }[] = [];
+  let bulbIndex = 0;
+  for (let index = 0; index < anchors.length - 1; index += 1) {
+    const start = anchors[index];
+    const end = anchors[index + 1];
+    for (let bulb = 1; bulb <= bulbsPerSwag; bulb += 1) {
+      const t = bulb / (bulbsPerSwag + 1);
+      const point = pointOnSwag(start, end, t, sag);
+      bulbs.push({
+        x: point.x,
+        y: point.y,
+        hang: hang + ((bulbIndex % 3) - 1) * 0.7,
+        index: bulbIndex,
+      });
+      bulbIndex += 1;
+    }
+  }
+  return (
+    <g className={`fairy-string fairy-${mode}${subtle ? " fairy-subtle" : ""}`}>
+      <defs>
+        <radialGradient id={`${uid}-fairy-bloom`} cx="50%" cy="50%" r="50%">
+          <stop offset="0" stopColor="#fff3c4" stopOpacity="0.95" />
+          <stop offset="0.28" stopColor="#f0c56a" stopOpacity="0.55" />
+          <stop offset="0.62" stopColor="#d4923a" stopOpacity="0.18" />
+          <stop offset="1" stopColor="#c47a28" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={`${uid}-fairy-glass`} cx="38%" cy="32%" r="70%">
+          <stop offset="0" stopColor="#fffef2" />
+          <stop offset="0.45" stopColor="#ffe7a8" />
+          <stop offset="1" stopColor="#d7a24a" />
+        </radialGradient>
+      </defs>
+      <path d={catenaryPath(anchors, sag)} stroke="#3f2a18" strokeWidth={subtle ? 0.42 : 0.58} fill="none" opacity="0.55" />
+      <path d={catenaryPath(anchors, sag)} stroke="#8a6234" strokeWidth={subtle ? 0.28 : 0.38} fill="none" />
+      <path d={catenaryPath(anchors, sag)} stroke="#c4a06a" strokeWidth={subtle ? 0.12 : 0.16} fill="none" opacity="0.7" />
+      {anchors.map((anchor) => (
+        <g key={`${anchor.x}-${anchor.y}`}>
+          <circle cx={anchor.x} cy={anchor.y} r={subtle ? 0.7 : 0.95} fill="#4a3018" />
+          <circle cx={anchor.x - 0.2} cy={anchor.y - 0.25} r={subtle ? 0.28 : 0.38} fill="#d7b57a" />
+        </g>
+      ))}
+      {bulbs.map((bulb) => (
+        <MicroFairyBulb
+          key={`${bulb.x}-${bulb.y}-${bulb.index}`}
+          uid={uid}
+          x={bulb.x}
+          y={bulb.y}
+          hang={bulb.hang}
+          index={bulb.index}
+          scale={subtle ? 0.78 : 1}
+        />
+      ))}
+    </g>
+  );
+}
+
+function caseFairyAnchors(shape: string): { top: FairyPoint[]; shelf: FairyPoint[]; sag: number; shelfSag: number } {
+  const geom = shelfGeometry(shape);
+  const topY = Math.max(16, geom.caseTop - 7);
+  if (shape === "arched") {
+    return {
+      top: [
+        { x: 30, y: topY + 22 },
+        { x: 86, y: topY + 6 },
+        { x: 140, y: topY - 4 },
+        { x: 195, y: topY - 8 },
+        { x: 250, y: topY - 4 },
+        { x: 304, y: topY + 6 },
+        { x: 360, y: topY + 22 },
+      ],
+      shelf: [
+        { x: 42, y: geom.top - 6 },
+        { x: 118, y: geom.top - 8 },
+        { x: 195, y: geom.top - 9 },
+        { x: 272, y: geom.top - 8 },
+        { x: 348, y: geom.top - 6 },
+      ],
+      sag: 8,
+      shelfSag: 5,
+    };
+  }
+  if (shape === "ladder") {
+    return {
+      top: [
+        { x: 78, y: topY + 4 },
+        { x: 136, y: topY + 1 },
+        { x: 195, y: topY + 3 },
+        { x: 254, y: topY + 1 },
+        { x: 312, y: topY + 4 },
+      ],
+      shelf: [
+        { x: 86, y: geom.top - 5 },
+        { x: 150, y: geom.top - 7 },
+        { x: 214, y: geom.top - 7 },
+        { x: 278, y: geom.top - 5 },
+      ],
+      sag: 7,
+      shelfSag: 4.5,
+    };
+  }
+  return {
+    top: [
+      { x: 20, y: topY + 2 },
+      { x: 78, y: topY - 1 },
+      { x: 136, y: topY + 2 },
+      { x: 195, y: topY - 2 },
+      { x: 254, y: topY + 2 },
+      { x: 312, y: topY - 1 },
+      { x: 370, y: topY + 2 },
+    ],
+    shelf: [
+      { x: 28, y: geom.top - 5 },
+      { x: 96, y: geom.top - 7 },
+      { x: 164, y: geom.top - 5 },
+      { x: 232, y: geom.top - 7 },
+      { x: 300, y: geom.top - 5 },
+      { x: 362, y: geom.top - 6 },
+    ],
+    sag: 9,
+    shelfSag: 5,
+  };
+}
+
+export function FairyCaseLights({ shape, lighting, uid = "case" }: { shape: string; lighting: string; uid?: string }) {
+  const layout = caseFairyAnchors(shape);
   return (
     <g pointerEvents="none" className="case-fairy">
-      <path d={path} stroke="#8d6a32" strokeWidth="1.3" fill="none" />
-      {bulbs.map((bx, index) => {
-        const by = shape === "arched"
-          ? y + 18 - Math.sin((index / (bulbs.length - 1)) * Math.PI) * 22
-          : y + (index % 2 === 0 ? 10 : 2);
-        return (
-          <g key={bx} className="fairy-bulb" style={{ animationDelay: `${index * 0.16}s` }}>
-            <circle cx={bx} cy={by} r={bright ? 11 : 7} fill="#ffe7b0" opacity={bright ? 0.55 : 0.22} />
-            <circle cx={bx} cy={by} r={bright ? 3.4 : 2.6} fill={bright ? "#fff4cc" : "#ffe7a3"} />
-            <circle cx={bx - 0.6} cy={by - 0.7} r="0.8" fill="#fffdf6" />
-          </g>
-        );
-      })}
+      <FairyString
+        uid={`${uid}-fairy-top`}
+        lighting={lighting}
+        anchors={layout.top}
+        sag={layout.sag}
+        bulbsPerSwag={2}
+        hang={6.2}
+      />
+      <FairyString
+        uid={`${uid}-fairy-shelf`}
+        lighting={lighting}
+        anchors={layout.shelf}
+        sag={layout.shelfSag}
+        bulbsPerSwag={1}
+        hang={4.4}
+        subtle
+      />
     </g>
   );
 }

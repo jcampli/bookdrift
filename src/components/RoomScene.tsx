@@ -729,7 +729,7 @@ export const RoomScene = memo(function RoomScene({
           </g>
         )}
         <LightingWash uid={uid} lighting={room.lighting} />
-        {room.fairyLights && <FairyCaseLights shape={shape} lighting={room.lighting} />}
+        {room.fairyLights && <FairyCaseLights shape={shape} lighting={room.lighting} uid={uid} />}
         {(mode === "night" || mode === "golden") && room.lamp !== "none" && (
           <ellipse ref={lampGlowRef} data-lamp-glow="true" cx={glow.x} cy={glow.y} rx={mode === "night" ? 120 : 96} ry={mode === "night" ? 70 : 54} fill={`url(#${uid}-lamp-glow)`} opacity={mode === "night" ? 0.78 : 0.42} pointerEvents="none" />
         )}

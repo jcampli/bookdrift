@@ -18,6 +18,7 @@ export type SessionUser = {
   yearlyGoal: number;
   readingStreak: number;
   lastReadOn: string | null;
+  onboardingComplete: boolean;
 };
 
 type UserRow = {
@@ -33,6 +34,7 @@ type UserRow = {
   reading_streak: number | null;
   last_read_on: string | null;
   password_hash: string;
+  onboarding_complete?: number | null;
 };
 
 function mapUser(row: UserRow): SessionUser {
@@ -48,6 +50,7 @@ function mapUser(row: UserRow): SessionUser {
     yearlyGoal: asInt(row.yearly_goal, 30) || 30,
     readingStreak: asInt(row.reading_streak),
     lastReadOn: row.last_read_on,
+    onboardingComplete: asInt(row.onboarding_complete, 1) === 1,
   };
 }
 
@@ -78,8 +81,8 @@ export async function createUser(input: {
   const id = newId();
   const passwordHash = await hashPassword(input.password);
   await query(
-    `INSERT INTO users (id, email, username, display_name, password_hash, bio, profile_public, notify_release_day, notify_weekly_digest, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1, ?)`,
+    `INSERT INTO users (id, email, username, display_name, password_hash, bio, profile_public, notify_release_day, notify_weekly_digest, onboarding_complete, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1, 0, ?)`,
     [
       id,
       input.email.toLowerCase(),

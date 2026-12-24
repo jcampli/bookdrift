@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "./api";
-import { readAuthCache, writeAuthCache } from "./shelf-cache";
+import { FirstRoomOnboarding } from "./FirstRoomOnboarding";
+import { writeAuthCache } from "./shelf-cache";
 
 const LINKS = [
   { href: "/", label: "Shelf", icon: "shelf" },
@@ -59,16 +60,21 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [ready, setReady] = useState(false);
+  const [onboarding, setOnboarding] = useState<{ displayName: string } | null>(null);
 
   useEffect(() => {
-    if (readAuthCache()) setReady(true);
-    api<{ user: { username: string } | null }>("/api/auth/me")
+    api<{ user: { username: string; displayName: string; onboardingComplete?: boolean } | null }>("/api/auth/me")
       .then((data) => {
         if (!data.user) {
           writeAuthCache(false);
           router.replace("/login");
         } else {
           writeAuthCache(true);
+          if (data.user.onboardingComplete === false) {
+            setOnboarding({ displayName: data.user.displayName });
+          } else {
+            setOnboarding(null);
+          }
           setReady(true);
         }
       })
@@ -77,6 +83,17 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
         router.replace("/login");
       });
   }, [router]);
+
+  if (ready && onboarding) {
+    return (
+      <FirstRoomOnboarding
+        displayName={onboarding.displayName}
+        onDone={() => {
+          window.location.assign("/");
+        }}
+      />
+    );
+  }
 
   if (!ready) {
     return (

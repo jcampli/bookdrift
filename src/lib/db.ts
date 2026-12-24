@@ -146,6 +146,7 @@ const USER_COLUMNS: { name: string; sqlite: string; postgres: string }[] = [
   { name: "plan", sqlite: "TEXT NOT NULL DEFAULT 'free'", postgres: "TEXT NOT NULL DEFAULT 'free'" },
   { name: "decor_packs", sqlite: "TEXT NOT NULL DEFAULT '[]'", postgres: "TEXT NOT NULL DEFAULT '[]'" },
   { name: "password_hash", sqlite: "TEXT NOT NULL DEFAULT ''", postgres: "TEXT NOT NULL DEFAULT ''" },
+  { name: "onboarding_complete", sqlite: "INTEGER NOT NULL DEFAULT 1", postgres: "INTEGER NOT NULL DEFAULT 1" },
 ];
 
 const PLACEMENT_COLUMNS: { name: string; sqlite: string; postgres: string }[] = [

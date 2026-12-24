@@ -4,8 +4,8 @@ import { DECOR_PACKS } from "./decor-packs";
 export { DECOR_PACKS };
 
 export function freeBookLimit(): number {
-  const parsed = Number(process.env.FREE_BOOK_LIMIT ?? "25");
-  return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : 25;
+  const parsed = Number(process.env.FREE_BOOK_LIMIT ?? "20");
+  return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : 20;
 }
 
 export function freeRoomLimit(): number {

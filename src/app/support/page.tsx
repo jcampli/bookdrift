@@ -8,6 +8,8 @@ export default function SupportPage() {
       <p>Sign in with the email or username and password you used at signup. If you only want to look around, use Continue as Guest / Demo.</p>
       <h2 className="serif">Importing from Goodreads or StoryGraph</h2>
       <p>Export your library as a CSV from Goodreads or StoryGraph, then use Import on the TBR or library screen. Match columns for title, author, ISBN, and exclusive shelf or read status.</p>
+      <h2 className="serif">Free plan</h2>
+      <p>Up to 20 books on the free plan. Bookdrift+ removes that cap and includes every seasonal decor pack.</p>
       <h2 className="serif">Restoring purchases</h2>
       <p>In the iOS or Android app, open Bookdrift+ or the You tab and tap Restore Purchases. On the web, sign in with the same account that bought Bookdrift+ or a decor pack.</p>
       <h2 className="serif">Deleting your account</h2>

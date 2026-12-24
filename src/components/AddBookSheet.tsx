@@ -77,7 +77,7 @@ export function AddBookSheet({
     }
   }
 
-  const counter = billing?.plus ? "Bookdrift+ · unlimited books" : `${billing?.bookCount ?? 0} / ${billing?.bookLimit ?? 25} free books`;
+  const counter = billing?.plus ? "Bookdrift+ · unlimited books" : `${billing?.bookCount ?? 0} / ${billing?.bookLimit ?? 20} free books`;
 
   return (
     <>

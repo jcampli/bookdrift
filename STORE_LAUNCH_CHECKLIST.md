@@ -6,7 +6,7 @@ Default hosted URL: `https://bookdrift.onrender.com`
 
 Override it with `CAPACITOR_SERVER_URL` when you need a staging wrapper.
 
-Paid Bookdrift+ subscriptions and Holiday Decor Packs are live in v1. Native apps bill through Apple and Google Play via RevenueCat. The website keeps Preview Mode so the same flows can be tested in a browser.
+Paid Bookdrift+ subscriptions and Holiday Decor Packs are live in v1. Native apps bill through Apple and Google Play via RevenueCat. The website keeps Preview Mode so the same flows can be tested in a browser. The free plan holds up to 20 books.
 
 ## 1. Prerequisites
 

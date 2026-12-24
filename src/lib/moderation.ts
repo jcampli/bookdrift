@@ -8,7 +8,7 @@ export const REPORT_REASONS = [
 ] as const;
 
 export type ReportReason = (typeof REPORT_REASONS)[number]["id"];
-export type ReportTargetType = "room" | "profile" | "buddy_note";
+export type ReportTargetType = "room" | "profile" | "buddy_note" | "community_photo";
 
 export async function blockedIds(userId: string): Promise<Set<string>> {
   const rows = await query<{ blocked_id: string }>("SELECT blocked_id FROM user_blocks WHERE blocker_id = ?", [userId]);

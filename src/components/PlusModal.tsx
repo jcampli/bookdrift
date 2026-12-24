@@ -17,12 +17,18 @@ export type BillingState = {
   previewMode: boolean;
 };
 
+const OPTIONS = [
+  { kind: "plus_month", productId: IAP_PRODUCTS.plusMonthly, name: "Monthly", note: "Keep the shelf growing.", action: "Start monthly" },
+  { kind: "plus_year", productId: IAP_PRODUCTS.plusAnnual, name: "Annual", note: "Two months on the house.", action: "Start yearly", badge: "Best Value" },
+  { kind: "plus_lifetime", productId: IAP_PRODUCTS.plusLifetime, name: "Lifetime", note: "Pay once, yours forever.", action: "Get lifetime", badge: "Pay Once" },
+] as const;
+
 export function PlusModal({ billing, onClose, onChanged }: { billing: BillingState; onClose: () => void; onChanged: () => Promise<void> }) {
   const [native, setNative] = useState(false);
   const [notice, setNotice] = useState("");
   const [configured, setConfigured] = useState(true);
-  const [monthlyPrice, setMonthlyPrice] = useState(FALLBACK_PRICES[IAP_PRODUCTS.plusMonthly]);
-  const [annualPrice, setAnnualPrice] = useState(FALLBACK_PRICES[IAP_PRODUCTS.plusAnnual]);
+  const [prices, setPrices] = useState<Record<string, string>>({ ...FALLBACK_PRICES });
+  const [selected, setSelected] = useState<(typeof OPTIONS)[number]["kind"]>("plus_year");
 
   useEffect(() => {
     const nativeStore = isNativeStore();
@@ -31,8 +37,7 @@ export function PlusModal({ billing, onClose, onChanged }: { billing: BillingSta
     void import("@/lib/billing/revenuecat").then(async (billingClient) => {
       const catalog = await billingClient.loadStoreCatalog();
       setConfigured(catalog.configured);
-      setMonthlyPrice(catalog.prices[IAP_PRODUCTS.plusMonthly] || FALLBACK_PRICES[IAP_PRODUCTS.plusMonthly]);
-      setAnnualPrice(catalog.prices[IAP_PRODUCTS.plusAnnual] || FALLBACK_PRICES[IAP_PRODUCTS.plusAnnual]);
+      setPrices((current) => ({ ...current, ...catalog.prices }));
       if (!catalog.configured) setNotice(NATIVE_BILLING_UNCONFIGURED);
     });
   }, []);
@@ -75,6 +80,8 @@ export function PlusModal({ billing, onClose, onChanged }: { billing: BillingSta
     setNotice("Purchases on this account are up to date.");
   }
 
+  const choice = OPTIONS.find((option) => option.kind === selected) ?? OPTIONS[1];
+
   return (
     <>
       <div className="backdrop" onClick={onClose} />
@@ -83,24 +90,34 @@ export function PlusModal({ billing, onClose, onChanged }: { billing: BillingSta
         <p>Unlimited books, unlimited rooms, and every seasonal decor pack.</p>
         <p className="muted">
           {native
-            ? (configured ? "Subscriptions are billed by the App Store or Google Play." : NATIVE_BILLING_UNCONFIGURED)
+            ? (configured ? "Billed by the App Store or Google Play." : NATIVE_BILLING_UNCONFIGURED)
             : billing.stripeConfigured
               ? "Secure checkout with Stripe."
               : "Sandbox checkout is on until payments are connected."}
         </p>
-        <div className="card" style={{ padding: 12, marginTop: 10 }}>
-          <strong className="serif">{monthlyPrice}</strong>
-          <p className="muted">Keep the shelf growing.</p>
-          <button className="btn" onClick={() => checkout("plus_month")}>Start monthly</button>
+        <div className="plus-options" role="radiogroup" aria-label="Bookdrift+ plans">
+          {OPTIONS.map((option) => (
+            <button
+              key={option.kind}
+              type="button"
+              role="radio"
+              aria-checked={selected === option.kind}
+              className={`plus-option ${selected === option.kind ? "on" : ""}`}
+              onClick={() => setSelected(option.kind)}
+            >
+              <span className="plus-option-top">
+                <strong className="serif">{option.name}</strong>
+                {"badge" in option && option.badge ? <span className="plus-badge">{option.badge}</span> : null}
+              </span>
+              <span className="serif">{prices[option.productId] || FALLBACK_PRICES[option.productId]}</span>
+              <span className="muted">{option.note}</span>
+            </button>
+          ))}
         </div>
-        <div className="card" style={{ padding: 12, marginTop: 10 }}>
-          <strong className="serif">{annualPrice}</strong>
-          <p className="muted">Two months on the house.</p>
-          <button className="btn" onClick={() => checkout("plus_year")}>Start yearly</button>
-        </div>
+        <button className="btn" style={{ width: "100%", marginTop: 12 }} onClick={() => checkout(choice.kind)}>{choice.action}</button>
         <button className="quiet-btn" style={{ marginTop: 12 }} onClick={restore}>Restore Purchases</button>
         {notice && <p className="muted">{notice}</p>}
-        {billing.plus && <p className="muted" style={{ marginTop: 10 }}>Bookdrift+ is active on this account.</p>}
+        {billing.plus && <p className="muted" style={{ marginTop: 10 }}>{billing.plan === "lifetime" ? "Bookdrift+ Lifetime is active on this account." : "Bookdrift+ is active on this account."}</p>}
       </div>
     </>
   );

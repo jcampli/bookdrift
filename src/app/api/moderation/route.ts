@@ -39,7 +39,7 @@ export async function POST(request: Request) {
       return json({ ok: true, blocked: false });
     }
     if (body.action === "report") {
-      const targetType = body.targetType === "room" || body.targetType === "buddy_note" || body.targetType === "profile" ? body.targetType : "profile";
+      const targetType = body.targetType === "room" || body.targetType === "buddy_note" || body.targetType === "profile" || body.targetType === "community_photo" ? body.targetType : "profile";
       await reportUser({
         reporterId: user.id,
         username: body.username,

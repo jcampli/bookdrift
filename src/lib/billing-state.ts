@@ -24,10 +24,11 @@ export async function billingState(userId: string) {
   );
   const books = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM library_items WHERE user_id = ?", [userId]);
   const rooms = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM rooms WHERE user_id = ?", [userId]);
-  const plus = (user?.plan ?? "free") === "plus";
+  const storedPlan = user?.plan ?? "free";
+  const plus = storedPlan === "plus" || storedPlan === "lifetime";
   const packs = plus ? DECOR_PACKS.map((pack) => pack.id) : parseJson<string[]>(user?.decor_packs, []);
   return {
-    plan: plus ? "plus" : "free",
+    plan: storedPlan === "lifetime" ? "lifetime" : plus ? "plus" : "free",
     plus,
     bookCount: asInt(books?.n),
     bookLimit: plus ? null : freeBookLimit(),
@@ -72,7 +73,11 @@ export async function ownedPackItems(userId: string): Promise<Set<string>> {
 }
 
 export async function activatePlus(userId: string): Promise<void> {
-  await query("UPDATE users SET plan = 'plus' WHERE id = ?", [userId]);
+  await query("UPDATE users SET plan = 'plus' WHERE id = ? AND plan <> 'lifetime'", [userId]);
+}
+
+export async function activateLifetime(userId: string): Promise<void> {
+  await query("UPDATE users SET plan = 'lifetime' WHERE id = ?", [userId]);
 }
 
 export async function unlockPack(userId: string, packId: string): Promise<void> {
@@ -94,6 +99,7 @@ export async function resetFreePlan(userId: string): Promise<void> {
 export function packPriceId(kind: string): string | undefined {
   if (kind === "plus_month") return process.env.STRIPE_PRICE_PLUS_MONTH?.trim();
   if (kind === "plus_year") return process.env.STRIPE_PRICE_PLUS_YEAR?.trim();
+  if (kind === "plus_lifetime") return process.env.STRIPE_PRICE_PLUS_LIFETIME?.trim();
   if (kind.startsWith("pack_")) return process.env.STRIPE_PRICE_DECOR_PACK?.trim();
   return undefined;
 }

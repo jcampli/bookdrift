@@ -46,6 +46,7 @@ export async function deleteAccount(userId: string): Promise<void> {
   await query("DELETE FROM book_notes WHERE user_id = ?", [userId]);
   await query("DELETE FROM user_reports WHERE reporter_id = ? OR target_user_id = ?", [userId, userId]);
   await query("DELETE FROM user_blocks WHERE blocker_id = ? OR blocked_id = ?", [userId, userId]);
+  await query("DELETE FROM community_book_photos WHERE uploader_user_id = ?", [userId]);
   await query("DELETE FROM billing_events WHERE user_id = ?", [userId]);
   await query("DELETE FROM billing_customers WHERE user_id = ?", [userId]);
   await query("DELETE FROM sessions WHERE user_id = ?", [userId]);

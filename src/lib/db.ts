@@ -134,6 +134,9 @@ const LIBRARY_COLUMNS: { name: string; sqlite: string; postgres: string }[] = [
   { name: "loaned_at", sqlite: "TEXT", postgres: "TEXT" },
   { name: "edition_tag", sqlite: "TEXT NOT NULL DEFAULT 'standard'", postgres: "TEXT NOT NULL DEFAULT 'standard'" },
   { name: "sprayed_edge_color", sqlite: "TEXT NOT NULL DEFAULT ''", postgres: "TEXT NOT NULL DEFAULT ''" },
+  { name: "custom_spine_image", sqlite: "TEXT NOT NULL DEFAULT ''", postgres: "TEXT NOT NULL DEFAULT ''" },
+  { name: "custom_edges_image", sqlite: "TEXT NOT NULL DEFAULT ''", postgres: "TEXT NOT NULL DEFAULT ''" },
+  { name: "custom_cover_image", sqlite: "TEXT NOT NULL DEFAULT ''", postgres: "TEXT NOT NULL DEFAULT ''" },
 ];
 
 const USER_COLUMNS: { name: string; sqlite: string; postgres: string }[] = [
@@ -264,6 +267,18 @@ CREATE TABLE IF NOT EXISTS user_blocks (
   PRIMARY KEY (blocker_id, blocked_id)
 );
 CREATE INDEX IF NOT EXISTS idx_user_blocks_blocked ON user_blocks (blocked_id);
+CREATE TABLE IF NOT EXISTS community_book_photos (
+  id TEXT PRIMARY KEY,
+  book_key TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  image_data TEXT NOT NULL,
+  edition_label TEXT NOT NULL DEFAULT '',
+  uploader_user_id TEXT NOT NULL,
+  uses_count INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_community_book_photos_key ON community_book_photos (book_key, kind);
+CREATE INDEX IF NOT EXISTS idx_community_book_photos_uploader ON community_book_photos (uploader_user_id);
 `;
 
 function ensureSqliteLibraryColumns(db: Database.Database): void {

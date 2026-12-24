@@ -57,12 +57,13 @@ In Android Studio, set the application id, version code, and camera permission c
 
 Create these exact product IDs in **App Store Connect** and **Google Play Console**.
 
-Subscriptions, entitlement `bookdrift_plus`:
+Subscriptions and lifetime, entitlement `bookdrift_plus`:
 
 | Product ID | Plan | Fallback price |
 | --- | --- | --- |
 | `bookdrift_plus_monthly` | Bookdrift+ Monthly | $3.99/mo |
 | `bookdrift_plus_annual` | Bookdrift+ Annual | $34.99/yr |
+| `bookdrift_plus_lifetime` | Bookdrift+ Lifetime | $89.99 |
 
 Non-consumable Holiday Decor Packs:
 
@@ -77,13 +78,13 @@ App Store Connect:
 
 1. Open the Bookdrift app → Subscriptions and create a subscription group named Bookdrift+.
 2. Add `bookdrift_plus_monthly` and `bookdrift_plus_annual` to that group, with the prices above.
-3. Open In-App Purchases and create the four pack IDs as **Non-Consumable**.
+3. Open In-App Purchases and create `bookdrift_plus_lifetime` plus the four pack IDs as **Non-Consumable**.
 4. Submit the products with the app build. Add a sandbox tester under Users and Access.
 
 Google Play Console:
 
 1. Open Monetize → Subscriptions and create `bookdrift_plus_monthly` and `bookdrift_plus_annual`.
-2. Open Monetize → In-app products and create the four pack IDs as one-time products.
+2. Open Monetize → In-app products and create `bookdrift_plus_lifetime` and the four pack IDs as one-time products.
 3. Activate each product and add license testers.
 
 The native shell never opens Stripe or any other web checkout. If the RevenueCat public keys are missing from a native build, Bookdrift shows “In-app purchases are being configured for this build” and does not crash.
@@ -92,8 +93,8 @@ The native shell never opens Stripe or any other web checkout. If the RevenueCat
 
 1. Create a RevenueCat project named Bookdrift.
 2. Add the iOS app (`app.bookdrift`) and the Android app (`app.bookdrift`). Upload the App Store Connect shared secret / in-app purchase key and the Google Play service credentials RevenueCat asks for.
-3. Create entitlement `bookdrift_plus`. Attach `bookdrift_plus_monthly` and `bookdrift_plus_annual` to it.
-4. Create an Offering, usually `default`, with packages for monthly, annual, and each decor pack. The app can also purchase by product ID if a package is missing.
+3. Create entitlement `bookdrift_plus`. Attach `bookdrift_plus_monthly`, `bookdrift_plus_annual`, and `bookdrift_plus_lifetime` to it.
+4. Create an Offering, usually `default`, with packages for monthly, annual, lifetime, and each decor pack. The app can also purchase by product ID if a package is missing.
 5. Copy the public SDK keys:
    - Apple public key → `NEXT_PUBLIC_REVENUECAT_IOS_KEY`
    - Google public key → `NEXT_PUBLIC_REVENUECAT_ANDROID_KEY`

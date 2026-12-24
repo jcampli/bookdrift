@@ -11,6 +11,7 @@ import { BuddyReads } from "./BuddyReads";
 import { ReadingPlaylists } from "./ReadingPlaylists";
 import Link from "next/link";
 import { PlacementToast, type PlacementNotice } from "./PlacementToast";
+import { CopyPhotos } from "./CopyPhotos";
 
 type Quote = { id: string; body: string; page: number | null };
 
@@ -120,7 +121,7 @@ export function BookDetailSheet({
       <p className="muted">{book.authors.join(", ")}</p>
       <div className="book-preview">
         <div className="book-preview-cover" style={{ background: book.palette[0] }}>
-          {book.coverUrl && <img src={book.coverUrl} alt="" />}
+          {(live.customCoverImage || book.coverUrl) && <img src={live.customCoverImage || book.coverUrl} alt="" />}
           <span className={`page-edge edge-${live.sprayedEdge}`} style={live.sprayedEdge === "custom" && live.sprayedEdgeColor ? { background: live.sprayedEdgeColor } : undefined} />
           {live.pageTabs !== "none" && <span className={`page-tabs tabs-${live.pageTabs}`} />}
           {live.favoriteSeal && <span className="gold-seal">★</span>}
@@ -259,6 +260,10 @@ export function BookDetailSheet({
           <input type="color" value={sprayedEdgeColor} onChange={(event) => setSprayedEdgeColor(event.target.value)} />
         </label>
       )}
+      <CopyPhotos book={live} onSaved={async (next) => {
+        setLive(next);
+        await onChanged();
+      }} />
       <p className="muted">Annotation tabs</p>
       <div className="chip-row">
         {PAGE_TABS.map((tab) => (

@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { activatePlus, unlockPack } from "@/lib/billing-state";
+import { activateLifetime, activatePlus, unlockPack } from "@/lib/billing-state";
 import { ensureReady } from "@/lib/boot";
 import { json } from "@/lib/http";
 
@@ -30,7 +30,8 @@ export async function POST(request: Request) {
     const session = event.data?.object;
     const userId = session?.metadata?.userId || session?.client_reference_id;
     const kind = session?.metadata?.kind ?? "";
-    if (userId && kind.startsWith("plus_")) await activatePlus(userId);
+    if (userId && kind === "plus_lifetime") await activateLifetime(userId);
+    else if (userId && kind.startsWith("plus_")) await activatePlus(userId);
     if (userId && kind.startsWith("pack_")) await unlockPack(userId, kind);
   }
   return json({ received: true });

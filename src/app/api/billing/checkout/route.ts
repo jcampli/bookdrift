@@ -1,11 +1,12 @@
 import { requireUser } from "@/lib/auth";
-import { activatePlus, billingState, DECOR_PACKS, nativeCheckoutBlocked, packPriceId, stripeConfigured, unlockPack } from "@/lib/billing-state";
+import { activateLifetime, activatePlus, billingState, DECOR_PACKS, nativeCheckoutBlocked, packPriceId, stripeConfigured, unlockPack } from "@/lib/billing-state";
 import { ensureReady } from "@/lib/boot";
 import { assertSameOrigin, errorResponse, json, readJson } from "@/lib/http";
 
 const AMOUNTS: Record<string, { amount: number; name: string; mode: "subscription" | "payment"; interval?: "month" | "year" }> = {
   plus_month: { amount: 399, name: "Bookdrift+", mode: "subscription", interval: "month" },
   plus_year: { amount: 3499, name: "Bookdrift+ yearly", mode: "subscription", interval: "year" },
+  plus_lifetime: { amount: 8999, name: "Bookdrift+ Lifetime", mode: "payment" },
 };
 
 export async function POST(request: Request) {
@@ -22,7 +23,8 @@ export async function POST(request: Request) {
     if (!AMOUNTS[kind] && !pack) return json({ error: "Choose a plan or decor pack." }, 400);
 
     if (!stripeConfigured()) {
-      if (kind.startsWith("plus_")) await activatePlus(user.id);
+      if (kind === "plus_lifetime") await activateLifetime(user.id);
+      else if (kind.startsWith("plus_")) await activatePlus(user.id);
       else await unlockPack(user.id, kind);
       return json({ preview: true, billing: await billingState(user.id) });
     }

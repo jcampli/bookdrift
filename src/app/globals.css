@@ -535,6 +535,15 @@ a { color: inherit; }
 
 .spoiler-note { color: transparent; background: #e7e0d4; border-radius: 6px; user-select: none; }
 .plus-hero { background: linear-gradient(180deg, #f7efe2, #fbf8f3); }
+.plus-options { display: grid; gap: 8px; margin-top: 12px; }
+.plus-option { display: grid; gap: 2px; text-align: left; width: 100%; padding: 12px; border-radius: 14px; border: 1px solid rgba(140,74,50,0.18); background: #fffdf9; color: inherit; }
+.plus-option.on { border-color: #8c4a32; background: #f7efe2; }
+.plus-option-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.plus-badge { font-size: 11px; letter-spacing: 0.02em; padding: 2px 8px; border-radius: 999px; background: #8c4a32; color: #fffaf4; }
+.community-photos { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 8px; }
+.community-photo { flex: 0 0 auto; width: 72px; border: 0; background: transparent; padding: 0; color: inherit; }
+.community-photo img { width: 72px; height: 96px; object-fit: cover; border-radius: 6px; display: block; background: #efe4d4; }
+.copy-photo-preview { width: 54px; height: 78px; object-fit: cover; border-radius: 4px; background: #efe4d4; }
 .half-stars { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
 .book-preview { display: flex; gap: 12px; align-items: center; margin: 8px 0 14px; }
 .book-preview-cover { position: relative; width: 84px; height: 124px; border-radius: 3px; overflow: hidden; box-shadow: 4px 8px 16px rgba(40,28,18,0.22); }

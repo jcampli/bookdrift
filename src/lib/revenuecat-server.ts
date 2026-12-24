@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
-import { activatePlus, billingState, unlockPack } from "./billing-state";
-import { PLUS_ENTITLEMENT, isPlusProduct, normalizeProductId, packIdForProduct } from "./billing/products";
+import { activateLifetime, activatePlus, billingState, unlockPack } from "./billing-state";
+import { PLUS_ENTITLEMENT, isLifetimeProduct, isPlusProduct, normalizeProductId, packIdForProduct } from "./billing/products";
 import { newId, nowIso, parseJson, query, queryOne } from "./db";
 
 export type EntitlementSnapshot = {
@@ -61,9 +61,20 @@ export function snapshotFromSubscriber(payload: SubscriberResponse): Entitlement
   const entitlement = subscriber.entitlements?.[PLUS_ENTITLEMENT];
   const plus = Boolean(entitlement && entitlementActive(entitlement.expires_date));
   const packs = new Set<string>();
+  let lifetime = false;
   for (const productId of Object.keys(subscriber.non_subscriptions ?? {})) {
+    if (isLifetimeProduct(productId)) lifetime = true;
     const packId = packIdForProduct(productId);
     if (packId) packs.add(packId);
+  }
+  if (lifetime || (entitlement && isLifetimeProduct(entitlement.product_identifier) && entitlementActive(entitlement.expires_date))) {
+    return {
+      plus: true,
+      plusStatus: "lifetime",
+      plusProductId: "bookdrift_plus_lifetime",
+      plusExpiresAt: null,
+      packs: [...packs],
+    };
   }
   let plusProductId = normalizeProductId(entitlement?.product_identifier);
   let plusExpiresAt = entitlement?.expires_date ?? null;
@@ -123,8 +134,9 @@ export async function applyEntitlementSnapshot(userId: string, snapshot: Entitle
   const currentPacks = parseJson<string[]>(user.decor_packs, []);
   const kept = currentPacks.filter((pack) => !previousStorePacks.includes(pack));
   const nextPacks = [...new Set([...kept, ...snapshot.packs])];
+  const plan = !snapshot.plus ? "free" : snapshot.plusStatus === "lifetime" || isLifetimeProduct(snapshot.plusProductId) ? "lifetime" : "plus";
   await query("UPDATE users SET plan = ?, decor_packs = ? WHERE id = ?", [
-    snapshot.plus ? "plus" : "free",
+    plan,
     JSON.stringify(nextPacks),
     userId,
   ]);
@@ -159,16 +171,23 @@ async function resolveUserId(event: WebhookEvent): Promise<string | null> {
 }
 
 async function setPlusStatus(userId: string, status: string, productId: string, expiresAt: string | null, active: boolean): Promise<void> {
-  if (active) await activatePlus(userId);
+  const lifetime = active && (status === "lifetime" || isLifetimeProduct(productId));
+  if (lifetime) await activateLifetime(userId);
+  else if (active) await activatePlus(userId);
   else await query("UPDATE users SET plan = 'free' WHERE id = ?", [userId]);
   const packs = await readStorePacks(userId);
   await applyEntitlementSnapshot(userId, {
     plus: active,
-    plusStatus: status,
-    plusProductId: active ? productId : "",
-    plusExpiresAt: active ? expiresAt : null,
+    plusStatus: lifetime ? "lifetime" : status,
+    plusProductId: active ? (lifetime ? "bookdrift_plus_lifetime" : productId) : "",
+    plusExpiresAt: active && !lifetime ? expiresAt : null,
     packs,
   });
+}
+
+async function currentPlan(userId: string): Promise<string> {
+  const row = await queryOne<{ plan: string | null }>("SELECT plan FROM users WHERE id = ?", [userId]);
+  return row?.plan ?? "free";
 }
 
 async function revokePack(userId: string, packId: string): Promise<void> {
@@ -181,12 +200,13 @@ async function revokePack(userId: string, packId: string): Promise<void> {
     [userId],
   );
   const plan = await queryOne<{ plan: string | null }>("SELECT plan FROM users WHERE id = ?", [userId]);
-  const plus = customer ? customer.plus_active === 1 : plan?.plan === "plus";
+  const plus = customer ? customer.plus_active === 1 : plan?.plan === "plus" || plan?.plan === "lifetime";
+  const lifetime = customer?.plus_status === "lifetime" || plan?.plan === "lifetime";
   await applyEntitlementSnapshot(userId, {
     plus,
-    plusStatus: customer?.plus_status ?? (plus ? "active" : "inactive"),
-    plusProductId: customer?.plus_product_id ?? "",
-    plusExpiresAt: customer?.plus_expires_at ?? null,
+    plusStatus: lifetime ? "lifetime" : customer?.plus_status ?? (plus ? "active" : "inactive"),
+    plusProductId: lifetime ? "bookdrift_plus_lifetime" : customer?.plus_product_id ?? "",
+    plusExpiresAt: lifetime ? null : customer?.plus_expires_at ?? null,
     packs: storePacks,
   });
 }
@@ -208,17 +228,23 @@ export async function applyWebhookEvent(event: WebhookEvent): Promise<{ handled:
       const snapshot = await fetchRevenueCatSubscriber(userId);
       await applyEntitlementSnapshot(userId, snapshot);
     } else if (type === "INITIAL_PURCHASE" || type === "RENEWAL" || type === "UNCANCELLATION") {
-      if (plusEvent) await setPlusStatus(userId, "active", productId, expiresAt, true);
+      if (isLifetimeProduct(productId)) await setPlusStatus(userId, "lifetime", productId, null, true);
+      else if (plusEvent) await setPlusStatus(userId, "active", productId, expiresAt, true);
       if (packId) await unlockPack(userId, packId);
     } else if (type === "NON_RENEWING_PURCHASE") {
       if (packId) await unlockPack(userId, packId);
-      if (plusEvent) await setPlusStatus(userId, "active", productId, expiresAt, true);
+      if (isLifetimeProduct(productId) || plusEvent) {
+        await setPlusStatus(userId, isLifetimeProduct(productId) ? "lifetime" : "active", productId, isLifetimeProduct(productId) ? null : expiresAt, true);
+      }
     } else if (type === "CANCELLATION") {
       if (packId) await revokePack(userId, packId);
-      else if (plusEvent && REFUND_REASONS.has(event.cancel_reason ?? "")) await setPlusStatus(userId, "refunded", productId, expiresAt, false);
-      else if (plusEvent) await setPlusStatus(userId, "cancelled", productId, expiresAt, true);
+      else if (isLifetimeProduct(productId) && REFUND_REASONS.has(event.cancel_reason ?? "")) await setPlusStatus(userId, "refunded", productId, null, false);
+      else if (plusEvent && REFUND_REASONS.has(event.cancel_reason ?? "") && (await currentPlan(userId)) !== "lifetime") await setPlusStatus(userId, "refunded", productId, expiresAt, false);
+      else if (plusEvent && (await currentPlan(userId)) !== "lifetime") await setPlusStatus(userId, "cancelled", productId, expiresAt, true);
     } else if (type === "EXPIRATION") {
-      if (plusEvent) await setPlusStatus(userId, "expired", productId, expiresAt, false);
+      if (plusEvent && !isLifetimeProduct(productId) && (await currentPlan(userId)) !== "lifetime") {
+        await setPlusStatus(userId, "expired", productId, expiresAt, false);
+      }
     }
   }
 

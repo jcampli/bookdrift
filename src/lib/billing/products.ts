@@ -1,8 +1,15 @@
 export const PLUS_ENTITLEMENT = "bookdrift_plus";
 
+export const PRODUCT_ENTITLEMENT: Record<string, string> = {
+  bookdrift_plus_monthly: PLUS_ENTITLEMENT,
+  bookdrift_plus_annual: PLUS_ENTITLEMENT,
+  bookdrift_plus_lifetime: PLUS_ENTITLEMENT,
+};
+
 export const IAP_PRODUCTS = {
   plusMonthly: "bookdrift_plus_monthly",
   plusAnnual: "bookdrift_plus_annual",
+  plusLifetime: "bookdrift_plus_lifetime",
   decorWinter: "bookdrift_pack_winter",
   decorHalloween: "bookdrift_pack_halloween",
   decorAutumn: "bookdrift_pack_autumn",
@@ -14,6 +21,7 @@ export type IapProductId = (typeof IAP_PRODUCTS)[keyof typeof IAP_PRODUCTS];
 export const ALL_IAP_PRODUCT_IDS: IapProductId[] = [
   IAP_PRODUCTS.plusMonthly,
   IAP_PRODUCTS.plusAnnual,
+  IAP_PRODUCTS.plusLifetime,
   IAP_PRODUCTS.decorWinter,
   IAP_PRODUCTS.decorHalloween,
   IAP_PRODUCTS.decorAutumn,
@@ -25,9 +33,14 @@ export const SUBSCRIPTION_PRODUCT_IDS = new Set<string>([
   IAP_PRODUCTS.plusAnnual,
 ]);
 
+export const LIFETIME_PRODUCT_IDS = new Set<string>([
+  IAP_PRODUCTS.plusLifetime,
+]);
+
 export const CHECKOUT_KIND_TO_PRODUCT: Record<string, IapProductId> = {
   plus_month: IAP_PRODUCTS.plusMonthly,
   plus_year: IAP_PRODUCTS.plusAnnual,
+  plus_lifetime: IAP_PRODUCTS.plusLifetime,
   pack_winter_holiday: IAP_PRODUCTS.decorWinter,
   pack_halloween: IAP_PRODUCTS.decorHalloween,
   pack_autumn: IAP_PRODUCTS.decorAutumn,
@@ -48,6 +61,7 @@ export const PRODUCT_TO_PACK: Record<string, string> = {
 export const FALLBACK_PRICES: Record<IapProductId, string> = {
   bookdrift_plus_monthly: "$3.99/mo",
   bookdrift_plus_annual: "$34.99/yr",
+  bookdrift_plus_lifetime: "$89.99",
   bookdrift_pack_winter: "$1.99",
   bookdrift_pack_halloween: "$1.99",
   bookdrift_pack_autumn: "$1.99",
@@ -60,8 +74,13 @@ export function normalizeProductId(productId: string | null | undefined): string
   return (productId ?? "").trim().split(":")[0] ?? "";
 }
 
+export function isLifetimeProduct(productId: string | null | undefined): boolean {
+  return LIFETIME_PRODUCT_IDS.has(normalizeProductId(productId));
+}
+
 export function isPlusProduct(productId: string | null | undefined): boolean {
-  return SUBSCRIPTION_PRODUCT_IDS.has(normalizeProductId(productId));
+  const id = normalizeProductId(productId);
+  return SUBSCRIPTION_PRODUCT_IDS.has(id) || LIFETIME_PRODUCT_IDS.has(id);
 }
 
 export function packIdForProduct(productId: string | null | undefined): string | null {

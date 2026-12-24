@@ -7,6 +7,7 @@ import {
   IAP_PRODUCTS,
   NATIVE_BILLING_UNCONFIGURED,
   PLUS_ENTITLEMENT,
+  isLifetimeProduct,
   isPlusProduct,
   normalizeProductId,
   packIdForProduct,
@@ -136,7 +137,7 @@ async function loadProducts(sdk: RevenueCatModule): Promise<PurchasesStoreProduc
       type: "SUBSCRIPTION" as ProductCategory,
     }),
     sdk.Purchases.getProducts({
-      productIdentifiers: [IAP_PRODUCTS.decorWinter, IAP_PRODUCTS.decorHalloween, IAP_PRODUCTS.decorAutumn, IAP_PRODUCTS.decorSpring],
+      productIdentifiers: [IAP_PRODUCTS.plusLifetime, IAP_PRODUCTS.decorWinter, IAP_PRODUCTS.decorHalloween, IAP_PRODUCTS.decorAutumn, IAP_PRODUCTS.decorSpring],
       type: "NON_SUBSCRIPTION" as ProductCategory,
     }),
   ]);
@@ -191,7 +192,7 @@ export async function purchaseNativeProduct(productId: IapProductId): Promise<Na
       await sdk.Purchases.purchaseStoreProduct({ product });
     }
     await syncServerEntitlements();
-    return { ok: true, message: isPlusProduct(productId) ? "Bookdrift+ is active on this account." : "Decor pack unlocked." };
+    return { ok: true, message: isLifetimeProduct(productId) ? "Bookdrift+ Lifetime is yours." : isPlusProduct(productId) ? "Bookdrift+ is active on this account." : "Decor pack unlocked." };
   } catch (error) {
     return purchaseError(error);
   }

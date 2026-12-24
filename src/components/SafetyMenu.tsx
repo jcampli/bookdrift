@@ -20,7 +20,7 @@ export function SafetyMenu({
 }: {
   username?: string;
   userId?: string;
-  targetType: "room" | "profile" | "buddy_note";
+  targetType: "room" | "profile" | "buddy_note" | "community_photo";
   targetId?: string;
   onBlocked?: () => void;
   onMessage?: (message: string) => void;

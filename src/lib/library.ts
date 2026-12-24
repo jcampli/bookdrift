@@ -42,6 +42,9 @@ export type BookView = {
   isbn13: string | null;
   pageCount: number | null;
   coverUrl: string;
+  customSpineImage: string;
+  customEdgesImage: string;
+  customCoverImage: string;
   palette: string[];
   publisher: string;
   format: BookFormat;
@@ -90,6 +93,9 @@ type ItemRow = {
   isbn13: string | null;
   page_count: number | null;
   cover_url: string | null;
+  custom_spine_image: string | null;
+  custom_edges_image: string | null;
+  custom_cover_image: string | null;
   palette: string | null;
   publisher: string | null;
   book_format: string | null;
@@ -114,6 +120,7 @@ const ITEM_SELECT = `
     library_items.sprayed_edge, library_items.sprayed_edge_color, library_items.edition_tag, library_items.page_tabs, library_items.favorite_seal, library_items.tropes, library_items.reflection,
     library_items.notes, library_items.custom_shelves, library_items.series_name, library_items.series_number, library_items.series_total,
     editions.isbn13, editions.page_count, editions.cover_url, editions.palette, editions.publisher,
+    library_items.custom_spine_image, library_items.custom_edges_image, library_items.custom_cover_image,
     library_items.format AS book_format, library_items.dnf_page, library_items.dnf_reason,
     library_items.reread_count, library_items.reread_dates, library_items.loaned_to, library_items.loaned_at,
     placements.shelf_id, placements.slot_index, placements.face_out, placements.display_mode, placements.stacked, placements.stack_ids, shelves.room_id
@@ -205,6 +212,9 @@ export function mapBook(row: ItemRow): BookView {
     isbn13: row.isbn13,
     pageCount: row.page_count,
     coverUrl: row.cover_url || (row.isbn13 ? coverForIsbn(row.isbn13) : ""),
+    customSpineImage: row.custom_spine_image || "",
+    customEdgesImage: row.custom_edges_image || "",
+    customCoverImage: row.custom_cover_image || "",
     palette: palette.length ? palette : fallbackPalette(`${row.title}|${authors.join(",")}`),
     publisher: row.publisher ?? "",
     format: isBookFormat(row.book_format ?? "") ? row.book_format as BookFormat : "hardcover",

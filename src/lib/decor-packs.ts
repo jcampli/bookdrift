@@ -50,8 +50,14 @@ export const DECOR_PACKS = [
     price: "$2.99",
     amount: 299,
     section: "fantasy",
-    blurb: "Starfall mountain night, a midnight star rug, a peak print, and silver court treasures.",
-    items: ["starfall-mountain", "midnight-star-rug", "three-stars-peak", "silver-crescent-crown", "thorny-rose-vine", "starlight-orbs", "celestial-astrolabe"],
+    blurb: "Starfall mountain night, velvet star rug, gilded relics, shadow dagger, and court treasures.",
+    items: [
+      "starfall-mountain", "midnight-star-rug", "three-stars-peak", "silver-crescent-crown",
+      "thorny-rose-vine", "starlight-orbs", "celestial-astrolabe",
+      "gilded-relic-harp", "gilded-court-mask", "gilded-relic-crown", "starlight-cauldron",
+      "starstone-shadow-dagger", "painted-drawer-chest", "cloaked-tea-reader",
+      "art-starlit-wings", "art-starlight-peak-crest", "art-shadow-carver",
+    ],
   },
   {
     id: "pack_storm_scales",

@@ -110,6 +110,9 @@ export const ARTS = [
   { id: "moon", name: "Moon phases" },
   { id: "iron-wolf-banner", name: "Howling Iron Wolf Banner", pack: "pack_iron_wolf" },
   { id: "three-stars-peak", name: "Three Stars & Peak Print", pack: "pack_starlit_court" },
+  { id: "art-starlit-wings", name: "Starlit Wings Print", pack: "pack_starlit_court" },
+  { id: "art-starlight-peak-crest", name: "Starlight Peak Crest", pack: "pack_starlit_court" },
+  { id: "art-shadow-carver", name: "Shadow Carver Print", pack: "pack_starlit_court" },
   { id: "storm-wings-crest", name: "Storm & Wings Crest", pack: "pack_storm_scales" },
 ];
 
@@ -176,6 +179,13 @@ export const TRINKETS: Trinket[] = [
   { id: "thorny-rose-vine", name: "Thorny Rose Vine", blurb: "A draping emerald vine with crimson and midnight roses.", core: false, unlock: "Starlit Court Pack" },
   { id: "starlight-orbs", name: "Floating Starlight Orbs", blurb: "A jar of softly glowing celestial light orbs.", core: false, unlock: "Starlit Court Pack" },
   { id: "celestial-astrolabe", name: "Celestial Astrolabe", blurb: "An antique silver-and-midnight brass astrolabe.", core: false, unlock: "Starlit Court Pack" },
+  { id: "gilded-relic-harp", name: "Gilded Relic Harp", blurb: "An ornate carved antique-gold miniature harp on a pedestal.", core: false, unlock: "Starlit Court Pack" },
+  { id: "gilded-court-mask", name: "Gilded Court Mask", blurb: "A sculpted gold filigree court mask with flame crests.", core: false, unlock: "Starlit Court Pack" },
+  { id: "gilded-relic-crown", name: "Gilded Relic Crown", blurb: "An ornate pointed gold filigree royal crown with baroque arches.", core: false, unlock: "Starlit Court Pack" },
+  { id: "starlight-cauldron", name: "Ancient Starlight Cauldron", blurb: "A dark iron cauldron with a celestial ring and glowing starlight mist.", core: false, unlock: "Starlit Court Pack" },
+  { id: "starstone-shadow-dagger", name: "Starstone Shadow Dagger", blurb: "A dark-obsidian dagger with a glowing sapphire and silver runes.", core: false, unlock: "Starlit Court Pack" },
+  { id: "painted-drawer-chest", name: "Painted Three-Drawer Chest", blurb: "A miniature wooden chest with painted wildflowers, flames, and starry night.", core: false, unlock: "Starlit Court Pack" },
+  { id: "cloaked-tea-reader", name: "Cloaked Tea Reader", blurb: "A hooded cloaked shelf-sitter figure with a gold book and teacup.", core: false, unlock: "Starlit Court Pack" },
   { id: "twin-dragon-bookends", name: "Twin Dragon Bookends", blurb: "Sculpted black-obsidian and burnished-gold dragons.", core: false, unlock: "Storm & Scales Pack" },
   { id: "riders-steel-dagger", name: "Rider's Steel Dagger", blurb: "An ornate dark-hilted ceremonial dagger on a stand.", core: false, unlock: "Storm & Scales Pack" },
   { id: "charred-battle-codex", name: "Charred Battle Codex", blurb: "A weathered leather war grimoire with a gold clasp.", core: false, unlock: "Storm & Scales Pack" },

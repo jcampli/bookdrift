@@ -15,6 +15,10 @@ const PACK_PREVIEWS: Record<string, string[]> = {
   pack_halloween: ["velvet-pumpkins", "black-tapers", "raven-bookends", "cobweb-lantern"],
   pack_autumn: ["maple-garland", "cider-mug", "knit-throw", "acorn-lamp"],
   pack_spring: ["blossom-branch", "pastel-vase", "botanical-press"],
+  pack_starlit_court: [
+    "gilded-relic-harp", "gilded-court-mask", "starlight-cauldron",
+    "starstone-shadow-dagger", "painted-drawer-chest", "cloaked-tea-reader",
+  ],
 };
 
 function itemKind(id: string): "window" | "rug" | "art" | "trinket" {
@@ -77,7 +81,7 @@ function PackCard({
   const owned = billing.plus || billing.packs.includes(pack.id);
   const productId = productIdForCheckout(pack.id) ?? "";
   return (
-    <div className="pack-card">
+    <div className={`pack-card ${pack.items.length > 8 ? "pack-card-expanded" : ""}`}>
       <PackShowcase packId={pack.id} items={pack.items} />
       <div className="pack-card-body">
         <div className="pack-card-title">

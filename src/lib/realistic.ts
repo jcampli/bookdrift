@@ -87,6 +87,16 @@ const CUTOUTS: Record<string, RealisticCutout> = {
   "riders-steel-dagger": { src: `${REALISTIC_BASE}/riders-steel-dagger.webp`, width: 40, height: 46 },
   "charred-battle-codex": { src: `${REALISTIC_BASE}/charred-battle-codex.webp`, width: 36, height: 40 },
   "stormglass-lantern": { src: `${REALISTIC_BASE}/stormglass-lantern.webp`, width: 26, height: 50 },
+  "gilded-relic-harp": { src: `${REALISTIC_BASE}/gilded-relic-harp.png`, width: 26, height: 54 },
+  "gilded-court-mask": { src: `${REALISTIC_BASE}/gilded-court-mask.png`, width: 46, height: 42 },
+  "gilded-relic-crown": { src: `${REALISTIC_BASE}/gilded-relic-crown.png`, width: 48, height: 32 },
+  "starlight-cauldron": { src: `${REALISTIC_BASE}/starlight-cauldron.png`, width: 30, height: 54 },
+  "starstone-shadow-dagger": { src: `${REALISTIC_BASE}/starstone-shadow-dagger.png`, width: 20, height: 54 },
+  "painted-drawer-chest": { src: `${REALISTIC_BASE}/painted-drawer-chest.png`, width: 42, height: 46 },
+  "cloaked-tea-reader": { src: `${REALISTIC_BASE}/cloaked-tea-reader.png`, width: 32, height: 54 },
+  "art-starlit-wings": { src: `${REALISTIC_BASE}/art-starlit-wings.png`, width: 74, height: 100 },
+  "art-starlight-peak-crest": { src: `${REALISTIC_BASE}/art-starlight-peak-crest.png`, width: 74, height: 100 },
+  "art-shadow-carver": { src: `${REALISTIC_BASE}/art-shadow-carver.png`, width: 74, height: 100 },
 };
 
 export function woodTexture(style: string): string | null {

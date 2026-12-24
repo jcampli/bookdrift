@@ -25,6 +25,8 @@ export const SHELF_TRINKET_IDS = new Set([
   "cat", "dog", "corgi",
   "iron-wolf-bust", "gold-blade-bookends", "gilded-laurel", "mars-amber-lantern",
   "silver-crescent-crown", "thorny-rose-vine", "starlight-orbs", "celestial-astrolabe",
+  "gilded-relic-harp", "gilded-court-mask", "gilded-relic-crown", "starlight-cauldron",
+  "starstone-shadow-dagger", "painted-drawer-chest", "cloaked-tea-reader",
   "twin-dragon-bookends", "riders-steel-dagger", "charred-battle-codex", "stormglass-lantern",
 ]);
 

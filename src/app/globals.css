@@ -502,6 +502,18 @@ a { color: inherit; }
   min-height: 96px;
 }
 
+.pack-card-expanded .pack-showcase {
+  height: 158px;
+}
+
+.pack-card-expanded .pack-showcase-shelf {
+  gap: 4px;
+}
+
+.pack-card-expanded .pack-showcase-item img {
+  max-height: 92px;
+}
+
 .pack-showcase-item {
   flex: 1 1 0;
   display: grid;
@@ -536,6 +548,13 @@ a { color: inherit; }
   margin-top: 10px;
 }
 
+.pack-card-expanded .pack-chips {
+  max-height: 420px;
+  overflow: auto;
+  padding-right: 2px;
+  overscroll-behavior: contain;
+}
+
 .pack-chip {
   border: 1px solid rgba(247, 241, 230, 0.16);
   background: rgba(255, 248, 238, 0.06);
@@ -549,8 +568,8 @@ a { color: inherit; }
   font-size: 12px;
 }
 .pack-chip img {
-  width: 72px;
-  height: 56px;
+  width: 84px;
+  height: 68px;
   object-fit: contain;
 }
 .pack-chip.locked { opacity: 0.82; }

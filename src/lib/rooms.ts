@@ -36,6 +36,9 @@ export const WINDOWS = [
   { id: "autumn-woods", name: "Golden Autumn Woods" },
   { id: "coastal-sunset", name: "Coastal Sunset" },
   { id: "starry-meadow", name: "Starry Night Meadow" },
+  { id: "crimson-mars-sky", name: "Crimson Mars Sky", pack: "pack_iron_wolf" },
+  { id: "starfall-mountain", name: "Starfall Mountain Night", pack: "pack_starlit_court" },
+  { id: "lightning-cliffside", name: "Lightning Cliffside Storm", pack: "pack_storm_scales" },
   { id: "golden-hour", name: "Golden hour" },
   { id: "rainy-twilight", name: "Rainy twilight" },
   { id: "morning-garden", name: "Morning garden" },
@@ -49,6 +52,9 @@ export const WINDOW_SCENES: Record<string, string> = {
   "autumn-woods": "/realistic/window-autumn-woods.webp",
   "coastal-sunset": "/realistic/window-coastal-sunset.webp",
   "starry-meadow": "/realistic/window-starry-meadow.webp",
+  "crimson-mars-sky": "/realistic/window-crimson-mars.webp",
+  "starfall-mountain": "/realistic/window-starfall-mountain.webp",
+  "lightning-cliffside": "/realistic/window-lightning-cliffside.webp",
 };
 
 export const LIGHTING = [
@@ -72,6 +78,9 @@ export const RUGS = [
   { id: "linen", name: "Linen runner" },
   { id: "kilim", name: "Kilim" },
   { id: "sage-plush", name: "Sage Moroccan Rug" },
+  { id: "crimson-gold-rug", name: "Crimson & Gold Sovereign Rug", pack: "pack_iron_wolf" },
+  { id: "midnight-star-rug", name: "Midnight Velvet Star Rug", pack: "pack_starlit_court" },
+  { id: "obsidian-gold-rug", name: "Obsidian & Gold Crest Rug", pack: "pack_storm_scales" },
 ];
 
 export const LAMPS = [
@@ -99,6 +108,9 @@ export const ARTS = [
   { id: "literary", name: "Literary poster" },
   { id: "library", name: "Candlelit library" },
   { id: "moon", name: "Moon phases" },
+  { id: "iron-wolf-banner", name: "Howling Iron Wolf Banner", pack: "pack_iron_wolf" },
+  { id: "three-stars-peak", name: "Three Stars & Peak Print", pack: "pack_starlit_court" },
+  { id: "storm-wings-crest", name: "Storm & Wings Crest", pack: "pack_storm_scales" },
 ];
 
 export type Trinket = {
@@ -156,6 +168,18 @@ export const TRINKETS: Trinket[] = [
   { id: "pastel-vase", name: "Pastel ceramic vase", blurb: "A soft vase for the ledge.", core: false, unlock: "Spring Bloom Pack" },
   { id: "garden-window", name: "Sunlit garden window", blurb: "Garden light for the room.", core: false, unlock: "Spring Bloom Pack" },
   { id: "botanical-press", name: "Botanical press frame", blurb: "Pressed leaves in a small frame.", core: false, unlock: "Spring Bloom Pack" },
+  { id: "iron-wolf-bust", name: "Iron Wolf Bust", blurb: "A sculpted dark iron and brushed gold howling wolf.", core: false, unlock: "Iron Wolf Pack" },
+  { id: "gold-blade-bookends", name: "Curved Gold Blade Bookends", blurb: "Sleek curved golden crescent-blade bookends.", core: false, unlock: "Iron Wolf Pack" },
+  { id: "gilded-laurel", name: "Gilded Laurel Crown", blurb: "A metallic gold laurel wreath for the shelf.", core: false, unlock: "Iron Wolf Pack" },
+  { id: "mars-amber-lantern", name: "Mars Amber Lantern", blurb: "A warm glowing crimson-amber metal lantern.", core: false, unlock: "Iron Wolf Pack" },
+  { id: "silver-crescent-crown", name: "Silver Crescent Crown", blurb: "A delicate filigree silver moon-and-star crown.", core: false, unlock: "Starlit Court Pack" },
+  { id: "thorny-rose-vine", name: "Thorny Rose Vine", blurb: "A draping emerald vine with crimson and midnight roses.", core: false, unlock: "Starlit Court Pack" },
+  { id: "starlight-orbs", name: "Floating Starlight Orbs", blurb: "A jar of softly glowing celestial light orbs.", core: false, unlock: "Starlit Court Pack" },
+  { id: "celestial-astrolabe", name: "Celestial Astrolabe", blurb: "An antique silver-and-midnight brass astrolabe.", core: false, unlock: "Starlit Court Pack" },
+  { id: "twin-dragon-bookends", name: "Twin Dragon Bookends", blurb: "Sculpted black-obsidian and burnished-gold dragons.", core: false, unlock: "Storm & Scales Pack" },
+  { id: "riders-steel-dagger", name: "Rider's Steel Dagger", blurb: "An ornate dark-hilted ceremonial dagger on a stand.", core: false, unlock: "Storm & Scales Pack" },
+  { id: "charred-battle-codex", name: "Charred Battle Codex", blurb: "A weathered leather war grimoire with a gold clasp.", core: false, unlock: "Storm & Scales Pack" },
+  { id: "stormglass-lantern", name: "Stormglass Lantern", blurb: "An iron lantern lit by flickering blue-gold lightning.", core: false, unlock: "Storm & Scales Pack" },
   { id: "golden-wax-seal", name: "Golden wax seal", blurb: "A rare seal for finishing a bingo line.", core: false, unlock: "Complete a Reading Bingo line" },
   { id: "crystal-snow-lantern", name: "Crystal snow lantern", blurb: "A glass lantern lit by a finished bingo line.", core: false, unlock: "Complete a Reading Bingo line" },
   { id: "shelf-pearls", name: "String of Pearls", blurb: "A trailing shelf plant in speckled ceramic.", core: true },

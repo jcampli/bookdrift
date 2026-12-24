@@ -7,6 +7,7 @@ import {
   IAP_PRODUCTS,
   NATIVE_BILLING_UNCONFIGURED,
   PLUS_ENTITLEMENT,
+  SUBSCRIPTION_PRODUCT_IDS,
   isLifetimeProduct,
   isPlusProduct,
   normalizeProductId,
@@ -137,7 +138,7 @@ async function loadProducts(sdk: RevenueCatModule): Promise<PurchasesStoreProduc
       type: "SUBSCRIPTION" as ProductCategory,
     }),
     sdk.Purchases.getProducts({
-      productIdentifiers: [IAP_PRODUCTS.plusLifetime, IAP_PRODUCTS.decorWinter, IAP_PRODUCTS.decorHalloween, IAP_PRODUCTS.decorAutumn, IAP_PRODUCTS.decorSpring],
+      productIdentifiers: ALL_IAP_PRODUCT_IDS.filter((id) => !SUBSCRIPTION_PRODUCT_IDS.has(id)),
       type: "NON_SUBSCRIPTION" as ProductCategory,
     }),
   ]);

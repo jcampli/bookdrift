@@ -1,7 +1,8 @@
 import { asInt, newId, nowIso, parseJson, query, queryOne } from "./db";
 import { refreshUnlocks } from "./milestones";
 import { ownedPackItems, assertCanAddRoom } from "./billing-state";
-import { ARTS, templateById, TRINKETS, WINDOWS } from "./rooms";
+import { packIdForItem } from "./decor-packs";
+import { ARTS, RUGS, templateById, TRINKETS, WINDOWS } from "./rooms";
 import { sanitizeDecorLayout, type DecorLayout } from "./decor-layout";
 import { isShelfShape, shelfShape } from "./shelf-geometry";
 import { isDisplayMode, type DisplayMode } from "./flair";
@@ -35,7 +36,13 @@ export type RoomView = {
 };
 
 const WINDOW_IDS = new Set(WINDOWS.map((item) => item.id));
+const RUG_IDS = new Set(RUGS.map((item) => item.id));
 const ART_IDS = new Set(ARTS.map((item) => item.id).filter((id) => id !== "none"));
+const TRINKET_IDS = new Set(TRINKETS.map((item) => item.id));
+
+function packItemAllowed(itemId: string, owned: Set<string>): boolean {
+  return !packIdForItem(itemId) || owned.has(itemId);
+}
 
 export function sanitizeGallery(value: unknown, fallbackArt = "none"): { id: string; art: string; photo?: string }[] {
   const raw = Array.isArray(value) ? value : [];
@@ -168,19 +175,22 @@ export async function updateRoom(userId: string, roomId: string, patch: Record<s
     art: "art",
     templateId: "template_id",
   };
+  const packItems = await ownedPackItems(userId);
   for (const [key, column] of Object.entries(fields)) {
     const value = patch[key];
     if (typeof value === "string") {
       if (key === "shelfShape" && !isShelfShape(value)) continue;
       if (key === "windowView" && !WINDOW_IDS.has(value)) continue;
+      if (key === "rug" && !RUG_IDS.has(value)) continue;
+      if (key === "art" && value !== "none" && !ART_IDS.has(value)) continue;
+      if ((key === "windowView" || key === "rug" || key === "art") && !packItemAllowed(value, packItems)) continue;
       await query(`UPDATE rooms SET ${column} = ? WHERE id = ? AND user_id = ?`, [value.slice(0, 40), roomId, userId]);
     }
   }
   if (Array.isArray(patch.trinkets)) {
     const unlocked = await query<{ trinket_id: string }>("SELECT trinket_id FROM unlocks WHERE user_id = ?", [userId]);
-    const packItems = await ownedPackItems(userId);
     const allowed = new Set([...TRINKETS.filter((item) => item.core).map((item) => item.id), ...unlocked.map((item) => item.trinket_id), ...packItems]);
-    const next = patch.trinkets.filter((id) => allowed.has(id)).slice(0, 24);
+    const next = patch.trinkets.filter((id) => typeof id === "string" && TRINKET_IDS.has(id) && allowed.has(id)).slice(0, 48);
     await query("UPDATE rooms SET trinkets = ? WHERE id = ? AND user_id = ?", [JSON.stringify(next), roomId, userId]);
   }
   if ("decorLayout" in patch) {
@@ -191,7 +201,7 @@ export async function updateRoom(userId: string, roomId: string, patch: Record<s
     await query("UPDATE rooms SET fairy_lights = ? WHERE id = ? AND user_id = ?", [patch.fairyLights ? 1 : 0, roomId, userId]);
   }
   if ("gallery" in patch) {
-    const gallery = sanitizeGallery(patch.gallery);
+    const gallery = sanitizeGallery(patch.gallery).filter((frame) => frame.art === "photo" || packItemAllowed(frame.art, packItems));
     await query("UPDATE rooms SET gallery = ?, art = ? WHERE id = ? AND user_id = ?", [JSON.stringify(gallery), gallery[0]?.art === "photo" ? "botanical" : gallery[0]?.art ?? "none", roomId, userId]);
   }
 }

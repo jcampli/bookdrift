@@ -31,7 +31,7 @@ export async function POST(request: Request) {
 
     const origin = process.env.APP_URL?.trim() || new URL(request.url).origin;
     const params = new URLSearchParams();
-    const priced = AMOUNTS[kind] ?? { amount: 199, name: pack?.name ?? "Decor pack", mode: "payment" as const };
+    const priced = AMOUNTS[kind] ?? { amount: pack?.amount ?? 199, name: pack?.name ?? "Decor pack", mode: "payment" as const };
     params.set("mode", priced.mode);
     params.set("success_url", `${origin}/you?checkout=success`);
     params.set("cancel_url", `${origin}/you?checkout=cancel`);

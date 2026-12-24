@@ -14,6 +14,7 @@ import type { BookView } from "@/lib/library";
 import type { RoomView } from "@/lib/shelves";
 import type { DecorLayout, DecorPos } from "@/lib/decor-layout";
 import { ARTS, LAMPS, PLANTS, RUGS, SHELF_PLANTS, SHELVES, TEMPLATES, TRINKETS, WALLS, WINDOWS } from "@/lib/rooms";
+import { packIdForItem } from "@/lib/decor-packs";
 import { DISPLAY_MODES } from "@/lib/flair";
 import { SHELF_SHAPES } from "@/lib/shelf-geometry";
 import { AddBookSheet } from "./AddBookSheet";
@@ -68,6 +69,7 @@ export function RoomPage() {
   const [query, setQuery] = useState("");
   const [shelfFilter, setShelfFilter] = useState<"owned" | "loved">("owned");
   const [error, setError] = useState("");
+  const [packPreview, setPackPreview] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     const data = await api<ShelfPayload & { billing: BillingState }>("/api/rooms");
@@ -88,6 +90,11 @@ export function RoomPage() {
   }, [reload]);
 
   const room = rooms.find((item) => item.id === roomId) ?? rooms[0];
+  const shownRoom = previewRoom(room, packPreview);
+  const ownsPackItem = (itemId: string) => {
+    const packId = packIdForItem(itemId);
+    return !packId || Boolean(billing?.plus || billing?.packs.includes(packId));
+  };
   const shelfBooks = useMemo(() => {
     return books.filter((book) => {
       if (!book.owned && !book.loved) return false;
@@ -265,9 +272,17 @@ export function RoomPage() {
           )}
         </div>
 
-        {room && (
+        {packPreview && (
+          <div className="pack-preview-banner">
+            <span>Previewing {decorName(packPreview)}</span>
+            <button className="chip" onClick={() => setPackPreview(null)}>Clear</button>
+            <button className="chip" onClick={() => setPanel("shop")}>Unlock pack</button>
+          </div>
+        )}
+
+        {shownRoom && (
           <RoomScene
-            room={room}
+            room={shownRoom}
             books={sceneBooks}
             interactive
             moveMode={moveMode}
@@ -336,6 +351,13 @@ export function RoomPage() {
       {panel === "decor" && room && (
         <div className="sheet">
           <div className="sheet-head"><h2 className="serif">Decorate</h2><button className="chip" onClick={() => setPanel("none")}>Close</button></div>
+          {packPreview && (
+            <div className="pack-preview-banner">
+              <span>Previewing {decorName(packPreview)}</span>
+              <button className="chip" onClick={() => setPackPreview(null)}>Clear</button>
+              <button className="chip" onClick={() => setPanel("shop")}>Unlock pack</button>
+            </div>
+          )}
           <Zone label="Template" value={room.templateId} options={TEMPLATES.map((item) => ({ id: item.id, name: item.name }))} onPick={(id) => {
             const template = TEMPLATES.find((item) => item.id === id);
             if (!template) return;
@@ -353,17 +375,27 @@ export function RoomPage() {
             });
           }} />
           <Zone label="Wall" value={room.wall} options={WALLS} onPick={(wall) => patchRoom({ wall })} />
-          <PreviewZone label="Window View" kind="window" value={room.windowView} options={WINDOWS} onPick={(windowView) => patchRoom({ windowView })} />
+          <PreviewZone label="Window View" kind="window" value={shownRoom?.windowView ?? room.windowView} options={WINDOWS} locked={(id) => !ownsPackItem(id)} onPick={(windowView) => {
+            if (!ownsPackItem(windowView)) { setPackPreview(windowView); return; }
+            setPackPreview(null);
+            patchRoom({ windowView });
+          }} />
           <div className="toolbar-row" style={{ marginBottom: 12 }}>
             <button className={`chip ${room.fairyLights ? "on" : ""}`} onClick={() => patchRoom({ fairyLights: !room.fairyLights })}>{room.fairyLights ? "Twinkling Fairy Lights on" : "Twinkling Fairy Lights"}</button>
           </div>
           <Zone label="Light" value={room.lighting} options={LIGHTING} onPick={(lighting) => patchRoom({ lighting })} />
           <Zone label="Shelves" value={room.shelfStyle} options={SHELVES} onPick={(shelfStyle) => patchRoom({ shelfStyle })} />
           <Zone label="Shelf Shape" value={room.shelfShape || "classic"} options={SHELF_SHAPES.map((item) => ({ id: item.id, name: item.name }))} onPick={(shelfShape) => patchRoom({ shelfShape })} />
-          <PreviewZone label="Rug" kind="rug" value={room.rug} options={RUGS} onPick={(rug) => patchRoom({ rug })} />
+          <PreviewZone label="Rug" kind="rug" value={shownRoom?.rug ?? room.rug} options={RUGS} locked={(id) => !ownsPackItem(id)} onPick={(rug) => {
+            if (!ownsPackItem(rug)) { setPackPreview(rug); return; }
+            setPackPreview(null);
+            patchRoom({ rug });
+          }} />
           <PreviewZone label="Lamp" kind="lamp" value={room.lamp} options={LAMPS} onPick={(lamp) => patchRoom({ lamp })} />
           <PreviewZone label="Floor plants" kind="plant" value={room.plants} options={PLANTS} onPick={(plants) => patchRoom({ plants })} />
-          <PreviewZone label="Pictures" kind="art" value={room.gallery?.[0]?.art === "photo" ? "botanical" : room.art} options={ARTS} onPick={(art) => {
+          <PreviewZone label="Pictures" kind="art" value={(shownRoom?.gallery?.[0]?.art === "photo" ? "botanical" : shownRoom?.art) ?? room.art} options={ARTS} locked={(id) => !ownsPackItem(id)} onPick={(art) => {
+            if (!ownsPackItem(art)) { setPackPreview(art); return; }
+            setPackPreview(null);
             const current = room.gallery?.length ? [...room.gallery] : [];
             if (art === "none") {
               patchRoom({ gallery: current.slice(1), art: current[1]?.art === "photo" ? "botanical" : current[1]?.art ?? "none" });
@@ -383,7 +415,7 @@ export function RoomPage() {
             {(room.gallery?.length ?? 0) < 4 && (
               <button className="chip" onClick={() => {
                 const current = room.gallery ?? [];
-                const art = ARTS.find((item) => item.id !== "none" && !current.some((frame) => frame.art === item.id))?.id ?? "moon";
+                const art = ARTS.find((item) => item.id !== "none" && ownsPackItem(item.id) && !current.some((frame) => frame.art === item.id))?.id ?? "moon";
                 patchRoom({ gallery: [...current, { id: current.length ? `frame-${current.length + 1}` : "art", art }] });
               }}>Add frame</button>
             )}
@@ -392,15 +424,21 @@ export function RoomPage() {
             <div key={frame.id} style={{ marginBottom: 10 }}>
               <p className="muted">Frame {index + 1}</p>
               <div className="decor-grid">
-                {ARTS.filter((item) => item.id !== "none").map((option) => (
-                  <button key={option.id} className={`decor-card ${frame.art === option.id ? "on" : ""}`} onClick={() => {
+                {ARTS.filter((item) => item.id !== "none").map((option) => {
+                  const locked = !ownsPackItem(option.id);
+                  return (
+                  <button key={option.id} className={`decor-card ${frame.art === option.id || packPreview === option.id ? "on" : ""} ${locked ? "locked" : ""}`} onClick={() => {
+                    if (locked) { setPackPreview(option.id); return; }
+                    setPackPreview(null);
                     const next = (room.gallery ?? []).map((item) => item.id === frame.id ? { id: item.id, art: option.id } : item);
                     patchRoom({ gallery: next });
                   }}>
                     <DecorThumb kind="art" id={option.id} />
                     <span>{option.name}</span>
+                    {locked && <span className="decor-lock">Locked</span>}
                   </button>
-                ))}
+                  );
+                })}
               </div>
               <label className="quiet-btn" style={{ display: "inline-flex", marginTop: 6 }}>
                 Upload Your Own Photo
@@ -457,15 +495,20 @@ export function RoomPage() {
           </div>
           <p className="muted">Shelf objects</p>
           <div className="decor-grid">
-            {TRINKETS.filter((item) => !item.id.startsWith("shelf-") && (item.core || trinkets.find((trinket) => trinket.id === item.id)?.unlocked || billing?.packs.includes(packFor(item.id)) || billing?.plus && item.unlock?.includes("Pack"))).map((item) => {
-              const on = room.trinkets.includes(item.id);
+            {TRINKETS.filter((item) => !item.id.startsWith("shelf-") && (item.core || trinkets.find((trinket) => trinket.id === item.id)?.unlocked || Boolean(packIdForItem(item.id)))).map((item) => {
+              const locked = !ownsPackItem(item.id);
+              const on = (shownRoom ?? room).trinkets.includes(item.id);
               return (
-                <button key={item.id} className={`decor-card ${on ? "on" : ""}`} onClick={() => {
-                  const next = on ? room.trinkets.filter((id) => id !== item.id) : [...room.trinkets, item.id];
+                <button key={item.id} className={`decor-card ${on ? "on" : ""} ${locked ? "locked" : ""}`} onClick={() => {
+                  if (locked) { setPackPreview(item.id); return; }
+                  setPackPreview(null);
+                  const placed = room.trinkets.includes(item.id);
+                  const next = placed ? room.trinkets.filter((id) => id !== item.id) : [...room.trinkets, item.id];
                   patchRoom({ trinkets: next });
                 }}>
                   <DecorThumb kind="trinket" id={item.id} />
                   <span>{item.name}</span>
+                  {locked && <span className="decor-lock">Locked</span>}
                 </button>
               );
             })}
@@ -571,8 +614,26 @@ export function RoomPage() {
         <AddBookSheet roomId={room.id} roomName={room.name} billing={billing} onClose={() => setPanel("none")} onAdded={reload} onLimit={() => setPanel("plus")} />
       )}
       {panel === "shop" && billing && (
-        <DecorShop billing={billing} onClose={() => setPanel("none")} onChanged={reload} onPlace={async (itemId) => {
+        <DecorShop billing={billing} onClose={() => setPanel("none")} onChanged={reload} onPreview={(itemId) => {
+          setPackPreview(itemId);
+          setPanel("none");
+        }} onPlace={async (itemId) => {
           if (!room) return;
+          setPackPreview(null);
+          if (WINDOWS.some((item) => item.id === itemId)) {
+            await patchRoom({ windowView: itemId });
+            return;
+          }
+          if (RUGS.some((item) => item.id === itemId)) {
+            await patchRoom({ rug: itemId });
+            return;
+          }
+          if (ARTS.some((item) => item.id === itemId)) {
+            const current = room.gallery?.length ? [...room.gallery] : [];
+            const next = current.length ? [{ ...current[0], id: "art", art: itemId, photo: undefined }, ...current.slice(1)] : [{ id: "art", art: itemId }];
+            await patchRoom({ gallery: next, art: itemId });
+            return;
+          }
           const next = room.trinkets.includes(itemId) ? room.trinkets : [...room.trinkets, itemId];
           await patchRoom({ trinkets: next });
         }} />
@@ -588,17 +649,21 @@ export function RoomPage() {
   );
 }
 
-function PreviewZone({ label, kind, value, options, onPick }: { label: string; kind: "art" | "plant" | "lamp" | "window" | "rug"; value: string; options: { id: string; name: string }[]; onPick: (id: string) => void }) {
+function PreviewZone({ label, kind, value, options, onPick, locked }: { label: string; kind: "art" | "plant" | "lamp" | "window" | "rug"; value: string; options: { id: string; name: string }[]; onPick: (id: string) => void; locked?: (id: string) => boolean }) {
   return (
     <div style={{ marginBottom: 12 }}>
       <div className="muted" style={{ marginBottom: 6 }}>{label}</div>
       <div className="decor-grid">
-        {options.map((option) => (
-          <button key={option.id} className={`decor-card ${value === option.id ? "on" : ""}`} onClick={() => onPick(option.id)}>
+        {options.map((option) => {
+          const isLocked = Boolean(locked?.(option.id));
+          return (
+          <button key={option.id} className={`decor-card ${value === option.id ? "on" : ""} ${isLocked ? "locked" : ""}`} onClick={() => onPick(option.id)}>
             <DecorThumb kind={kind} id={option.id} />
             <span>{option.name}</span>
+            {isLocked && <span className="decor-lock">Locked</span>}
           </button>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
@@ -624,12 +689,24 @@ async function compressPhoto(file: File): Promise<string> {
   return photo;
 }
 
-function packFor(itemId: string): string {
-  if (["pine-garland", "glow-snowglobe", "hearth-wreath", "cocoa-mug", "twinkle-lights"].includes(itemId)) return "pack_winter_holiday";
-  if (["velvet-pumpkins", "black-tapers", "raven-bookends", "harvest-moon", "cobweb-lantern"].includes(itemId)) return "pack_halloween";
-  if (["maple-garland", "cider-mug", "knit-throw", "acorn-lamp"].includes(itemId)) return "pack_autumn";
-  if (["blossom-branch", "pastel-vase", "garden-window", "botanical-press"].includes(itemId)) return "pack_spring";
-  return "";
+function decorName(itemId: string): string {
+  return WINDOWS.find((item) => item.id === itemId)?.name
+    ?? RUGS.find((item) => item.id === itemId)?.name
+    ?? ARTS.find((item) => item.id === itemId)?.name
+    ?? TRINKETS.find((item) => item.id === itemId)?.name
+    ?? itemId;
+}
+
+function previewRoom(room: RoomView | undefined, itemId: string | null): RoomView | undefined {
+  if (!room || !itemId) return room;
+  if (WINDOWS.some((item) => item.id === itemId)) return { ...room, windowView: itemId };
+  if (RUGS.some((item) => item.id === itemId)) return { ...room, rug: itemId };
+  if (ARTS.some((item) => item.id === itemId)) {
+    const gallery = room.gallery?.length ? [{ ...room.gallery[0], id: "art", art: itemId, photo: undefined }, ...room.gallery.slice(1)] : [{ id: "art", art: itemId }];
+    return { ...room, art: itemId, gallery };
+  }
+  if (TRINKETS.some((item) => item.id === itemId) && !room.trinkets.includes(itemId)) return { ...room, trinkets: [...room.trinkets, itemId] };
+  return room;
 }
 
 function Zone({ label, value, options, onPick }: { label: string; value: string; options: { id: string; name: string }[]; onPick: (id: string) => void }) {

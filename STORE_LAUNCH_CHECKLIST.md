@@ -6,7 +6,7 @@ Default hosted URL: `https://bookdrift.onrender.com`
 
 Override it with `CAPACITOR_SERVER_URL` when you need a staging wrapper.
 
-Paid Bookdrift+ subscriptions and Holiday Decor Packs are live in v1. Native apps bill through Apple and Google Play via RevenueCat. The website keeps Preview Mode so the same flows can be tested in a browser. The free plan holds up to 20 books.
+Paid Bookdrift+ subscriptions, Holiday Decor Packs, and Fandom & Fantasy Packs are live in v1. Native apps bill through Apple and Google Play via RevenueCat. The website keeps Preview Mode so the same flows can be tested in a browser. The free plan holds up to 20 books.
 
 ## 1. Prerequisites
 
@@ -74,17 +74,27 @@ Non-consumable Holiday Decor Packs:
 | `bookdrift_pack_autumn` | Autumn Harvest Pack (`autumn`) | $1.99 |
 | `bookdrift_pack_spring` | Spring Bloom Pack (`spring`) | $1.99 |
 
+Non-consumable Fandom & Fantasy Packs:
+
+| Product ID | Pack | Fallback price |
+| --- | --- | --- |
+| `bookdrift_pack_iron_wolf` | Iron Wolf (`pack_iron_wolf`) | $2.99 |
+| `bookdrift_pack_starlit_court` | Starlit Court (`pack_starlit_court`) | $2.99 |
+| `bookdrift_pack_storm_scales` | Storm & Scales (`pack_storm_scales`) | $2.99 |
+
+Pack ownership is stored in `users.decor_packs` on both SQLite and PostgreSQL. No extra migration is required beyond the existing `decor_packs` column.
+
 App Store Connect:
 
 1. Open the Bookdrift app → Subscriptions and create a subscription group named Bookdrift+.
 2. Add `bookdrift_plus_monthly` and `bookdrift_plus_annual` to that group, with the prices above.
-3. Open In-App Purchases and create `bookdrift_plus_lifetime` plus the four pack IDs as **Non-Consumable**.
+3. Open In-App Purchases and create `bookdrift_plus_lifetime` plus the four seasonal pack IDs and the three fantasy pack IDs as **Non-Consumable**.
 4. Submit the products with the app build. Add a sandbox tester under Users and Access.
 
 Google Play Console:
 
 1. Open Monetize → Subscriptions and create `bookdrift_plus_monthly` and `bookdrift_plus_annual`.
-2. Open Monetize → In-app products and create `bookdrift_plus_lifetime` and the four pack IDs as one-time products.
+2. Open Monetize → In-app products and create `bookdrift_plus_lifetime`, the four seasonal pack IDs, and the three fantasy pack IDs as one-time products.
 3. Activate each product and add license testers.
 
 The native shell never opens Stripe or any other web checkout. If the RevenueCat public keys are missing from a native build, Bookdrift shows “In-app purchases are being configured for this build” and does not crash.
@@ -115,7 +125,7 @@ The signed-in Bookdrift user id is the RevenueCat app user id. After a purchase 
 
 ## 6. Web Preview Mode
 
-On `https://bookdrift.onrender.com`, leave Stripe unset to keep Preview Mode. Bookdrift+, the Holiday Decor Shop, and Restore Purchases stay usable in the browser without a store account. Native iOS and Android builds never use that web checkout.
+On `https://bookdrift.onrender.com`, leave Stripe unset to keep Preview Mode. Bookdrift+, the Decor Shop, and Restore Purchases stay usable in the browser without a store account. Native iOS and Android builds never use that web checkout.
 
 ## 7. Reviewer access
 

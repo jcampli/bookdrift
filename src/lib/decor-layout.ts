@@ -23,6 +23,9 @@ export const SHELF_TRINKET_IDS = new Set([
   "golden-wax-seal", "crystal-snow-lantern", "twinkle-lights", "blossom-branch",
   "vinyl", "bust", "shelf-pearls", "shelf-fern", "shelf-pothos", "shelf-succulent",
   "cat", "dog", "corgi",
+  "iron-wolf-bust", "gold-blade-bookends", "gilded-laurel", "mars-amber-lantern",
+  "silver-crescent-crown", "thorny-rose-vine", "starlight-orbs", "celestial-astrolabe",
+  "twin-dragon-bookends", "riders-steel-dagger", "charred-battle-codex", "stormglass-lantern",
 ]);
 
 export const SLEEPING_PET_IDS = new Set(["sleeping-dog", "sleeping-cat"]);

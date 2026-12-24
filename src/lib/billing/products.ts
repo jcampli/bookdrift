@@ -14,6 +14,9 @@ export const IAP_PRODUCTS = {
   decorHalloween: "bookdrift_pack_halloween",
   decorAutumn: "bookdrift_pack_autumn",
   decorSpring: "bookdrift_pack_spring",
+  decorIronWolf: "bookdrift_pack_iron_wolf",
+  decorStarlitCourt: "bookdrift_pack_starlit_court",
+  decorStormScales: "bookdrift_pack_storm_scales",
 } as const;
 
 export type IapProductId = (typeof IAP_PRODUCTS)[keyof typeof IAP_PRODUCTS];
@@ -26,6 +29,9 @@ export const ALL_IAP_PRODUCT_IDS: IapProductId[] = [
   IAP_PRODUCTS.decorHalloween,
   IAP_PRODUCTS.decorAutumn,
   IAP_PRODUCTS.decorSpring,
+  IAP_PRODUCTS.decorIronWolf,
+  IAP_PRODUCTS.decorStarlitCourt,
+  IAP_PRODUCTS.decorStormScales,
 ];
 
 export const SUBSCRIPTION_PRODUCT_IDS = new Set<string>([
@@ -45,6 +51,9 @@ export const CHECKOUT_KIND_TO_PRODUCT: Record<string, IapProductId> = {
   pack_halloween: IAP_PRODUCTS.decorHalloween,
   pack_autumn: IAP_PRODUCTS.decorAutumn,
   pack_spring: IAP_PRODUCTS.decorSpring,
+  pack_iron_wolf: IAP_PRODUCTS.decorIronWolf,
+  pack_starlit_court: IAP_PRODUCTS.decorStarlitCourt,
+  pack_storm_scales: IAP_PRODUCTS.decorStormScales,
 };
 
 export const PRODUCT_TO_PACK: Record<string, string> = {
@@ -52,10 +61,16 @@ export const PRODUCT_TO_PACK: Record<string, string> = {
   [IAP_PRODUCTS.decorHalloween]: "pack_halloween",
   [IAP_PRODUCTS.decorAutumn]: "pack_autumn",
   [IAP_PRODUCTS.decorSpring]: "pack_spring",
+  [IAP_PRODUCTS.decorIronWolf]: "pack_iron_wolf",
+  [IAP_PRODUCTS.decorStarlitCourt]: "pack_starlit_court",
+  [IAP_PRODUCTS.decorStormScales]: "pack_storm_scales",
   decor_pack_winter: "pack_winter_holiday",
   decor_pack_halloween: "pack_halloween",
   decor_pack_autumn: "pack_autumn",
   decor_pack_spring: "pack_spring",
+  decor_pack_iron_wolf: "pack_iron_wolf",
+  decor_pack_starlit_court: "pack_starlit_court",
+  decor_pack_storm_scales: "pack_storm_scales",
 };
 
 export const FALLBACK_PRICES: Record<IapProductId, string> = {
@@ -66,6 +81,9 @@ export const FALLBACK_PRICES: Record<IapProductId, string> = {
   bookdrift_pack_halloween: "$1.99",
   bookdrift_pack_autumn: "$1.99",
   bookdrift_pack_spring: "$1.99",
+  bookdrift_pack_iron_wolf: "$2.99",
+  bookdrift_pack_starlit_court: "$2.99",
+  bookdrift_pack_storm_scales: "$2.99",
 };
 
 export const NATIVE_BILLING_UNCONFIGURED = "In-app purchases are being configured for this build";

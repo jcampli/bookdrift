@@ -1236,7 +1236,7 @@ export const TrinketArt = memo(function TrinketArt({
             {id === "garden-window" && <GardenWindowGlow lighting={lighting} x={pos.x} y={pos.y} />}
             {!hanging && !windowed && realisticCutout(id) && (
               <>
-                {(id === "crystal-snow-lantern" || id === "cobweb-lantern" || id === "twinkle-lights") && (lightingMode(lighting) === "night" || lightingMode(lighting) === "golden") && (
+                {(id === "crystal-snow-lantern" || id === "cobweb-lantern" || id === "twinkle-lights" || id === "mars-amber-lantern" || id === "stormglass-lantern" || id === "starlight-orbs") && (lightingMode(lighting) === "night" || lightingMode(lighting) === "golden") && (
                   <circle cx={pos.x} cy={pos.y - (realisticCutout(id)?.height ?? 40) * 0.62} r={lightingMode(lighting) === "night" ? 22 : 16} fill={`url(#${uid}-lamp-glow)`} opacity={lightingMode(lighting) === "night" ? 0.55 : 0.32} />
                 )}
                 <RealisticCutout id={id} x={pos.x} y={pos.y} lighting={lighting} anchor="bottom" align="center" />

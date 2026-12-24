@@ -100,6 +100,9 @@ export function packPriceId(kind: string): string | undefined {
   if (kind === "plus_month") return process.env.STRIPE_PRICE_PLUS_MONTH?.trim();
   if (kind === "plus_year") return process.env.STRIPE_PRICE_PLUS_YEAR?.trim();
   if (kind === "plus_lifetime") return process.env.STRIPE_PRICE_PLUS_LIFETIME?.trim();
+  if (kind === "pack_iron_wolf") return process.env.STRIPE_PRICE_PACK_IRON_WOLF?.trim();
+  if (kind === "pack_starlit_court") return process.env.STRIPE_PRICE_PACK_STARLIT_COURT?.trim();
+  if (kind === "pack_storm_scales") return process.env.STRIPE_PRICE_PACK_STORM_SCALES?.trim();
   if (kind.startsWith("pack_")) return process.env.STRIPE_PRICE_DECOR_PACK?.trim();
   return undefined;
 }

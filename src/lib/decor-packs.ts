@@ -41,8 +41,12 @@ export const DECOR_PACKS = [
     price: "$2.99",
     amount: 299,
     section: "fantasy",
-    blurb: "Crimson Mars sky, a sovereign rug, a howling wolf banner, and iron-and-gold shelf relics.",
-    items: ["crimson-mars-sky", "crimson-gold-rug", "iron-wolf-banner", "iron-wolf-bust", "gold-blade-bookends", "gilded-laurel", "mars-amber-lantern"],
+    blurb: "Crimson Mars sky, a sovereign rug, house standards print, and iron-and-gold shelf relics.",
+    items: [
+      "crimson-mars-sky", "crimson-gold-rug", "iron-wolf-banner", "iron-wolf-bust",
+      "gold-blade-bookends", "gilded-laurel", "mars-amber-lantern",
+      "curved-slingblade", "howling-wolf-emblem", "martian-house-crests", "art-house-standards",
+    ],
   },
   {
     id: "pack_starlit_court",
@@ -57,6 +61,7 @@ export const DECOR_PACKS = [
       "gilded-relic-harp", "gilded-court-mask", "gilded-relic-crown", "starlight-cauldron",
       "starstone-shadow-dagger", "painted-drawer-chest", "cloaked-tea-reader",
       "art-starlit-wings", "art-starlight-peak-crest", "art-shadow-carver",
+      "obsidian-bat-wings",
     ],
   },
   {

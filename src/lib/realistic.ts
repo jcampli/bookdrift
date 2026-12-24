@@ -97,6 +97,11 @@ const CUTOUTS: Record<string, RealisticCutout> = {
   "art-starlit-wings": { src: `${REALISTIC_BASE}/art-starlit-wings.png`, width: 74, height: 100 },
   "art-starlight-peak-crest": { src: `${REALISTIC_BASE}/art-starlight-peak-crest.png`, width: 74, height: 100 },
   "art-shadow-carver": { src: `${REALISTIC_BASE}/art-shadow-carver.png`, width: 74, height: 100 },
+  "curved-slingblade": { src: `${REALISTIC_BASE}/curved-slingblade.png`, width: 62, height: 43 },
+  "howling-wolf-emblem": { src: `${REALISTIC_BASE}/howling-wolf-emblem.png`, width: 30, height: 50 },
+  "martian-house-crests": { src: `${REALISTIC_BASE}/martian-house-crests.png`, width: 40, height: 52 },
+  "art-house-standards": { src: `${REALISTIC_BASE}/art-house-standards.png`, width: 74, height: 100 },
+  "obsidian-bat-wings": { src: `${REALISTIC_BASE}/obsidian-bat-wings.png`, width: 46, height: 70 },
 };
 
 export function woodTexture(style: string): string | null {

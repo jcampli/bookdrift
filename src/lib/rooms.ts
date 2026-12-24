@@ -113,6 +113,7 @@ export const ARTS = [
   { id: "art-starlit-wings", name: "Starlit Wings Print", pack: "pack_starlit_court" },
   { id: "art-starlight-peak-crest", name: "Starlight Peak Crest", pack: "pack_starlit_court" },
   { id: "art-shadow-carver", name: "Shadow Carver Print", pack: "pack_starlit_court" },
+  { id: "art-house-standards", name: "House Standards Wall Print", pack: "pack_iron_wolf" },
   { id: "storm-wings-crest", name: "Storm & Wings Crest", pack: "pack_storm_scales" },
 ];
 
@@ -175,6 +176,9 @@ export const TRINKETS: Trinket[] = [
   { id: "gold-blade-bookends", name: "Curved Gold Blade Bookends", blurb: "Sleek curved golden crescent-blade bookends.", core: false, unlock: "Iron Wolf Pack" },
   { id: "gilded-laurel", name: "Gilded Laurel Crown", blurb: "A metallic gold laurel wreath for the shelf.", core: false, unlock: "Iron Wolf Pack" },
   { id: "mars-amber-lantern", name: "Mars Amber Lantern", blurb: "A warm glowing crimson-amber metal lantern.", core: false, unlock: "Iron Wolf Pack" },
+  { id: "curved-slingblade", name: "Curved Slingblade", blurb: "A sculpted dark-iron and gold crescent war-scythe on an obsidian stand.", core: false, unlock: "Iron Wolf Pack" },
+  { id: "howling-wolf-emblem", name: "Howling Wolf Emblem", blurb: "An antique-iron and crimson enamel wolf shield on a brass easel.", core: false, unlock: "Iron Wolf Pack" },
+  { id: "martian-house-crests", name: "Martian House Crests Display", blurb: "Bronze-and-gold house sigil medallions on a tiered walnut stand.", core: false, unlock: "Iron Wolf Pack" },
   { id: "silver-crescent-crown", name: "Silver Crescent Crown", blurb: "A delicate filigree silver moon-and-star crown.", core: false, unlock: "Starlit Court Pack" },
   { id: "thorny-rose-vine", name: "Thorny Rose Vine", blurb: "A draping emerald vine with crimson and midnight roses.", core: false, unlock: "Starlit Court Pack" },
   { id: "starlight-orbs", name: "Floating Starlight Orbs", blurb: "A jar of softly glowing celestial light orbs.", core: false, unlock: "Starlit Court Pack" },
@@ -186,6 +190,7 @@ export const TRINKETS: Trinket[] = [
   { id: "starstone-shadow-dagger", name: "Starstone Shadow Dagger", blurb: "A dark-obsidian dagger with a glowing sapphire and silver runes.", core: false, unlock: "Starlit Court Pack" },
   { id: "painted-drawer-chest", name: "Painted Three-Drawer Chest", blurb: "A miniature wooden chest with painted wildflowers, flames, and starry night.", core: false, unlock: "Starlit Court Pack" },
   { id: "cloaked-tea-reader", name: "Cloaked Tea Reader", blurb: "A hooded cloaked shelf-sitter figure with a gold book and teacup.", core: false, unlock: "Starlit Court Pack" },
+  { id: "obsidian-bat-wings", name: "Obsidian Bat-Wings Sculpture", blurb: "Sculpted matte-obsidian bat wings on a basalt pedestal with three silver stars.", core: false, unlock: "Starlit Court Pack" },
   { id: "twin-dragon-bookends", name: "Twin Dragon Bookends", blurb: "Sculpted black-obsidian and burnished-gold dragons.", core: false, unlock: "Storm & Scales Pack" },
   { id: "riders-steel-dagger", name: "Rider's Steel Dagger", blurb: "An ornate dark-hilted ceremonial dagger on a stand.", core: false, unlock: "Storm & Scales Pack" },
   { id: "charred-battle-codex", name: "Charred Battle Codex", blurb: "A weathered leather war grimoire with a gold clasp.", core: false, unlock: "Storm & Scales Pack" },

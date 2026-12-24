@@ -15,9 +15,13 @@ const PACK_PREVIEWS: Record<string, string[]> = {
   pack_halloween: ["velvet-pumpkins", "black-tapers", "raven-bookends", "cobweb-lantern"],
   pack_autumn: ["maple-garland", "cider-mug", "knit-throw", "acorn-lamp"],
   pack_spring: ["blossom-branch", "pastel-vase", "botanical-press"],
+  pack_iron_wolf: [
+    "iron-wolf-bust", "curved-slingblade", "howling-wolf-emblem",
+    "martian-house-crests", "mars-amber-lantern", "art-house-standards",
+  ],
   pack_starlit_court: [
     "gilded-relic-harp", "gilded-court-mask", "starlight-cauldron",
-    "starstone-shadow-dagger", "painted-drawer-chest", "cloaked-tea-reader",
+    "obsidian-bat-wings", "starstone-shadow-dagger", "cloaked-tea-reader",
   ],
 };
 

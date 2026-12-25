@@ -144,6 +144,12 @@ const CUTOUTS: Record<string, RealisticCutout> = {
   "glowing-loot-chest": { src: `${REALISTIC_BASE}/glowing-loot-chest.png`, width: 46, height: 34 },
   "enchanted-iron-gauntlet": { src: `${REALISTIC_BASE}/enchanted-iron-gauntlet.png`, width: 22, height: 56 },
   "goblin-brew-bomb": { src: `${REALISTIC_BASE}/goblin-brew-bomb.png`, width: 33, height: 48 },
+  "royal-blue-silver-stag": { src: `${REALISTIC_BASE}/rug-royal-blue-silver-stag.webp`, width: 356, height: 140 },
+  "art-charging-buck-crest": { src: `${REALISTIC_BASE}/art-charging-buck-crest.png`, width: 74, height: 100 },
+  "grey-wolf-companion": { src: `${REALISTIC_BASE}/grey-wolf-companion.png`, width: 41, height: 58 },
+  "poison-vials-dagger": { src: `${REALISTIC_BASE}/poison-vials-dagger.png`, width: 52, height: 32 },
+  "stone-dragon-relic": { src: `${REALISTIC_BASE}/stone-dragon-relic.png`, width: 47, height: 40 },
+  "jester-bells-crown": { src: `${REALISTIC_BASE}/jester-bells-crown.png`, width: 62, height: 36 },
 };
 
 export function woodTexture(style: string): string | null {

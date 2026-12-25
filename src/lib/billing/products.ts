@@ -24,6 +24,7 @@ export const IAP_PRODUCTS = {
   decorCrescentCity: "bookdrift_pack_crescent_city",
   decorGildedMasquerade: "bookdrift_pack_gilded_masquerade",
   decorDungeonLoot: "bookdrift_pack_dungeon_loot",
+  decorWolfBuck: "bookdrift_pack_wolf_buck",
 } as const;
 
 export type IapProductId = (typeof IAP_PRODUCTS)[keyof typeof IAP_PRODUCTS];
@@ -46,6 +47,7 @@ export const ALL_IAP_PRODUCT_IDS: IapProductId[] = [
   IAP_PRODUCTS.decorCrescentCity,
   IAP_PRODUCTS.decorGildedMasquerade,
   IAP_PRODUCTS.decorDungeonLoot,
+  IAP_PRODUCTS.decorWolfBuck,
 ];
 
 export const SUBSCRIPTION_PRODUCT_IDS = new Set<string>([
@@ -75,6 +77,7 @@ export const CHECKOUT_KIND_TO_PRODUCT: Record<string, IapProductId> = {
   pack_crescent_city: IAP_PRODUCTS.decorCrescentCity,
   pack_gilded_masquerade: IAP_PRODUCTS.decorGildedMasquerade,
   pack_dungeon_loot: IAP_PRODUCTS.decorDungeonLoot,
+  pack_wolf_buck: IAP_PRODUCTS.decorWolfBuck,
 };
 
 export const PRODUCT_TO_PACK: Record<string, string> = {
@@ -92,6 +95,7 @@ export const PRODUCT_TO_PACK: Record<string, string> = {
   [IAP_PRODUCTS.decorCrescentCity]: "pack_crescent_city",
   [IAP_PRODUCTS.decorGildedMasquerade]: "pack_gilded_masquerade",
   [IAP_PRODUCTS.decorDungeonLoot]: "pack_dungeon_loot",
+  [IAP_PRODUCTS.decorWolfBuck]: "pack_wolf_buck",
   decor_pack_winter: "pack_winter_holiday",
   decor_pack_halloween: "pack_halloween",
   decor_pack_autumn: "pack_autumn",
@@ -106,6 +110,7 @@ export const PRODUCT_TO_PACK: Record<string, string> = {
   decor_pack_crescent_city: "pack_crescent_city",
   decor_pack_gilded_masquerade: "pack_gilded_masquerade",
   decor_pack_dungeon_loot: "pack_dungeon_loot",
+  decor_pack_wolf_buck: "pack_wolf_buck",
 };
 
 export const FALLBACK_PRICES: Record<IapProductId, string> = {
@@ -126,6 +131,7 @@ export const FALLBACK_PRICES: Record<IapProductId, string> = {
   bookdrift_pack_crescent_city: "$2.99",
   bookdrift_pack_gilded_masquerade: "$2.99",
   bookdrift_pack_dungeon_loot: "$2.99",
+  bookdrift_pack_wolf_buck: "$2.99",
 };
 
 export const NATIVE_BILLING_UNCONFIGURED = "In-app purchases are being configured for this build";

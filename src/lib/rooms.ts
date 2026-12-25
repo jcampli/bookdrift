@@ -46,6 +46,7 @@ export const WINDOWS = [
   { id: "moonlit-neon-skyline", name: "Moonlit Neon Skyline", pack: "pack_crescent_city" },
   { id: "velvet-curtain-balcony", name: "Velvet Curtain Balcony", pack: "pack_gilded_masquerade" },
   { id: "neon-dungeon-portal", name: "Neon Dungeon Portal", pack: "pack_dungeon_loot" },
+  { id: "cliffside-sea-keep", name: "Cliffside Sea-Keep Arch", pack: "pack_wolf_buck" },
   { id: "golden-hour", name: "Golden hour" },
   { id: "rainy-twilight", name: "Rainy twilight" },
   { id: "morning-garden", name: "Morning garden" },
@@ -69,6 +70,7 @@ export const WINDOW_SCENES: Record<string, string> = {
   "moonlit-neon-skyline": "/realistic/window-moonlit-neon-skyline.webp",
   "velvet-curtain-balcony": "/realistic/window-velvet-curtain-balcony.webp",
   "neon-dungeon-portal": "/realistic/window-neon-dungeon-portal.webp",
+  "cliffside-sea-keep": "/realistic/window-cliffside-sea-keep.webp",
 };
 
 export const LIGHTING = [
@@ -102,6 +104,7 @@ export const RUGS = [
   { id: "midnight-city-velvet", name: "Midnight City Velvet Rug", pack: "pack_crescent_city" },
   { id: "gilded-crimson-masquerade", name: "Gilded Crimson Masquerade Rug", pack: "pack_gilded_masquerade" },
   { id: "heart-arena", name: "Heart-Trimmed Arena Rug", pack: "pack_dungeon_loot" },
+  { id: "royal-blue-silver-stag", name: "Royal Blue & Silver Stag Rug", pack: "pack_wolf_buck" },
 ];
 
 export const LAMPS = [
@@ -143,6 +146,7 @@ export const ARTS = [
   { id: "art-eight-pointed-star", name: "Eight-Pointed Star Print", pack: "pack_crescent_city" },
   { id: "art-midnight-carnival-lanterns", name: "Midnight Carnival Lanterns Print", pack: "pack_gilded_masquerade" },
   { id: "art-neon-achievement", name: "Neon Achievement Sign", pack: "pack_dungeon_loot" },
+  { id: "art-charging-buck-crest", name: "Charging Buck Crest Print", pack: "pack_wolf_buck" },
 ];
 
 export type Trinket = {
@@ -251,6 +255,10 @@ export const TRINKETS: Trinket[] = [
   { id: "glowing-loot-chest", name: "Glowing Dungeon Loot Chest", blurb: "An iron-bound chest cracked open with gold-and-violet loot light.", core: false, unlock: "Dungeon Loot & Crown Pack" },
   { id: "enchanted-iron-gauntlet", name: "Enchanted Iron Gauntlet", blurb: "A battle-worn steel-and-gold gauntlet with glowing rune accents.", core: false, unlock: "Dungeon Loot & Crown Pack" },
   { id: "goblin-brew-bomb", name: "Sparkling Goblin Brew Bomb", blurb: "A round cast-iron flask with a sizzling gold-spark fuse.", core: false, unlock: "Dungeon Loot & Crown Pack" },
+  { id: "grey-wolf-companion", name: "Grey Wolf Companion Statue", blurb: "A carved and painted timber wolf sitting alert with warm amber eyes.", core: false, unlock: "Wolf & Buck Keep Pack" },
+  { id: "poison-vials-dagger", name: "Assassin's Poison Vials & Dagger", blurb: "A dark steel belt dagger beside amber and emerald apothecary vials.", core: false, unlock: "Wolf & Buck Keep Pack" },
+  { id: "stone-dragon-relic", name: "Carved Stone Dragon Relic", blurb: "A weathered black-stone sleeping dragon with faint silver veining.", core: false, unlock: "Wolf & Buck Keep Pack" },
+  { id: "jester-bells-crown", name: "Jester's Brass Bells & Carved Crown", blurb: "A pale-wood miniature crown beside tarnished brass bells and a crimson ribbon.", core: false, unlock: "Wolf & Buck Keep Pack" },
   { id: "golden-wax-seal", name: "Golden wax seal", blurb: "A rare seal for finishing a bingo line.", core: false, unlock: "Complete a Reading Bingo line" },
   { id: "crystal-snow-lantern", name: "Crystal snow lantern", blurb: "A glass lantern lit by a finished bingo line.", core: false, unlock: "Complete a Reading Bingo line" },
   { id: "shelf-pearls", name: "String of Pearls", blurb: "A trailing shelf plant in speckled ceramic.", core: true },

@@ -51,6 +51,10 @@ const PACK_PREVIEWS: Record<string, string[]> = {
     "neon-dungeon-portal", "art-neon-achievement", "crowned-show-cat",
     "glowing-loot-chest", "enchanted-iron-gauntlet", "goblin-brew-bomb",
   ],
+  pack_wolf_buck: [
+    "cliffside-sea-keep", "art-charging-buck-crest", "grey-wolf-companion",
+    "poison-vials-dagger", "stone-dragon-relic", "jester-bells-crown",
+  ],
 };
 
 function itemKind(id: string): "window" | "rug" | "art" | "trinket" {

@@ -157,6 +157,18 @@ export const DECOR_PACKS = [
       "crowned-show-cat", "glowing-loot-chest", "enchanted-iron-gauntlet", "goblin-brew-bomb",
     ],
   },
+  {
+    id: "pack_wolf_buck",
+    name: "Wolf & Buck Keep",
+    price: "$2.99",
+    amount: 299,
+    section: "fantasy",
+    blurb: "A cliffside sea-keep arch, a royal blue stag rug, a charging buck crest, and keep relics.",
+    items: [
+      "cliffside-sea-keep", "royal-blue-silver-stag", "art-charging-buck-crest",
+      "grey-wolf-companion", "poison-vials-dagger", "stone-dragon-relic", "jester-bells-crown",
+    ],
+  },
 ] as const;
 
 export type PackId = (typeof DECOR_PACKS)[number]["id"];

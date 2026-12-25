@@ -36,6 +36,7 @@ export const SHELF_TRINKET_IDS = new Set([
   "eight-pointed-star-relic", "ivory-signal-horn", "obsidian-shadow-wolf", "neon-gold-glass-lantern",
   "crimson-rose-bell-jar", "brass-skeleton-keys", "gold-pocket-watch", "feathered-masquerade-mask",
   "crowned-show-cat", "glowing-loot-chest", "enchanted-iron-gauntlet", "goblin-brew-bomb",
+  "grey-wolf-companion", "poison-vials-dagger", "stone-dragon-relic", "jester-bells-crown",
 ]);
 
 export const SLEEPING_PET_IDS = new Set(["sleeping-dog", "sleeping-cat"]);

@@ -110,6 +110,7 @@ export function packPriceId(kind: string): string | undefined {
   if (kind === "pack_crescent_city") return process.env.STRIPE_PRICE_PACK_CRESCENT_CITY?.trim();
   if (kind === "pack_gilded_masquerade") return process.env.STRIPE_PRICE_PACK_GILDED_MASQUERADE?.trim();
   if (kind === "pack_dungeon_loot") return process.env.STRIPE_PRICE_PACK_DUNGEON_LOOT?.trim();
+  if (kind === "pack_wolf_buck") return process.env.STRIPE_PRICE_PACK_WOLF_BUCK?.trim();
   if (kind.startsWith("pack_")) return process.env.STRIPE_PRICE_DECOR_PACK?.trim();
   return undefined;
 }

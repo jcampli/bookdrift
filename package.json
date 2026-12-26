@@ -19,6 +19,7 @@
     "@capacitor/splash-screen": "^8.0.3",
     "@capacitor/status-bar": "^8.0.5",
     "@revenuecat/purchases-capacitor": "^15.5.0",
+    "@zxing/library": "^0.21.3",
     "better-sqlite3": "^13.2.0",
     "html5-qrcode": "^2.3.9",
     "next": "^16.5.3",

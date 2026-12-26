@@ -6,7 +6,7 @@ import { fallbackPalette } from "./palette";
 import { createRoomFromTemplate } from "./shelves";
 import { refreshUnlocks } from "./milestones";
 
-const DEMO_SEED = "realistic-v4";
+const DEMO_SEED = "realistic-v5";
 
 type SeedBook = {
   key: string;
@@ -81,18 +81,20 @@ const READERS: ReaderSeed[] = [
     ],
     fairyLights: true,
     decorLayout: {
-      art: { x: 12, y: 34, surface: "wall" },
-      "frame-2": { x: 300, y: 30, surface: "wall" },
-      "frame-3": { x: 96, y: 12, surface: "wall" },
-      "frame-4": { x: 228, y: 12, surface: "wall" },
+      art: { x: -78, y: 42, surface: "wall" },
+      "frame-2": { x: 318, y: 36, surface: "wall" },
+      "frame-3": { x: -80, y: 176, surface: "wall" },
+      "frame-4": { x: 402, y: 176, surface: "wall" },
       stack: { x: 168, y: 414, surface: "row1" },
       "shelf-fern": { x: 168, y: 384, surface: "stack" },
-      window: { x: 122, y: 22, surface: "wall" },
+      window: { x: 122, y: 18, surface: "wall" },
       candle: { x: 214, y: 414, surface: "row1" },
-      dog: { x: 78, y: 612, surface: "floor" },
-      corgi: { x: 318, y: 612, surface: "floor" },
-      "sleeping-dog": { x: 196, y: 604, surface: "floor" },
-      rug: { x: 195, y: 598, surface: "floor" },
+      plant: { x: -42, y: 708, surface: "floor" },
+      lamp: { x: 430, y: 728, surface: "floor" },
+      dog: { x: -18, y: 772, surface: "floor" },
+      corgi: { x: 408, y: 752, surface: "floor" },
+      "sleeping-dog": { x: 188, y: 748, surface: "floor" },
+      rug: { x: 195, y: 700, surface: "floor" },
     },
     yearlyGoal: 30,
     streak: 4,

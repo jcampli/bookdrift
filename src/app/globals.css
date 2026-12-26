@@ -285,7 +285,7 @@ a { color: inherit; }
   max-width: 100%;
   height: min(62dvh, 580px);
   margin: 8px auto 0;
-  aspect-ratio: 390 / 640;
+  aspect-ratio: 582 / 888;
   border-radius: 24px;
   overflow: hidden;
   border: 1px solid var(--line);
@@ -1040,7 +1040,7 @@ a { color: inherit; }
 .bingo-square { min-width: 44px; }
 
 @media (max-width: 899px) {
-  .room-stage { height: min(48dvh, 440px); }
+  .room-stage { height: min(62dvh, 560px); }
   .room-preview .room-stage { height: min(36dvh, 300px); }
   .shelf-page .room-stage { height: auto; }
   .action-dock {
@@ -1105,7 +1105,7 @@ a { color: inherit; }
     height: auto;
     max-width: 100%;
     max-height: 100%;
-    aspect-ratio: 390 / 640;
+    aspect-ratio: 582 / 888;
     align-self: center;
   }
   .shelf-page .action-dock {

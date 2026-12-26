@@ -18,6 +18,7 @@ import {
 import { lightingMode } from "@/lib/room-types";
 import { shelfGeometry, shelfShape } from "@/lib/shelf-geometry";
 import { FLOOR_HARDWOOD, WALL_PLASTER, realisticCutout, woodTexture } from "@/lib/realistic";
+import { ROOM_HEIGHT, ROOM_MIN_X, ROOM_MIN_Y, ROOM_WIDTH } from "@/lib/room-space";
 import { WINDOW_SCENES } from "@/lib/rooms";
 import { RealisticCutout, RealisticThumb } from "./realistic-art";
 
@@ -655,19 +656,19 @@ export function RugArt({ uid, kind, x = RUG_DEFAULT.x, y = RUG_DEFAULT.y, lighti
   const dy = y - RUG_DEFAULT.y;
   return (
     <g transform={`translate(${dx} ${dy})`}>
-      <ellipse cx="195" cy="608" rx="176" ry="42" fill="rgba(40,28,18,0.16)" />
-      <ellipse cx="195" cy="600" rx="172" ry="46" fill={kind === "wool" ? `url(#${uid}-rug-wool)` : fill} opacity="0.96" />
-      <ellipse cx="195" cy="600" rx="172" ry="46" fill={`url(#${uid}-weave)`} />
-      <ellipse cx="195" cy="600" rx="140" ry="32" fill="none" stroke={kind === "kilim" ? "#e0b15a" : "#efe2c8"} strokeOpacity="0.45" strokeWidth="1.4" />
-      <ellipse cx="195" cy="600" rx="104" ry="20" fill="none" stroke={kind === "kilim" ? "#f0d2b0" : "#8d7048"} strokeOpacity="0.28" />
+      <ellipse cx="195" cy="698" rx="176" ry="42" fill="rgba(40,28,18,0.16)" />
+      <ellipse cx="195" cy="690" rx="172" ry="46" fill={kind === "wool" ? `url(#${uid}-rug-wool)` : fill} opacity="0.96" />
+      <ellipse cx="195" cy="690" rx="172" ry="46" fill={`url(#${uid}-weave)`} />
+      <ellipse cx="195" cy="690" rx="140" ry="32" fill="none" stroke={kind === "kilim" ? "#e0b15a" : "#efe2c8"} strokeOpacity="0.45" strokeWidth="1.4" />
+      <ellipse cx="195" cy="690" rx="104" ry="20" fill="none" stroke={kind === "kilim" ? "#f0d2b0" : "#8d7048"} strokeOpacity="0.28" />
       {kind === "kilim" && (
         <g opacity="0.55">
-          <path d="M150 598 L165 590 L180 598 L165 606 Z" fill="#e0b15a" />
-          <path d="M210 598 L225 590 L240 598 L225 606 Z" fill="#e0b15a" />
+          <path d="M150 688 L165 680 L180 688 L165 696 Z" fill="#e0b15a" />
+          <path d="M210 688 L225 680 L240 688 L225 696 Z" fill="#e0b15a" />
         </g>
       )}
       {Array.from({ length: 11 }).map((_, index) => (
-        <path key={index} d={`M${92 + index * 20} 616 q3 8 0 12`} stroke={fill} strokeWidth="1.3" fill="none" opacity="0.8" />
+        <path key={index} d={`M${92 + index * 20} 706 q3 8 0 12`} stroke={fill} strokeWidth="1.3" fill="none" opacity="0.8" />
       ))}
     </g>
   );
@@ -1165,10 +1166,10 @@ function trinketShape(uid: string, id: string, x: number, y: number, lighting: s
   return <circle cx={x + 10} cy={y - 8} r="5" fill="#d9c2a3" />;
 }
 
-function hitBox(id: string, x: number, y: number, shelf: boolean) {
+function hitBox(id: string, x: number, y: number, shelf: boolean, surface?: string) {
   if (HANGING_TRINKET_IDS.has(id)) return { x: 18, y: 164, w: 354, h: 58 };
   if (WINDOW_TRINKET_IDS.has(id)) return { x: x - 28, y: y - 28, w: 56, h: 52 };
-  const cutout = realisticCutout(id);
+  const cutout = realisticCutout(id, surface);
   if (cutout) return { x: x - cutout.width / 2 - 4, y: y - cutout.height - 4, w: cutout.width + 8, h: cutout.height + 8 };
   const scale = shelf ? 1.45 : 1;
   return { x: x - 6, y: y - 34 * scale, w: 36 * scale, h: 38 * scale };
@@ -1211,7 +1212,7 @@ export const TrinketArt = memo(function TrinketArt({
         const shelf = isShelfTrinket(id);
         const hanging = HANGING_TRINKET_IDS.has(id);
         const windowed = WINDOW_TRINKET_IDS.has(id);
-        const box = hitBox(id, hanging || windowed ? pos.x : pos.x, hanging || windowed ? pos.y : pos.y, shelf);
+        const box = hitBox(id, pos.x, pos.y, shelf, pos.surface);
         const selected = selectedId === id;
         return (
           <g
@@ -1243,9 +1244,9 @@ export const TrinketArt = memo(function TrinketArt({
                 {(id === "crystal-snow-lantern" || id === "cobweb-lantern" || id === "twinkle-lights" || id === "mars-amber-lantern" || id === "stormglass-lantern" || id === "starlight-orbs" || id === "starlight-cauldron" || id === "wizard-lantern-staff" || id === "floating-candle-trio" || id === "glowing-potion-vials" || id === "neon-gold-glass-lantern" || id === "glowing-loot-chest" || id === "emerald-sovereign-amulet" || id === "flaming-gold-greatsword" || id === "luminous-spice-vial" || id === "eight-pointed-star-relic" || id === "gold-pocket-watch" || id === "goblin-brew-bomb") && (lightingMode(lighting) === "night" || lightingMode(lighting) === "golden") && (
                   <circle cx={pos.x} cy={pos.y - (realisticCutout(id)?.height ?? 40) * 0.62} r={lightingMode(lighting) === "night" ? 22 : 16} fill={`url(#${uid}-lamp-glow)`} opacity={lightingMode(lighting) === "night" ? 0.55 : 0.32} />
                 )}
-                <RealisticCutout id={id} x={pos.x} y={id === "cloaked-tea-reader" ? pos.y + 10 : pos.y} lighting={lighting} anchor="bottom" align="center" />
+                <RealisticCutout id={id} x={pos.x} y={id === "cloaked-tea-reader" ? pos.y + 10 : pos.y} lighting={lighting} anchor="bottom" align="center" surface={pos.surface} />
                 {reactId === id && (
-                  <text className="pet-react" x={pos.x + 18} y={pos.y - (realisticCutout(id)?.height ?? 40) - 4} textAnchor="middle" fontSize="11" fill="#f4e2b8" fontFamily="Georgia, serif">
+                  <text className="pet-react" x={pos.x + 18} y={pos.y - (realisticCutout(id, pos.surface)?.height ?? 40) - 4} textAnchor="middle" fontSize="11" fill="#f4e2b8" fontFamily="Georgia, serif">
                     {id === "sleeping-cat" ? "♡" : "zZz"}
                   </text>
                 )}
@@ -1706,14 +1707,14 @@ export function LightingWash({ uid, lighting }: { uid: string; lighting: string 
     return (
       <g pointerEvents="none">
         <polygon points="124,24 286,24 390,210 390,420 40,180" fill={`url(#${uid}-sunbeam)`} />
-        <rect width="390" height="640" fill="#e8a85c" opacity="0.12" />
+        <rect x={ROOM_MIN_X} y={ROOM_MIN_Y} width={ROOM_WIDTH} height={ROOM_HEIGHT} fill="#e8a85c" opacity="0.12" />
       </g>
     );
   }
   if (mode === "night") {
-    return <rect width="390" height="640" fill="#0b1020" opacity="0.42" pointerEvents="none" />;
+    return <rect x={ROOM_MIN_X} y={ROOM_MIN_Y} width={ROOM_WIDTH} height={ROOM_HEIGHT} fill="#0b1020" opacity="0.42" pointerEvents="none" />;
   }
-  return <rect width="390" height="640" fill="#fff8e6" opacity="0.05" pointerEvents="none" />;
+  return <rect x={ROOM_MIN_X} y={ROOM_MIN_Y} width={ROOM_WIDTH} height={ROOM_HEIGHT} fill="#fff8e6" opacity="0.05" pointerEvents="none" />;
 }
 
 export function DecorThumb({ kind, id }: { kind: "art" | "plant" | "lamp" | "window" | "trinket" | "rug"; id: string }) {

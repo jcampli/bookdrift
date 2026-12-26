@@ -65,6 +65,7 @@ export const RealisticCutout = memo(function RealisticCutout({
   anchor = "bottom",
   align = "center",
   shadow = true,
+  surface,
 }: {
   id: string;
   x: number;
@@ -73,8 +74,9 @@ export const RealisticCutout = memo(function RealisticCutout({
   anchor?: "bottom" | "center" | "top";
   align?: "left" | "center";
   shadow?: boolean;
+  surface?: string;
 }) {
-  const cutout = realisticCutout(id);
+  const cutout = realisticCutout(id, surface);
   if (!cutout) return null;
   const left = align === "center" ? x - cutout.width / 2 : x;
   const top = anchor === "bottom" ? y - cutout.height : anchor === "center" ? y - cutout.height / 2 : y;

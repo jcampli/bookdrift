@@ -8,6 +8,7 @@ import {
   RUG_DEFAULT,
   WINDOW_DEFAULT,
   clampWall,
+  separateFromWindow,
   defaultTrinketPos,
   frameDefault,
   frameSize,
@@ -24,6 +25,7 @@ import { TAB_COLORS, edgeFill, edgePattern } from "@/lib/flair";
 import { hashString, readableInk, spineWidth } from "@/lib/palette";
 import { lightingMode, shelfTone, wallColor } from "@/lib/room-types";
 import { candleGlowPoint, realisticCutout } from "@/lib/realistic";
+import { FLOOR_BOTTOM, ROOM_HEIGHT, ROOM_MIN_X, ROOM_ORIGIN_X, ROOM_ORIGIN_Y, ROOM_WIDTH, toRoomLocal } from "@/lib/room-space";
 import { ledgeSlotWidth, ledgeSlotX, rowSlotWidth, rowSlotX, shelfBaseY, shelfGeometry } from "@/lib/shelf-geometry";
 import type { RoomView } from "@/lib/shelves";
 import { FairyCaseLights, FramedArt, LampArt, LightingWash, PlantArt, RoomDefs, RugArt, ShelfBoard, ShelfCase, TrinketArt, WindowArt } from "./room-art";
@@ -72,6 +74,11 @@ function svgPoint(svg: SVGSVGElement, clientX: number, clientY: number) {
   return { x: local.x, y: local.y };
 }
 
+function roomPoint(svg: SVGSVGElement, clientX: number, clientY: number) {
+  const point = svgPoint(svg, clientX, clientY);
+  return point ? toRoomLocal(point.x, point.y) : null;
+}
+
 function candleGlow(id: string, pos: DecorPos, shelf: boolean) {
   if (id === "candle" || id === "acorn-lamp") return candleGlowPoint(id, pos);
   if (!shelf) return { x: pos.x + 8.5, y: pos.y - 20 };
@@ -86,7 +93,7 @@ function clearDragStyle(node: SVGElement | HTMLElement | null) {
 
 function slotAtPoint(svg: SVGSVGElement | null, clientX: number, clientY: number): { shelfId: string; slotIndex: number } | null {
   if (!svg) return null;
-  const point = svgPoint(svg, clientX, clientY);
+  const point = roomPoint(svg, clientX, clientY);
   if (!point) return null;
   const slots = [...svg.querySelectorAll("[data-shelf][data-slot]")];
   for (const slot of slots) {
@@ -315,8 +322,8 @@ export const RoomScene = memo(function RoomScene({
       clearDragStyle(current.glow);
       return;
     }
-    const point = svgPoint(svg, clientX, clientY);
-    const start = svgPoint(svg, current.x, current.y);
+    const point = roomPoint(svg, clientX, clientY);
+    const start = roomPoint(svg, current.x, current.y);
     if (!point || !start) {
       clearDragStyle(current.el);
       clearDragStyle(current.glow);
@@ -354,7 +361,7 @@ export const RoomScene = memo(function RoomScene({
     <div ref={stageRef} className={`room-stage light-${mode}${moveMode ? " moving" : ""}`} style={{ background: wall }} data-scene-renders={renders.current}>
       <svg
         ref={svgRef}
-        viewBox="0 0 390 640"
+        viewBox={`0 0 ${ROOM_WIDTH} ${ROOM_HEIGHT}`}
         width="100%"
         height="100%"
         preserveAspectRatio="xMidYMid meet"
@@ -420,17 +427,18 @@ export const RoomScene = memo(function RoomScene({
           if (!moveMode || !interactive) return;
           if (Date.now() < suppressPlaceUntil.current) return;
           if (!selectedDecorId) return;
-          const point = svgRef.current ? svgPoint(svgRef.current, event.clientX, event.clientY) : null;
+          const point = svgRef.current ? roomPoint(svgRef.current, event.clientX, event.clientY) : null;
           if (!point) return;
           onMoveDecor?.(selectedDecorId, placeDecor(selectedDecorId, point.x, point.y, room, stacks, point));
           onSelectDecor?.(null);
         }}
       >
         <RoomDefs uid={uid} shelf={shelf} shelfStyle={room.shelfStyle} />
-        <rect width="390" height="640" fill={wall} />
-        <rect width="390" height="640" fill={`url(#${uid}-plaster)`} opacity={room.wall === "ink" ? 0.22 : 0.5} />
-        <rect width="390" height="640" fill={wall} opacity={room.wall === "ink" ? 0.62 : 0.34} />
-        <rect width="390" height="640" fill={`url(#${uid}-wall-wash)`} />
+        <rect width={ROOM_WIDTH} height={ROOM_HEIGHT} fill={wall} />
+        <rect width={ROOM_WIDTH} height={ROOM_HEIGHT} fill={`url(#${uid}-plaster)`} opacity={room.wall === "ink" ? 0.22 : 0.5} />
+        <rect width={ROOM_WIDTH} height={ROOM_HEIGHT} fill={wall} opacity={room.wall === "ink" ? 0.62 : 0.34} />
+        <rect width={ROOM_WIDTH} height={ROOM_HEIGHT} fill={`url(#${uid}-wall-wash)`} />
+        <g transform={`translate(${ROOM_ORIGIN_X} ${ROOM_ORIGIN_Y})`}>
         {room.windowView !== "none" && (
           <g
             data-layer="wall"
@@ -458,7 +466,7 @@ export const RoomScene = memo(function RoomScene({
         {gallery.map((frame) => {
           const size = frameSize(frame.art, Boolean(frame.photo) || frame.art === "photo");
           const saved = resolvePos(layout, frame.id, frame.id === "art" ? ART_DEFAULT : frameDefault(frame.id), shape);
-          const artPos = clampWall(saved.x, saved.y, size);
+          const artPos = separateFromWindow(saved, size, room.windowView !== "none" ? windowPos : null);
           return (
             <g
               key={frame.id}
@@ -681,11 +689,11 @@ export const RoomScene = memo(function RoomScene({
           </g>
         ))}
 
-        <rect x="0" y="548" width="390" height="92" fill={`url(#${uid}-floor)`} />
-        <rect x="0" y="548" width="390" height="92" fill={room.wall === "ink" ? "rgba(12,16,22,0.28)" : "rgba(80,48,20,0.08)"} />
-        <rect x="0" y="544" width="390" height="12" fill={room.shelfStyle === "steel" ? "#2a2420" : `url(#${uid}-woodtex)`} />
-        <rect x="0" y="544" width="390" height="3" fill="rgba(255,236,200,0.28)" />
-        <rect x="0" y="553" width="390" height="4" fill="rgba(28,16,8,0.32)" />
+        <rect x={ROOM_MIN_X} y="548" width={ROOM_WIDTH} height={FLOOR_BOTTOM - 548} fill={`url(#${uid}-floor)`} />
+        <rect x={ROOM_MIN_X} y="548" width={ROOM_WIDTH} height={FLOOR_BOTTOM - 548} fill={room.wall === "ink" ? "rgba(12,16,22,0.28)" : "rgba(80,48,20,0.08)"} />
+        <rect x={ROOM_MIN_X} y="544" width={ROOM_WIDTH} height="12" fill={room.shelfStyle === "steel" ? "#2a2420" : `url(#${uid}-woodtex)`} />
+        <rect x={ROOM_MIN_X} y="544" width={ROOM_WIDTH} height="3" fill="rgba(255,236,200,0.28)" />
+        <rect x={ROOM_MIN_X} y="553" width={ROOM_WIDTH} height="4" fill="rgba(28,16,8,0.32)" />
         <ellipse cx="195" cy="556" rx="186" ry="12" fill="rgba(20,12,8,0.34)" />
         {room.rug !== "none" && (
           <g data-decor="rug" data-decor-x={rugPos.x} data-decor-y={rugPos.y} onPointerDown={(event) => beginDecor("rug", event)} style={{ cursor: moveMode ? "grab" : undefined }}>
@@ -747,13 +755,14 @@ export const RoomScene = memo(function RoomScene({
         )}
         {moveMode && (
           <g pointerEvents="none" opacity="0.7">
-            <rect x="8" y="12" width="374" height="140" rx="8" fill="none" stroke="#f4e2b8" strokeDasharray="5 4" opacity="0.55" />
+            <rect x={ROOM_MIN_X + 8} y="12" width={ROOM_WIDTH - 16} height="140" rx="8" fill="none" stroke="#f4e2b8" strokeDasharray="5 4" opacity="0.55" />
             {[geom.top, geom.row0, geom.row1, geom.ledge].map((y) => (
               <line key={y} x1="20" y1={y} x2="370" y2={y} stroke="#f6e2b0" strokeDasharray="4 4" strokeWidth="1.2" />
             ))}
-            <rect x="12" y="556" width="366" height="72" rx="8" fill="rgba(244,226,184,0.08)" stroke="#f4e2b8" strokeDasharray="5 4" />
+            <rect x={ROOM_MIN_X + 12} y="556" width={ROOM_WIDTH - 24} height={FLOOR_BOTTOM - 568} rx="8" fill="rgba(244,226,184,0.08)" stroke="#f4e2b8" strokeDasharray="5 4" />
           </g>
         )}
+        </g>
       </svg>
       <div ref={ghostRef} className="drag-ghost" style={{ opacity: 0, transform: "translate3d(-999px, -999px, 0)" }} />
     </div>

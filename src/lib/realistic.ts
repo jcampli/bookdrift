@@ -156,8 +156,24 @@ export function woodTexture(style: string): string | null {
   return WOOD_TEXTURES[style] ?? null;
 }
 
-export function realisticCutout(id: string): RealisticCutout | null {
-  return CUTOUTS[id] ?? null;
+/** Floor pets are drawn at living-room scale; shelf versions stay figurine-sized. */
+const FLOOR_PETS: Record<string, { width: number; height: number }> = {
+  dog: { width: 74, height: 122 },
+  corgi: { width: 70, height: 98 },
+  cat: { width: 54, height: 90 },
+  "sleeping-dog": { width: 176, height: 108 },
+  "sleeping-cat": { width: 118, height: 76 },
+};
+
+export function isRoomPet(id: string): boolean {
+  return id in FLOOR_PETS;
+}
+
+export function realisticCutout(id: string, surface?: string): RealisticCutout | null {
+  const cutout = CUTOUTS[id];
+  if (!cutout) return null;
+  const floor = surface === "floor" ? FLOOR_PETS[id] : undefined;
+  return floor ? { ...cutout, width: floor.width, height: floor.height } : cutout;
 }
 
 export function contactShadow(lighting: string): string {

@@ -145,7 +145,7 @@ export function FirstRoomOnboarding({
             <h1 className="serif">Build your first room.</h1>
             <p className="muted">Tap a choice and the preview updates immediately.</p>
             <div className="onboard-preview room-preview">
-              <RoomScene room={room} books={[]} interactive={false} />
+              <RoomScene room={room} books={[]} interactive={false} zoomable={false} />
             </div>
             <p className="onboard-label">Bookshelf</p>
             <div className="chip-row onboard-pills">

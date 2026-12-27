@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as ReactPointerEvent } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as ReactPointerEvent } from "react";
 import type { BookView } from "@/lib/library";
 import {
   ART_DEFAULT,
@@ -21,7 +21,7 @@ import {
   type DecorPos,
   type StackPad,
 } from "@/lib/decor-layout";
-import { BookStack, EdgesBook, FaceBook, SpineBook, stackTop } from "./shelf-books";
+import { BookStack, EdgesBook, FaceBook, SpineBook, shelfSlotFootprint, stackTop } from "./shelf-books";
 import { lightingMode, shelfTone, wallColor } from "@/lib/room-types";
 import { candleGlowPoint, realisticCutout } from "@/lib/realistic";
 import { FLOOR_BOTTOM, ROOM_HEIGHT, ROOM_MIN_X, ROOM_ORIGIN_X, ROOM_ORIGIN_Y, ROOM_WIDTH, toRoomLocal } from "@/lib/room-space";
@@ -42,6 +42,7 @@ type Props = {
   onDropSlot?: (shelfId: string, slotIndex: number) => void;
   onBookTap?: (book: BookView) => void;
   ereaderCover?: string;
+  zoomable?: boolean;
 };
 
 function displayOf(book: BookView): "spine" | "face" | "edges" {
@@ -51,8 +52,58 @@ function displayOf(book: BookView): "spine" | "face" | "edges" {
 
 function spineLean(book: BookView, gapLeft: boolean, gapRight: boolean): number {
   const hash = book.itemId.charCodeAt(0) + book.itemId.charCodeAt(book.itemId.length - 1);
-  const swing = gapLeft || gapRight ? 2.1 : 0.7;
-  return ((hash % 5) - 2) * swing * 0.55;
+  if (gapRight && !gapLeft && hash % 3 === 0) return -3.6;
+  if (gapLeft && gapRight && hash % 4 === 0) return hash % 2 === 0 ? 2.4 : -2.2;
+  const swing = gapLeft || gapRight ? 1.4 : 0.45;
+  return ((hash % 5) - 2) * swing * 0.4;
+}
+
+type PackedSlot = { slot: number; x: number; w: number };
+
+function packShelfSlots(
+  slotCount: number,
+  left: number,
+  right: number,
+  slotWidth: number,
+  ledge: boolean,
+  bookAt: (slot: number) => BookView | undefined,
+): PackedSlot[] {
+  const books = Array.from({ length: slotCount }, (_, slot) => bookAt(slot));
+  const raw = books.map((book) => shelfSlotFootprint(book, slotWidth, ledge));
+  const occupied = raw.reduce((sum, width) => sum + width, 0);
+  const gaps = Math.max(0, books.filter(Boolean).length - 1) * 0.4;
+  const emptyCount = books.filter((book) => !book).length;
+  const span = Math.max(slotWidth, right - left);
+  const scale = occupied + gaps > span && occupied > 0 ? Math.max(0.74, (span - gaps) / occupied) : 1;
+  const used = occupied * scale + gaps;
+  const emptyW = emptyCount ? Math.max(16, (span - used) / emptyCount) : 0;
+  let cursor = left;
+  return books.map((book, slot) => {
+    const w = book ? Math.max(12, raw[slot] * scale) : emptyW;
+    const x = cursor;
+    cursor += w + (book ? 0.4 : 0);
+    return { slot, x, w };
+  });
+}
+
+function clampView(zoom: number, x: number, y: number) {
+  const nextZoom = Math.min(2.6, Math.max(1, zoom));
+  const w = ROOM_WIDTH / nextZoom;
+  const h = ROOM_HEIGHT / nextZoom;
+  return {
+    zoom: nextZoom,
+    x: Math.min(ROOM_WIDTH - w, Math.max(0, x)),
+    y: Math.min(ROOM_HEIGHT - h, Math.max(0, y)),
+  };
+}
+
+function shelfFocusView() {
+  const zoom = 2;
+  const w = ROOM_WIDTH / zoom;
+  const h = ROOM_HEIGHT / zoom;
+  const cx = ROOM_ORIGIN_X + 162;
+  const cy = ROOM_ORIGIN_Y + 348;
+  return clampView(zoom, cx - w / 2, cy - h / 2);
 }
 
 function svgPoint(svg: SVGSVGElement, clientX: number, clientY: number) {
@@ -118,14 +169,19 @@ function stackPads(room: RoomView, placed: BookView[], layout: DecorLayout, shap
     if (rowIndex >= 0) {
       const base = shelfBaseY(shape, "row", rowIndex);
       const width = rowSlotWidth(shape, rowIndex);
-      const x = rowSlotX(shape, rowIndex, slot) + width / 2;
+      const row = rows[rowIndex];
+      const packed = packShelfSlots(row.slotCount, rowSlotX(shape, rowIndex, 0), rowSlotX(shape, rowIndex, row.slotCount - 1) + width, width, false, (index) => placed.find((item) => item.placement?.shelfId === row.id && item.placement.slotIndex === index));
+      const spot = packed[slot] ?? { x: rowSlotX(shape, rowIndex, slot), w: width };
+      const x = spot.x + spot.w / 2;
       const top = stackTop(base, layers);
-      pads.push({ x, y: base, w: width, top, bottom: base });
+      pads.push({ x, y: base, w: spot.w, top, bottom: base });
     } else if (ledge) {
       const width = ledgeSlotWidth(shape);
-      const x = ledgeSlotX(shape, slot) + width / 2;
+      const packed = packShelfSlots(ledge.slotCount, ledgeSlotX(shape, 0), ledgeSlotX(shape, ledge.slotCount - 1) + width, width, true, (index) => placed.find((item) => item.placement?.shelfId === ledge.id && item.placement.slotIndex === index));
+      const spot = packed[slot] ?? { x: ledgeSlotX(shape, slot), w: width };
+      const x = spot.x + spot.w / 2;
       const top = stackTop(shelfGeometry(shape).ledge, layers);
-      pads.push({ x, y: shelfGeometry(shape).ledge, w: width, top, bottom: shelfGeometry(shape).ledge });
+      pads.push({ x, y: shelfGeometry(shape).ledge, w: spot.w, top, bottom: shelfGeometry(shape).ledge });
     }
   }
   return pads;
@@ -144,6 +200,7 @@ export const RoomScene = memo(function RoomScene({
   onDropSlot,
   onBookTap,
   ereaderCover,
+  zoomable = true,
 }: Props) {
   const wall = wallColor(room.wall);
   const shelf = shelfTone(room.shelfStyle);
@@ -189,6 +246,38 @@ export const RoomScene = memo(function RoomScene({
   const releaseDrag = useRef<{ el: SVGGElement; glow: SVGElement | null } | null>(null);
   const renders = useRef(0);
   renders.current += 1;
+  const [view, setView] = useState({ zoom: 1, x: 0, y: 0 });
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ dist: number; zoom: number; x: number; y: number; midX: number; midY: number } | null>(null);
+  const pan = useRef<{ x: number; y: number; viewX: number; viewY: number; moved: boolean } | null>(null);
+  const lastTap = useRef(0);
+  const pinchUntil = useRef(0);
+  const zoomAnim = useRef(0);
+  const zoomed = view.zoom > 1.02;
+
+  const animateView = useCallback((target: { zoom: number; x: number; y: number }) => {
+    if (zoomAnim.current) cancelAnimationFrame(zoomAnim.current);
+    const from = viewRef.current;
+    const started = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - started) / 280);
+      const ease = 1 - (1 - t) ** 3;
+      setView(clampView(
+        from.zoom + (target.zoom - from.zoom) * ease,
+        from.x + (target.x - from.x) * ease,
+        from.y + (target.y - from.y) * ease,
+      ));
+      if (t < 1) zoomAnim.current = requestAnimationFrame(tick);
+      else zoomAnim.current = 0;
+    };
+    zoomAnim.current = requestAnimationFrame(tick);
+  }, []);
+
+  useEffect(() => () => {
+    if (zoomAnim.current) cancelAnimationFrame(zoomAnim.current);
+  }, []);
   const selectDraggedBook = useCallback((book: BookView) => {
     live.current.onSelectBook?.(book);
   }, []);
@@ -349,21 +438,127 @@ export const RoomScene = memo(function RoomScene({
   });
 
   return (
-    <div ref={stageRef} className={`room-stage light-${mode}${moveMode ? " moving" : ""}`} style={{ background: wall }} data-scene-renders={renders.current}>
+    <div className="room-scene">
+      {zoomable && (
+        <div className={`shelf-zoom light-${mode}`} onPointerDown={(event) => event.stopPropagation()}>
+          <button
+            type="button"
+            className="shelf-zoom-btn"
+            aria-label={zoomed ? "Zoom out to the full room" : "Zoom in on the bookshelf"}
+            onClick={() => animateView(zoomed ? { zoom: 1, x: 0, y: 0 } : shelfFocusView())}
+          >
+            <span aria-hidden="true">{zoomed ? "−" : "⌕"}</span>
+            <span>{zoomed ? "1x" : "Focus shelf"}</span>
+          </button>
+          {zoomed && (
+            <button type="button" className="shelf-zoom-btn" aria-label="Reset shelf zoom" onClick={() => animateView({ zoom: 1, x: 0, y: 0 })}>
+              Reset
+            </button>
+          )}
+        </div>
+      )}
+    <div ref={stageRef} className={`room-stage light-${mode}${moveMode ? " moving" : ""}${zoomed ? " zoomed" : ""}`} style={{ background: wall }} data-scene-renders={renders.current} data-shelf-zoom={view.zoom.toFixed(2)}>
       <svg
         ref={svgRef}
-        viewBox={`0 0 ${ROOM_WIDTH} ${ROOM_HEIGHT}`}
+        viewBox={`${view.x} ${view.y} ${ROOM_WIDTH / view.zoom} ${ROOM_HEIGHT / view.zoom}`}
         width="100%"
         height="100%"
         preserveAspectRatio="xMidYMid meet"
         role="img"
         aria-label={`${room.name} bookshelf`}
+        onPointerDown={(event) => {
+          if (!zoomable) return;
+          pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+          if (pointers.current.size === 2) {
+            const [a, b] = [...pointers.current.values()];
+            pinch.current = {
+              dist: Math.hypot(a.x - b.x, a.y - b.y),
+              zoom: viewRef.current.zoom,
+              x: viewRef.current.x,
+              y: viewRef.current.y,
+              midX: (a.x + b.x) / 2,
+              midY: (a.y + b.y) / 2,
+            };
+            pinchUntil.current = Date.now() + 450;
+            pan.current = null;
+            drag.current = null;
+            return;
+          }
+          if (viewRef.current.zoom > 1.02 && !moveMode) {
+            pan.current = { x: event.clientX, y: event.clientY, viewX: viewRef.current.x, viewY: viewRef.current.y, moved: false };
+          }
+        }}
         onPointerMove={(event) => {
+          if (pointers.current.has(event.pointerId)) pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+          if (pinch.current && pointers.current.size >= 2 && svgRef.current) {
+            const [a, b] = [...pointers.current.values()];
+            const dist = Math.hypot(a.x - b.x, a.y - b.y);
+            const nextZoom = Math.min(2.6, Math.max(1, pinch.current.zoom * (dist / Math.max(24, pinch.current.dist))));
+            const svg = svgRef.current;
+            const rect = svg.getBoundingClientRect();
+            const midX = (a.x + b.x) / 2;
+            const midY = (a.y + b.y) / 2;
+            const startW = ROOM_WIDTH / pinch.current.zoom;
+            const startH = ROOM_HEIGHT / pinch.current.zoom;
+            const focusX = pinch.current.x + ((pinch.current.midX - rect.left) / Math.max(1, rect.width)) * startW;
+            const focusY = pinch.current.y + ((pinch.current.midY - rect.top) / Math.max(1, rect.height)) * startH;
+            const nextW = ROOM_WIDTH / nextZoom;
+            const nextH = ROOM_HEIGHT / nextZoom;
+            setView(clampView(
+              nextZoom,
+              focusX - ((midX - rect.left) / Math.max(1, rect.width)) * nextW,
+              focusY - ((midY - rect.top) / Math.max(1, rect.height)) * nextH,
+            ));
+            return;
+          }
+          if (pan.current && viewRef.current.zoom > 1.02 && !moveMode && svgRef.current) {
+            const dist = Math.hypot(event.clientX - pan.current.x, event.clientY - pan.current.y);
+            if (dist > 7) pan.current.moved = true;
+            if (pan.current.moved) {
+              const ctm = svgRef.current.getScreenCTM();
+              const scale = ctm?.a || 1;
+              setView(clampView(
+                viewRef.current.zoom,
+                pan.current.viewX - (event.clientX - pan.current.x) / scale,
+                pan.current.viewY - (event.clientY - pan.current.y) / scale,
+              ));
+              if (drag.current) drag.current.moved = true;
+              return;
+            }
+          }
           if (!decorDrag.current && !drag.current) return;
           pendingMove.current = { x: event.clientX, y: event.clientY };
           if (!rafId.current) rafId.current = requestAnimationFrame(flushMove);
         }}
         onPointerUp={(event) => {
+          pointers.current.delete(event.pointerId);
+          if (pointers.current.size < 2) {
+            if (pinch.current) pinchUntil.current = Date.now() + 450;
+            pinch.current = null;
+          }
+          const panned = Boolean(pan.current?.moved);
+          pan.current = null;
+          if (Date.now() < pinchUntil.current) {
+            drag.current = null;
+            suppressPlaceUntil.current = Date.now() + 160;
+            return;
+          }
+          if (panned && !moveMode) {
+            drag.current = null;
+            suppressPlaceUntil.current = Date.now() + 120;
+            return;
+          }
+          if (zoomable && !moveMode && !panned) {
+            const now = Date.now();
+            if (now - lastTap.current < 280) {
+              lastTap.current = 0;
+              drag.current = null;
+              suppressPlaceUntil.current = Date.now() + 160;
+              animateView(viewRef.current.zoom > 1.05 ? { zoom: 1, x: 0, y: 0 } : shelfFocusView());
+              return;
+            }
+            lastTap.current = now;
+          }
           if (decorDrag.current) {
             if (pendingMove.current) paintDecorDrag(pendingMove.current.x, pendingMove.current.y);
             endDecor(event.clientX, event.clientY);
@@ -399,7 +594,10 @@ export const RoomScene = memo(function RoomScene({
             if (book) onBookTap?.(book);
           }
         }}
-        onPointerCancel={() => {
+        onPointerCancel={(event) => {
+          pointers.current.delete(event.pointerId);
+          pinch.current = null;
+          pan.current = null;
           if (decorDrag.current) {
             clearDragStyle(decorDrag.current.el);
             clearDragStyle(decorDrag.current.glow);
@@ -495,12 +693,12 @@ export const RoomScene = memo(function RoomScene({
         {rows.map((row, rowIndex) => {
           const base = shelfBaseY(shape, row.kind, rowIndex);
           const slotW = rowSlotWidth(shape, rowIndex);
+          const packed = packShelfSlots(row.slotCount, rowSlotX(shape, rowIndex, 0), rowSlotX(shape, rowIndex, row.slotCount - 1) + slotW, slotW, false, (slot) => bookAt(row.id, slot));
           return (
             <g key={row.id}>
               <ShelfBoard uid={uid} y={base} shelf={shelf} shelfStyle={room.shelfStyle} shelfShape={shape} />
-              {Array.from({ length: row.slotCount }).map((_, slot) => {
+              {packed.map(({ slot, x, w }) => {
                 const book = bookAt(row.id, slot);
-                const x = rowSlotX(shape, rowIndex, slot);
                 const lean = book ? spineLean(book, !bookAt(row.id, slot - 1), !bookAt(row.id, slot + 1)) : 0;
                 return (
                   <g
@@ -515,14 +713,14 @@ export const RoomScene = memo(function RoomScene({
                     onClick={() => activate(book, row.id, slot)}
                     style={{ cursor: "pointer" }}
                   >
-                    <rect x={x} y={base - 98} width={slotW} height={98} fill="transparent" />
+                    <rect x={x} y={base - 98} width={w} height={98} fill="transparent" />
                     {book?.placement?.stacked ? (
                       <BookStack
                         uid={uid}
                         book={book}
                         companions={(book.placement.stackIds ?? []).map((id) => byId.get(id)).filter((item): item is BookView => Boolean(item))}
                         x={x}
-                        slotWidth={slotW}
+                        slotWidth={w}
                         base={base}
                         selected={selectedId === book.itemId}
                         activeId={selectedId}
@@ -539,7 +737,7 @@ export const RoomScene = memo(function RoomScene({
                         uid={uid}
                         book={book}
                         x={x}
-                        slotWidth={slotW}
+                        slotWidth={w}
                         base={base}
                         selected={selectedId === book.itemId}
                         activeId={selectedId}
@@ -557,7 +755,7 @@ export const RoomScene = memo(function RoomScene({
                         book={book}
                         x={x}
                         y={base - 92}
-                        width={Math.min(slotW - 2, 38)}
+                        width={Math.min(w - 2, 38)}
                         height={90}
                         selected={selectedId === book.itemId}
                         activeId={selectedId}
@@ -574,7 +772,7 @@ export const RoomScene = memo(function RoomScene({
                         uid={uid}
                         book={book}
                         x={x}
-                        slotWidth={slotW}
+                        slotWidth={w}
                         base={base}
                         lean={lean}
                         selected={selectedId === book.itemId}
@@ -589,7 +787,7 @@ export const RoomScene = memo(function RoomScene({
                       />
                     ) : null}
                     {moveMode && book && (
-                      <rect x={x} y={base - 98} width={slotW} height={98} fill="none" stroke={selectedId === book.itemId ? "#c47a3a" : "rgba(140,74,50,0.4)"} strokeDasharray="3 2" pointerEvents="none" />
+                      <rect x={x} y={base - 98} width={w} height={98} fill="none" stroke={selectedId === book.itemId ? "#c47a3a" : "rgba(140,74,50,0.4)"} strokeDasharray="3 2" pointerEvents="none" />
                     )}
                   </g>
                 );
@@ -598,14 +796,16 @@ export const RoomScene = memo(function RoomScene({
           );
         })}
 
-        {room.shelves.filter((item) => item.kind === "ledge").map((ledge) => (
+        {room.shelves.filter((item) => item.kind === "ledge").map((ledge) => {
+          const faceW0 = ledgeSlotWidth(shape);
+          const packed = packShelfSlots(ledge.slotCount, ledgeSlotX(shape, 0), ledgeSlotX(shape, ledge.slotCount - 1) + faceW0, faceW0, true, (slot) => bookAt(ledge.id, slot));
+          return (
           <g key={ledge.id}>
             <ShelfBoard uid={uid} y={geom.ledge} shelf={shelf} shelfStyle={room.shelfStyle} shelfShape={shape} />
-            {Array.from({ length: ledge.slotCount }).map((_, slot) => {
+            {packed.map(({ slot, x, w }) => {
               const book = bookAt(ledge.id, slot);
-              const x = ledgeSlotX(shape, slot);
               const y = geom.ledge - 104;
-              const faceW = ledgeSlotWidth(shape);
+              const faceW = w;
               const lean = book ? spineLean(book, !bookAt(ledge.id, slot - 1), !bookAt(ledge.id, slot + 1)) : 0;
               return (
                 <g
@@ -700,7 +900,8 @@ export const RoomScene = memo(function RoomScene({
               );
             })}
           </g>
-        ))}
+          );
+        })}
 
         <rect x={ROOM_MIN_X} y="548" width={ROOM_WIDTH} height={FLOOR_BOTTOM - 548} fill={`url(#${uid}-floor)`} />
         <rect x={ROOM_MIN_X} y="548" width={ROOM_WIDTH} height={FLOOR_BOTTOM - 548} fill={`url(#${uid}-planks)`} opacity="0.78" />
@@ -712,7 +913,7 @@ export const RoomScene = memo(function RoomScene({
         <rect x={ROOM_MIN_X} y="544" width={ROOM_WIDTH} height="3" fill="rgba(255,236,200,0.32)" />
         <rect x={ROOM_MIN_X} y="554" width={ROOM_WIDTH} height="6" fill="rgba(28,16,8,0.38)" />
         <ellipse cx="195" cy="558" rx="196" ry="16" fill="rgba(16,10,6,0.42)" />
-        {room.rug !== "none" && <ellipse cx={rugPos.x} cy={rugPos.y + 8} rx="150" ry="28" fill="rgba(20,12,8,0.22)" />}
+        {room.rug !== "none" && <ellipse cx={rugPos.x} cy={rugPos.y + 10} rx="138" ry="16" fill="rgba(28,16,8,0.12)" />}
         {room.lamp !== "fairy" && room.lamp !== "none" && <ellipse cx={lampPos.x} cy={lampPos.y + 2} rx="28" ry="7" fill="rgba(20,12,8,0.28)" />}
         {room.plants !== "none" && !plantElevated && <ellipse cx={plantPos.x} cy={plantPos.y + 2} rx="26" ry="7" fill="rgba(20,12,8,0.26)" />}
         {room.rug !== "none" && (
@@ -792,6 +993,7 @@ export const RoomScene = memo(function RoomScene({
         </g>
       </svg>
       <div ref={ghostRef} className="drag-ghost" style={{ opacity: 0, transform: "translate3d(-999px, -999px, 0)" }} />
+    </div>
     </div>
   );
 });

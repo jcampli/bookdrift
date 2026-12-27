@@ -1,7 +1,7 @@
 "use client";
 
 import { memo } from "react";
-import { contactShadow, realisticCutout } from "@/lib/realistic";
+import { contactShadow, isRoomPet, realisticCutout } from "@/lib/realistic";
 
 export const RealisticImg = memo(function RealisticImg({
   src,
@@ -11,6 +11,7 @@ export const RealisticImg = memo(function RealisticImg({
   height,
   lighting,
   shadow = true,
+  soft = false,
 }: {
   src: string;
   x: number;
@@ -19,17 +20,31 @@ export const RealisticImg = memo(function RealisticImg({
   height: number;
   lighting: string;
   shadow?: boolean;
+  soft?: boolean;
 }) {
   return (
     <g>
       {shadow && (
-        <ellipse
-          cx={x + width / 2}
-          cy={y + height - 1}
-          rx={Math.max(8, width * 0.4)}
-          ry={Math.max(2.6, Math.min(7, height * 0.06))}
-          fill={contactShadow(lighting)}
-        />
+        <>
+          <ellipse
+            cx={x + width / 2}
+            cy={y + height - (soft ? 1.4 : 1)}
+            rx={Math.max(soft ? 10 : 8, width * (soft ? 0.36 : 0.4))}
+            ry={Math.max(soft ? 1.8 : 2.6, Math.min(soft ? 4.2 : 7, height * (soft ? 0.035 : 0.06)))}
+            fill={contactShadow(lighting)}
+            opacity={soft ? 0.55 : 1}
+          />
+          {soft && (
+            <ellipse
+              cx={x + width / 2}
+              cy={y + height - 0.6}
+              rx={Math.max(8, width * 0.24)}
+              ry={Math.max(1.2, Math.min(2.4, height * 0.022))}
+              fill={contactShadow(lighting)}
+              opacity={0.38}
+            />
+          )}
+        </>
       )}
       <foreignObject x={x} y={y} width={width} height={height} pointerEvents="none">
         <div
@@ -89,6 +104,7 @@ export const RealisticCutout = memo(function RealisticCutout({
       height={cutout.height}
       lighting={lighting}
       shadow={shadow}
+      soft={isRoomPet(id)}
     />
   );
 });

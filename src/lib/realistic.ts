@@ -24,7 +24,7 @@ const CUTOUTS: Record<string, RealisticCutout> = {
   bookends: { src: `${REALISTIC_BASE}/trinket-bookends.webp`, width: 50, height: 40 },
   "first-spine": { src: `${REALISTIC_BASE}/trinket-bookends.webp`, width: 44, height: 36 },
   stack: { src: `${REALISTIC_BASE}/trinket-stack.webp`, width: 48, height: 34 },
-  cat: { src: `${REALISTIC_BASE}/trinket-cat.webp`, width: 26, height: 44 },
+  cat: { src: `${REALISTIC_BASE}/trinket-cat.webp`, width: 46, height: 35 },
   hourglass: { src: `${REALISTIC_BASE}/trinket-hourglass.webp`, width: 22, height: 40 },
   clock: { src: `${REALISTIC_BASE}/trinket-clock.webp`, width: 26, height: 40 },
   "ereader-stand": { src: `${REALISTIC_BASE}/ereader-stand.webp`, width: 64, height: 88 },
@@ -66,10 +66,10 @@ const CUTOUTS: Record<string, RealisticCutout> = {
   starry: { src: `${REALISTIC_BASE}/art-starry.webp`, width: 80, height: 98 },
   library: { src: `${REALISTIC_BASE}/art-library.webp`, width: 74, height: 100 },
   moon: { src: `${REALISTIC_BASE}/art-moon.webp`, width: 70, height: 100 },
-  dog: { src: `${REALISTIC_BASE}/trinket-dog.webp`, width: 28, height: 46 },
-  corgi: { src: `${REALISTIC_BASE}/trinket-corgi.webp`, width: 30, height: 42 },
-  "sleeping-dog": { src: `${REALISTIC_BASE}/pet-sleeping-dog.webp`, width: 78, height: 48 },
-  "sleeping-cat": { src: `${REALISTIC_BASE}/pet-sleeping-cat.webp`, width: 72, height: 46 },
+  dog: { src: `${REALISTIC_BASE}/trinket-dog.webp`, width: 50, height: 38 },
+  corgi: { src: `${REALISTIC_BASE}/trinket-corgi.webp`, width: 28, height: 38 },
+  "sleeping-dog": { src: `${REALISTIC_BASE}/pet-sleeping-dog.webp`, width: 84, height: 50 },
+  "sleeping-cat": { src: `${REALISTIC_BASE}/pet-sleeping-cat.webp`, width: 78, height: 50 },
   "crimson-gold-rug": { src: `${REALISTIC_BASE}/rug-crimson-gold.webp`, width: 356, height: 140 },
   "midnight-star-rug": { src: `${REALISTIC_BASE}/rug-midnight-star.webp`, width: 356, height: 148 },
   "obsidian-gold-rug": { src: `${REALISTIC_BASE}/rug-obsidian-gold.webp`, width: 356, height: 140 },
@@ -159,12 +159,21 @@ export function woodTexture(style: string): string | null {
 
 /** Floor pets are drawn at living-room scale; shelf versions stay figurine-sized. */
 const FLOOR_PETS: Record<string, { width: number; height: number }> = {
-  dog: { width: 74, height: 122 },
-  corgi: { width: 70, height: 98 },
-  cat: { width: 54, height: 90 },
-  "sleeping-dog": { width: 176, height: 108 },
-  "sleeping-cat": { width: 118, height: 76 },
+  dog: { width: 128, height: 97 },
+  corgi: { width: 74, height: 100 },
+  cat: { width: 94, height: 71 },
+  "sleeping-dog": { width: 188, height: 112 },
+  "sleeping-cat": { width: 130, height: 83 },
 };
+
+export const BOOK_PHOTOS = {
+  leather: `${REALISTIC_BASE}/book-leather.webp`,
+  linen: `${REALISTIC_BASE}/book-linen.webp`,
+  paper: `${REALISTIC_BASE}/book-paper-edges.webp`,
+  floral: `${REALISTIC_BASE}/sprayed-floral.webp`,
+  celestial: `${REALISTIC_BASE}/sprayed-celestial.webp`,
+  gilded: `${REALISTIC_BASE}/sprayed-gilded.webp`,
+} as const;
 
 export function isRoomPet(id: string): boolean {
   return id in FLOOR_PETS;
@@ -178,9 +187,9 @@ export function realisticCutout(id: string, surface?: string): RealisticCutout |
 }
 
 export function contactShadow(lighting: string): string {
-  if (lighting === "night" || lighting === "evening") return "rgba(0,0,0,0.62)";
-  if (lighting === "golden") return "rgba(70,32,10,0.5)";
-  return "rgba(28,16,8,0.44)";
+  if (lighting === "night" || lighting === "evening") return "rgba(0,0,0,0.42)";
+  if (lighting === "golden") return "rgba(70,32,10,0.34)";
+  return "rgba(28,16,8,0.28)";
 }
 
 export function lampGlowPoint(kind: string, pos: { x: number; y: number }): { x: number; y: number } {

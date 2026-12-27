@@ -148,11 +148,28 @@ export function RoomDefs({ uid, shelf, shelfStyle = "oak" }: { uid: string; shel
         <stop offset="1" stopColor="#ffffff" stopOpacity="0.08" />
       </linearGradient>
       <linearGradient id={`${uid}-spine-curve`} x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0" stopColor="#ffffff" stopOpacity="0.34" />
-        <stop offset="0.18" stopColor="#ffffff" stopOpacity="0.08" />
-        <stop offset="0.55" stopColor="#000000" stopOpacity="0.04" />
-        <stop offset="0.86" stopColor="#000000" stopOpacity="0.22" />
-        <stop offset="1" stopColor="#000000" stopOpacity="0.38" />
+        <stop offset="0" stopColor="#1a100c" stopOpacity="0.42" />
+        <stop offset="0.08" stopColor="#fff4de" stopOpacity="0.28" />
+        <stop offset="0.22" stopColor="#fff8ea" stopOpacity="0.10" />
+        <stop offset="0.48" stopColor="#000000" stopOpacity="0.02" />
+        <stop offset="0.78" stopColor="#1a100c" stopOpacity="0.18" />
+        <stop offset="1" stopColor="#120c08" stopOpacity="0.46" />
+      </linearGradient>
+      <linearGradient id={`${uid}-spine-crown`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#fff6e4" stopOpacity="0.22" />
+        <stop offset="0.18" stopColor="#ffffff" stopOpacity="0" />
+        <stop offset="0.82" stopColor="#000000" stopOpacity="0" />
+        <stop offset="1" stopColor="#1a100c" stopOpacity="0.28" />
+      </linearGradient>
+      <linearGradient id={`${uid}-stack-curve`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#fff6e4" stopOpacity="0.26" />
+        <stop offset="0.35" stopColor="#ffffff" stopOpacity="0.04" />
+        <stop offset="1" stopColor="#1a100c" stopOpacity="0.34" />
+      </linearGradient>
+      <linearGradient id={`${uid}-page-block`} x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stopColor="#efe4cf" />
+        <stop offset="0.45" stopColor="#f6efe2" />
+        <stop offset="1" stopColor="#e5d6be" />
       </linearGradient>
       <linearGradient id={`${uid}-foil-sheen`} x1="0" y1="0" x2="1" y2="0">
         <stop offset="0" stopColor="#fff6d2" stopOpacity="0.0" />
@@ -169,6 +186,37 @@ export function RoomDefs({ uid, shelf, shelfStyle = "oak" }: { uid: string; shel
         <path d="M0 1 H4 M0 3 H4" stroke="rgba(255,255,255,0.10)" strokeWidth="0.6" />
         <path d="M1 0 V4 M3 0 V4" stroke="rgba(40,24,12,0.08)" strokeWidth="0.5" />
       </pattern>
+      <pattern id={`${uid}-cloth`} width="3" height="3" patternUnits="userSpaceOnUse">
+        <path d="M0 0.6 H3 M0 1.8 H3" stroke="rgba(255,248,236,0.16)" strokeWidth="0.45" />
+        <path d="M0.7 0 V3 M2.1 0 V3" stroke="rgba(28,16,10,0.14)" strokeWidth="0.4" />
+      </pattern>
+      <pattern id={`${uid}-linen`} width="5" height="5" patternUnits="userSpaceOnUse">
+        <path d="M0 1.2 H5 M0 3.4 H5" stroke="rgba(255,248,236,0.12)" strokeWidth="0.55" />
+        <path d="M1.4 0 V5 M3.6 0 V5" stroke="rgba(32,20,12,0.12)" strokeWidth="0.5" />
+      </pattern>
+      <pattern id={`${uid}-papergrain`} width="6" height="6" patternUnits="userSpaceOnUse">
+        <circle cx="1.2" cy="1.4" r="0.35" fill="rgba(40,24,12,0.10)" />
+        <circle cx="4.1" cy="3.2" r="0.28" fill="rgba(255,248,236,0.12)" />
+        <circle cx="2.6" cy="5.1" r="0.3" fill="rgba(40,24,12,0.08)" />
+      </pattern>
+      <pattern id={`${uid}-leather`} width="7" height="7" patternUnits="userSpaceOnUse">
+        <circle cx="1.5" cy="2" r="0.45" fill="rgba(20,10,6,0.16)" />
+        <circle cx="4.8" cy="4.6" r="0.4" fill="rgba(255,236,210,0.08)" />
+        <path d="M0 5.5 Q3.5 4.6 7 5.8" stroke="rgba(20,10,6,0.10)" strokeWidth="0.4" fill="none" />
+      </pattern>
+      <pattern id={`${uid}-pages`} width="1.7" height="8" patternUnits="userSpaceOnUse">
+        <path d="M0.35 0 V8" stroke="rgba(112,86,58,0.42)" strokeWidth="0.42" />
+        <path d="M1.05 0 V8" stroke="rgba(255,250,240,0.42)" strokeWidth="0.32" />
+      </pattern>
+      <pattern id={`${uid}-pages-across`} width="8" height="1.7" patternUnits="userSpaceOnUse">
+        <path d="M0 0.35 H8" stroke="rgba(112,86,58,0.38)" strokeWidth="0.4" />
+        <path d="M0 1.05 H8" stroke="rgba(255,250,240,0.38)" strokeWidth="0.3" />
+      </pattern>
+      <linearGradient id={`${uid}-board-edge`} x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stopColor="#1a100c" stopOpacity="0.38" />
+        <stop offset="0.45" stopColor="#fff4de" stopOpacity="0.10" />
+        <stop offset="1" stopColor="#120c08" stopOpacity="0.28" />
+      </linearGradient>
       {wood && (
         <>
           <pattern id={`${uid}-woodtex`} width="140" height="140" patternUnits="userSpaceOnUse">

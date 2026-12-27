@@ -113,21 +113,25 @@ export function LibraryPage() {
         <button className={view === "tbr" ? "on" : ""} onClick={() => setView("tbr")}>To read</button>
         <button className={view === "dnf" ? "on" : ""} onClick={() => setView("dnf")}>DNF</button>
       </div>
-      <div className="toolbar-row" style={{ marginTop: 12 }}>
-        <label className="muted" htmlFor="tbr-mood">Mood</label>
-        <select id="tbr-mood" className="filter-select" value={trope} onChange={(event) => setTrope(event.target.value)}>
-          <option value="">All moods</option>
-          {TROPES.map((item) => <option key={item} value={item}>{item}</option>)}
-        </select>
-        <label className="muted" htmlFor="tbr-format">Format</label>
-        <select id="tbr-format" className="filter-select" value={formatFilter} onChange={(event) => setFormatFilter(event.target.value)}>
-          <option value="">All formats</option>
-          <option value="kindle">Kindle / E-book</option>
-          <option value="hardcover">Hardcover</option>
-          <option value="paperback">Paperback</option>
-          <option value="audiobook">Audiobook</option>
-          <option value="special_edition">Special Edition</option>
-        </select>
+      <div className="filter-bar">
+        <label className="format-filter" htmlFor="tbr-mood">
+          <span>Mood</span>
+          <select id="tbr-mood" className="format-pill" value={trope} onChange={(event) => setTrope(event.target.value)}>
+            <option value="">All moods</option>
+            {TROPES.map((item) => <option key={item} value={item}>{item}</option>)}
+          </select>
+        </label>
+        <label className="format-filter" htmlFor="tbr-format">
+          <span>Format</span>
+          <select id="tbr-format" className="format-pill" value={formatFilter} onChange={(event) => setFormatFilter(event.target.value)}>
+            <option value="">All formats</option>
+            <option value="kindle">Kindle / E-book</option>
+            <option value="hardcover">Hardcover</option>
+            <option value="paperback">Paperback</option>
+            <option value="audiobook">Audiobook</option>
+            <option value="special_edition">Special Edition</option>
+          </select>
+        </label>
       </div>
       <section style={{ marginTop: 8, display: "grid", gap: 8 }}>
         {books.filter((book) => book.status === (view === "dnf" ? "dnf" : "want_to_read") && (!trope || book.tropes.includes(trope)) && (!formatFilter || book.format === formatFilter)).map((book) => (

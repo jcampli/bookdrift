@@ -178,9 +178,9 @@ export function realisticCutout(id: string, surface?: string): RealisticCutout |
 }
 
 export function contactShadow(lighting: string): string {
-  if (lighting === "night" || lighting === "evening") return "rgba(0,0,0,0.52)";
-  if (lighting === "golden") return "rgba(70,32,10,0.42)";
-  return "rgba(28,16,8,0.36)";
+  if (lighting === "night" || lighting === "evening") return "rgba(0,0,0,0.62)";
+  if (lighting === "golden") return "rgba(70,32,10,0.5)";
+  return "rgba(28,16,8,0.44)";
 }
 
 export function lampGlowPoint(kind: string, pos: { x: number; y: number }): { x: number; y: number } {

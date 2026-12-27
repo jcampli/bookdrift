@@ -125,6 +125,9 @@ export function RoomDefs({ uid, shelf, shelfStyle = "oak" }: { uid: string; shel
         <feTurbulence type="fractalNoise" baseFrequency="0.9 0.035" numOctaves="2" seed="7" result="noise" />
         <feColorMatrix in="noise" type="matrix" values="0 0 0 0 0.35  0 0 0 0 0.22  0 0 0 0 0.12  0 0 0 0.45 0" />
       </filter>
+      <filter id={`${uid}-soft-beam`} x="-20%" y="-20%" width="140%" height="140%">
+        <feGaussianBlur stdDeviation="10" />
+      </filter>
       <linearGradient id={`${uid}-wall-wash`} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stopColor="#ffffff" stopOpacity="0.18" />
         <stop offset="1" stopColor="#000000" stopOpacity="0.08" />
@@ -204,14 +207,43 @@ export function RoomDefs({ uid, shelf, shelfStyle = "oak" }: { uid: string; shel
         <circle cx="4.8" cy="4.6" r="0.4" fill="rgba(255,236,210,0.08)" />
         <path d="M0 5.5 Q3.5 4.6 7 5.8" stroke="rgba(20,10,6,0.10)" strokeWidth="0.4" fill="none" />
       </pattern>
-      <pattern id={`${uid}-pages`} width="1.7" height="8" patternUnits="userSpaceOnUse">
-        <path d="M0.35 0 V8" stroke="rgba(112,86,58,0.42)" strokeWidth="0.42" />
-        <path d="M1.05 0 V8" stroke="rgba(255,250,240,0.42)" strokeWidth="0.32" />
+      <pattern id={`${uid}-pages`} width="2.4" height="10" patternUnits="userSpaceOnUse">
+        <path d="M0.4 0 V10" stroke="rgba(104,78,50,0.16)" strokeWidth="0.28" />
+        <path d="M1.5 0 V10" stroke="rgba(255,250,240,0.22)" strokeWidth="0.22" />
       </pattern>
-      <pattern id={`${uid}-pages-across`} width="8" height="1.7" patternUnits="userSpaceOnUse">
-        <path d="M0 0.35 H8" stroke="rgba(112,86,58,0.38)" strokeWidth="0.4" />
-        <path d="M0 1.05 H8" stroke="rgba(255,250,240,0.38)" strokeWidth="0.3" />
+      <pattern id={`${uid}-pages-across`} width="10" height="1.55" patternUnits="userSpaceOnUse">
+        <path d="M0 0.28 H10" stroke="rgba(104,78,50,0.36)" strokeWidth="0.36" />
+        <path d="M0 0.92 H10" stroke="rgba(255,250,240,0.42)" strokeWidth="0.26" />
       </pattern>
+      <pattern id={`${uid}-signatures`} width="8.8" height="14" patternUnits="userSpaceOnUse">
+        <rect x="0" y="0" width="1.15" height="14" fill="rgba(72,48,28,0.42)" />
+        <path d="M3.1 0 V14" stroke="rgba(120,92,62,0.2)" strokeWidth="0.28" />
+        <path d="M5.4 0 V14" stroke="rgba(255,248,236,0.28)" strokeWidth="0.24" />
+        <path d="M7.2 0 V14" stroke="rgba(120,92,62,0.16)" strokeWidth="0.22" />
+      </pattern>
+      <pattern id={`${uid}-fiber`} width="11" height="11" patternUnits="userSpaceOnUse">
+        <circle cx="1.6" cy="2.2" r="0.34" fill="rgba(120,88,52,0.2)" />
+        <circle cx="6.4" cy="4.8" r="0.26" fill="rgba(255,248,236,0.28)" />
+        <circle cx="3.4" cy="8.1" r="0.24" fill="rgba(96,70,42,0.16)" />
+        <circle cx="8.8" cy="7.4" r="0.2" fill="rgba(140,104,64,0.14)" />
+        <path d="M0.5 6.2 Q2.8 5.4 5.1 6.5" stroke="rgba(130,98,64,0.16)" strokeWidth="0.32" fill="none" />
+        <path d="M6.2 1.4 Q8.2 2.2 10.2 1.2" stroke="rgba(255,248,236,0.18)" strokeWidth="0.28" fill="none" />
+      </pattern>
+      <linearGradient id={`${uid}-gold-foil`} x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stopColor="#8d6a22" />
+        <stop offset="0.18" stopColor="#f3e0a0" />
+        <stop offset="0.42" stopColor="#c9a227" />
+        <stop offset="0.62" stopColor="#fff4c8" />
+        <stop offset="0.84" stopColor="#b8892c" />
+        <stop offset="1" stopColor="#7a5a1c" />
+      </linearGradient>
+      <linearGradient id={`${uid}-paper-tone`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#f7f0e2" />
+        <stop offset="0.18" stopColor="#efe4cf" />
+        <stop offset="0.55" stopColor="#f4ecdc" />
+        <stop offset="0.86" stopColor="#e7d7be" />
+        <stop offset="1" stopColor="#dcc9ab" />
+      </linearGradient>
       <linearGradient id={`${uid}-board-edge`} x1="0" y1="0" x2="1" y2="0">
         <stop offset="0" stopColor="#1a100c" stopOpacity="0.38" />
         <stop offset="0.45" stopColor="#fff4de" stopOpacity="0.10" />
@@ -228,15 +260,47 @@ export function RoomDefs({ uid, shelf, shelfStyle = "oak" }: { uid: string; shel
         </>
       )}
       <linearGradient id={`${uid}-bay-lip`} x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor="#000000" stopOpacity="0.42" />
+        <stop offset="0" stopColor="#000000" stopOpacity="0.62" />
+        <stop offset="0.45" stopColor="#000000" stopOpacity="0.22" />
         <stop offset="1" stopColor="#000000" stopOpacity="0" />
       </linearGradient>
       <linearGradient id={`${uid}-bay-side`} x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0" stopColor="#000000" stopOpacity="0.28" />
-        <stop offset="0.12" stopColor="#000000" stopOpacity="0" />
-        <stop offset="0.88" stopColor="#000000" stopOpacity="0" />
-        <stop offset="1" stopColor="#000000" stopOpacity="0.32" />
+        <stop offset="0" stopColor="#000000" stopOpacity="0.46" />
+        <stop offset="0.14" stopColor="#000000" stopOpacity="0.08" />
+        <stop offset="0.86" stopColor="#000000" stopOpacity="0.06" />
+        <stop offset="1" stopColor="#000000" stopOpacity="0.5" />
       </linearGradient>
+      <linearGradient id={`${uid}-bay-floor`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#000000" stopOpacity="0" />
+        <stop offset="1" stopColor="#000000" stopOpacity="0.34" />
+      </linearGradient>
+      <linearGradient id={`${uid}-wall-side`} x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stopColor="#fff8ea" stopOpacity="0.16" />
+        <stop offset="0.35" stopColor="#ffffff" stopOpacity="0" />
+        <stop offset="1" stopColor="#2a1c12" stopOpacity="0.14" />
+      </linearGradient>
+      <linearGradient id={`${uid}-floor-depth`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#3a2414" stopOpacity="0.22" />
+        <stop offset="0.35" stopColor="#3a2414" stopOpacity="0.04" />
+        <stop offset="1" stopColor="#1a1008" stopOpacity="0.16" />
+      </linearGradient>
+      <radialGradient id={`${uid}-day-bounce`} cx="28%" cy="18%" r="62%">
+        <stop offset="0" stopColor="#fff8ea" stopOpacity="0.28" />
+        <stop offset="1" stopColor="#fff8ea" stopOpacity="0" />
+      </radialGradient>
+      <radialGradient id={`${uid}-night-pool`} cx="50%" cy="42%" r="48%">
+        <stop offset="0" stopColor="#ffd089" stopOpacity="0.28" />
+        <stop offset="0.55" stopColor="#ffb15a" stopOpacity="0.08" />
+        <stop offset="1" stopColor="#ffb15a" stopOpacity="0" />
+      </radialGradient>
+      <pattern id={`${uid}-planks`} width="78" height="22" patternUnits="userSpaceOnUse">
+        <path d="M0 21.2 H78" stroke="rgba(52,30,14,0.42)" strokeWidth="0.9" />
+        <path d="M0 0.7 H78" stroke="rgba(255,236,200,0.2)" strokeWidth="0.6" />
+        <path d="M26 0 V22" stroke="rgba(52,30,14,0.28)" strokeWidth="0.7" />
+        <path d="M58 0 V22" stroke="rgba(52,30,14,0.18)" strokeWidth="0.55" />
+        <path d="M4 8 C18 6.5, 34 9.5, 50 7.4 S70 8.6 76 7.8" stroke="rgba(90,56,28,0.16)" strokeWidth="0.55" fill="none" />
+        <path d="M2 15 C20 16.4, 38 13.8, 56 15.6 S72 14.2 77 15" stroke="rgba(255,230,190,0.1)" strokeWidth="0.45" fill="none" />
+      </pattern>
       <radialGradient id={`${uid}-lamp-glow`} cx="50%" cy="50%" r="50%">
         <stop offset="0" stopColor="#ffe7b0" stopOpacity="0.85" />
         <stop offset="1" stopColor="#ffe7b0" stopOpacity="0" />
@@ -265,9 +329,15 @@ export function RoomDefs({ uid, shelf, shelfStyle = "oak" }: { uid: string; shel
         <stop offset="1" stopColor="#f0d78c" />
       </linearGradient>
       <linearGradient id={`${uid}-edge-crimson`} x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor="#6d2430" />
-        <stop offset="0.55" stopColor="#c45c68" />
-        <stop offset="1" stopColor="#f0c2b8" />
+        <stop offset="0" stopColor="#f4d2c8" />
+        <stop offset="0.38" stopColor="#d47882" />
+        <stop offset="0.72" stopColor="#a33d4c" />
+        <stop offset="1" stopColor="#5c1c28" />
+      </linearGradient>
+      <linearGradient id={`${uid}-edge-starry`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#243056" />
+        <stop offset="0.45" stopColor="#1a2238" />
+        <stop offset="1" stopColor="#12182c" />
       </linearGradient>
       <linearGradient id={`${uid}-edge-sunset`} x1="0" y1="0" x2="1" y2="1">
         <stop offset="0" stopColor="#f0c27a" />
@@ -1505,10 +1575,15 @@ export function ShelfCase({ uid, shelf, shelfStyle = "oak", shelfShape: shapeId 
       <rect x="6" y="148" width="378" height="4" fill="rgba(255,236,200,0.28)" />
       <rect x="8" y="154" width="374" height="396" rx="4" fill={`url(#${uid}-woodtex)`} />
       <rect x="16" y="166" width="358" height="372" fill={`url(#${uid}-woodtex-back)`} />
-      <rect x="16" y="166" width="358" height="372" fill="rgba(18,10,6,0.38)" />
+      <rect x="16" y="166" width="358" height="372" fill="rgba(18,10,6,0.46)" />
       <rect x="16" y="166" width="358" height="372" fill={`url(#${uid}-bay-side)`} />
+      <path d="M195 166 V538" stroke="rgba(20,10,6,0.22)" strokeWidth="1.1" />
+      <path d="M196.2 166 V538" stroke="rgba(255,236,200,0.08)" strokeWidth="0.6" />
       {[166, 286, 402, 526].map((y) => (
-        <rect key={y} x="16" y={y} width="358" height="16" fill={`url(#${uid}-bay-lip)`} />
+        <g key={y}>
+          <rect x="16" y={y} width="358" height="22" fill={`url(#${uid}-bay-lip)`} />
+          <rect x="16" y={y + 18} width="358" height="28" fill={`url(#${uid}-bay-floor)`} />
+        </g>
       ))}
       <rect x="8" y="154" width="12" height="396" fill={`url(#${uid}-woodtex)`} />
       <rect x="370" y="154" width="12" height="396" fill={`url(#${uid}-woodtex)`} />
@@ -1594,12 +1669,15 @@ export function ShelfBoard({ uid, y, shelf, shelfStyle = "oak", shelfShape: shap
   }
   return (
     <g>
-      <rect x="16" y={y - 20} width="358" height="20" fill={`url(#${uid}-bay-lip)`} />
-      <rect x="14" y={y + 12} width="362" height="10" fill="rgba(20,12,8,0.34)" />
-      <rect x="12" y={y} width="366" height="14" rx="1.2" fill={`url(#${uid}-woodtex)`} />
-      <rect x="12" y={y} width="366" height="3.2" fill="rgba(255,236,200,0.34)" />
-      <rect x="12" y={y + 11} width="366" height="3.4" fill="rgba(40,22,10,0.38)" />
-      <path d={`M16 ${y + 1.4} H374`} stroke="rgba(255,248,230,0.42)" strokeWidth="1.1" />
+      <rect x="16" y={y - 26} width="358" height="26" fill={`url(#${uid}-bay-lip)`} />
+      <rect x="14" y={y + 13} width="362" height="12" fill="rgba(12,8,4,0.46)" />
+      <rect x="12" y={y} width="366" height="15" rx="1.2" fill={`url(#${uid}-woodtex)`} />
+      <rect x="12" y={y} width="366" height="2.4" fill="rgba(255,244,220,0.42)" />
+      <rect x="12" y={y + 2.4} width="366" height="1.2" fill="rgba(255,236,200,0.16)" />
+      <rect x="12" y={y + 12} width="366" height="3.6" fill="rgba(28,14,6,0.48)" />
+      <path d={`M16 ${y + 1.2} H374`} stroke="rgba(255,248,230,0.5)" strokeWidth="1.15" />
+      <path d={`M18 ${y + 8} H200`} stroke="rgba(40,22,10,0.18)" strokeWidth="0.7" />
+      <path d={`M210 ${y + 6.4} H360`} stroke="rgba(255,236,200,0.12)" strokeWidth="0.6" />
     </g>
   );
 }
@@ -1844,15 +1922,32 @@ export function LightingWash({ uid, lighting }: { uid: string; lighting: string 
   if (mode === "golden") {
     return (
       <g pointerEvents="none">
-        <polygon points="124,24 286,24 390,210 390,420 40,180" fill={`url(#${uid}-sunbeam)`} />
+        <ellipse cx="230" cy="70" rx="150" ry="70" fill="#ffe2b0" opacity="0.2" />
+        <polygon points="132,24 286,24 400,250 400,500 40,210" fill={`url(#${uid}-sunbeam)`} filter={`url(#${uid}-soft-beam)`} opacity="0.85" />
+        <ellipse cx="250" cy="340" rx="160" ry="100" fill="#ffbf72" opacity="0.12" />
+        <ellipse cx="220" cy="620" rx="190" ry="58" fill="#ffc888" opacity="0.16" />
         <rect x={ROOM_MIN_X} y={ROOM_MIN_Y} width={ROOM_WIDTH} height={ROOM_HEIGHT} fill="#e8a85c" opacity="0.12" />
       </g>
     );
   }
   if (mode === "night") {
-    return <rect x={ROOM_MIN_X} y={ROOM_MIN_Y} width={ROOM_WIDTH} height={ROOM_HEIGHT} fill="#0b1020" opacity="0.42" pointerEvents="none" />;
+    return (
+      <g pointerEvents="none">
+        <rect x={ROOM_MIN_X} y={ROOM_MIN_Y} width={ROOM_WIDTH} height={ROOM_HEIGHT} fill="#070b16" opacity="0.46" />
+        <ellipse cx="196" cy="300" rx="190" ry="150" fill={`url(#${uid}-night-pool)`} />
+        <ellipse cx="292" cy="448" rx="86" ry="36" fill="#ffd089" opacity="0.1" />
+        <ellipse cx="268" cy="640" rx="140" ry="36" fill="#ffbf72" opacity="0.1" />
+      </g>
+    );
   }
-  return <rect x={ROOM_MIN_X} y={ROOM_MIN_Y} width={ROOM_WIDTH} height={ROOM_HEIGHT} fill="#fff8e6" opacity="0.05" pointerEvents="none" />;
+  return (
+    <g pointerEvents="none">
+      <rect x={ROOM_MIN_X} y={ROOM_MIN_Y} width={ROOM_WIDTH} height={ROOM_HEIGHT} fill={`url(#${uid}-day-bounce)`} />
+      <ellipse cx="150" cy="90" rx="120" ry="54" fill="#fffaf0" opacity="0.08" />
+      <ellipse cx="210" cy="620" rx="170" ry="40" fill="#fff6e4" opacity="0.06" />
+      <rect x={ROOM_MIN_X} y={ROOM_MIN_Y} width={ROOM_WIDTH} height={ROOM_HEIGHT} fill="#fff8e6" opacity="0.03" />
+    </g>
+  );
 }
 
 export function DecorThumb({ kind, id }: { kind: "art" | "plant" | "lamp" | "window" | "trinket" | "rug"; id: string }) {

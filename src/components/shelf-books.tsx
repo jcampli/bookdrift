@@ -33,6 +33,7 @@ type ShelfBookProps = {
   shelfId: string;
   slot: number;
   companions?: BookView[];
+  lean?: number;
 };
 
 const SPINE_FONTS = [
@@ -87,7 +88,8 @@ function sameShelfBook(prev: ShelfBookProps, next: ShelfBookProps): boolean {
     && prev.onSelect === next.onSelect
     && prev.drag === next.drag
     && prev.shelfId === next.shelfId
-    && prev.slot === next.slot;
+    && prev.slot === next.slot
+    && prev.lean === next.lean;
 }
 
 function isSpecial(book: BookView): boolean {
@@ -190,8 +192,139 @@ function fitStackTitle(title: string, width: number): string {
   return title.slice(0, max);
 }
 
+function starMark(cx: number, cy: number, r: number): string {
+  return `M${cx} ${cy - r} L${cx + r * 0.28} ${cy - r * 0.28} L${cx + r} ${cy} L${cx + r * 0.28} ${cy + r * 0.28} L${cx} ${cy + r} L${cx - r * 0.28} ${cy + r * 0.28} L${cx - r} ${cy} L${cx - r * 0.28} ${cy - r * 0.28} Z`;
+}
+
+function PaperLeaves({ uid, x, y, w, h, seed, across = false }: { uid: string; x: number; y: number; w: number; h: number; seed: number; across?: boolean }) {
+  const span = across ? h : w;
+  const groups = Math.max(3, Math.round(span / (across ? 1.7 : 4.4)));
+  const groupSize = span / groups;
+  return (
+    <g>
+      <rect x={x} y={y} width={w} height={h} fill={`url(#${uid}-paper-tone)`} />
+      <rect x={x} y={y} width={w} height={h} fill={`url(#${uid}-fiber)`} opacity="0.95" />
+      {Array.from({ length: groups }).map((_, index) => {
+        const warm = ((seed + index * 5) % 4) - 1.5;
+        if (across) {
+          const gy = y + index * groupSize;
+          return (
+            <g key={index}>
+              <rect x={x} y={gy} width={w} height={groupSize} fill={warm > 0 ? "rgba(255,248,236,0.16)" : "rgba(122,88,52,0.08)"} />
+              <rect x={x} y={gy} width={w} height={Math.min(0.85, groupSize * 0.34)} fill="rgba(74,50,28,0.34)" />
+              <path d={`M${x + 0.2} ${gy + groupSize * 0.42} H${x + w - 0.2}`} stroke="rgba(120,88,54,0.2)" strokeWidth="0.28" />
+              <path d={`M${x + 0.2} ${gy + groupSize * 0.7} H${x + w - 0.2}`} stroke="rgba(255,248,236,0.28)" strokeWidth="0.24" />
+            </g>
+          );
+        }
+        const gx = x + index * groupSize;
+        const deckle = ((seed + index * 3) % 5) * 0.08;
+        return (
+          <g key={index}>
+            <rect x={gx} y={y} width={groupSize + 0.15} height={h} fill={warm > 0 ? "rgba(255,248,236,0.18)" : "rgba(118,84,48,0.09)"} />
+            <rect x={gx} y={y} width={Math.min(1.05, groupSize * 0.28)} height={h} fill="rgba(68,46,26,0.38)" />
+            <path d={`M${gx + groupSize * 0.4} ${y + 0.3} V${y + h - 0.3}`} stroke="rgba(124,90,54,0.22)" strokeWidth="0.3" />
+            <path d={`M${gx + groupSize * 0.68 + deckle} ${y + 0.4} V${y + h - 0.4}`} stroke="rgba(255,248,236,0.32)" strokeWidth="0.26" />
+          </g>
+        );
+      })}
+      <rect x={x} y={y} width={w} height={Math.min(4.2, h * 0.1)} fill="rgba(78,54,30,0.18)" />
+      <rect x={x} y={y + h - Math.min(4.6, h * 0.11)} width={w} height={Math.min(4.6, h * 0.11)} fill="rgba(70,46,26,0.22)" />
+      {!across && <path d={`M${x} ${y + 0.6} Q${x + w * 0.28} ${y - 0.4} ${x + w * 0.55} ${y + 0.7} T${x + w} ${y + 0.4}`} fill="none" stroke="rgba(255,250,240,0.55)" strokeWidth="0.7" />}
+    </g>
+  );
+}
+
+function SprayedArt({ book, uid, x, y, w, h }: { book: BookView; uid: string; x: number; y: number; w: number; h: number }) {
+  const pattern = edgePattern(book.sprayedEdge);
+  const paint = edgeFill(book.sprayedEdge, book.sprayedEdgeColor);
+  const wash = pattern === "gold" ? `url(#${uid}-gold-foil)` : pattern === "crimson-ombre" || pattern === "crimson" ? `url(#${uid}-edge-crimson)` : pattern === "watercolor-sunset" ? `url(#${uid}-edge-sunset)` : pattern === "starry" ? `url(#${uid}-edge-starry)` : pattern === "gothic-roses" ? "#2a1218" : pattern === "floral" || pattern === "botanical-vines" ? "#f3ead8" : pattern === "dragon-scales" ? "#1c4638" : pattern === "marbled-gold" ? "#f0e6d4" : paint;
+  const narrow = w < 11;
+  const short = h < 16;
+  const clipId = photoClipId(uid, `${book.itemId}-${Math.round(x)}-${Math.round(y)}`, "spray");
+  const washOpacity = pattern === "gold" ? 0.94 : pattern === "floral" || pattern === "botanical-vines" || pattern === "marbled-gold" ? 0.62 : pattern === "custom" ? 0.74 : 0.88;
+  const bloom = pattern === "gothic-roses" ? "#d7a0a8" : "#c76b7a";
+  const vine = pattern === "gothic-roses" ? "#8c2f3a" : "#3f6b45";
+  return (
+    <g>
+      <clipPath id={clipId}>
+        <rect x={x} y={y} width={w} height={h} />
+      </clipPath>
+      <g clipPath={`url(#${clipId})`}>
+        <rect x={x} y={y} width={w} height={h} fill={wash} opacity={washOpacity} />
+        {pattern === "gold" && (
+          <g>
+            <rect x={x + w * 0.16} y={y} width={Math.max(1.6, w * 0.14)} height={h} fill="#fff8dc" opacity="0.5" />
+            <rect x={x + w * 0.7} y={y} width={Math.max(1, w * 0.08)} height={h} fill="#7a5414" opacity="0.28" />
+            <path d={`M${x + 0.8} ${y + h * 0.12} H${x + w - 0.8}`} stroke="#fff6d0" strokeWidth="0.55" opacity="0.55" />
+            <path d={`M${x + 0.8} ${y + h * 0.86} H${x + w - 0.8}`} stroke="#6e4c12" strokeWidth="0.5" opacity="0.4" />
+          </g>
+        )}
+        {pattern === "starry" && !short && (
+          <g>
+            <circle cx={x + w * 0.38} cy={y + h * 0.16} r={Math.min(narrow ? 2.4 : 5.2, w * 0.28)} fill="#f6e7b0" />
+            <circle cx={x + w * 0.5} cy={y + h * 0.145} r={Math.min(narrow ? 1.8 : 4.1, w * 0.22)} fill="#1a2238" />
+            {!narrow && (
+              <>
+                <circle cx={x + w * 0.72} cy={y + h * 0.3} r="2.1" fill="#f4efe4" opacity="0.9" />
+                <circle cx={x + w * 0.78} cy={y + h * 0.29} r="1.6" fill="#243056" />
+                <path d={`M${x + w * 0.18} ${y + h * 0.4} L${x + w * 0.4} ${y + h * 0.34} L${x + w * 0.62} ${y + h * 0.46} L${x + w * 0.34} ${y + h * 0.56}`} fill="none" stroke="#f0e2b8" strokeWidth="0.7" />
+                <path d={`M${x + w * 0.28} ${y + h * 0.7} L${x + w * 0.5} ${y + h * 0.64} L${x + w * 0.74} ${y + h * 0.76} L${x + w * 0.46} ${y + h * 0.86}`} fill="none" stroke="#f0e2b8" strokeWidth="0.6" opacity="0.85" />
+              </>
+            )}
+            {[[0.2, 0.48], [0.62, 0.52], [0.8, 0.42], [0.3, 0.78], [0.55, 0.88], [0.74, 0.7], [0.42, 0.64]].map(([px, py], index) => (
+              <path key={index} d={starMark(x + w * px, y + h * py, index % 2 ? 1.15 : 1.8)} fill={index % 3 === 0 ? "#f3e0a0" : "#f7f1e6"} />
+            ))}
+          </g>
+        )}
+        {(pattern === "floral" || pattern === "botanical-vines" || pattern === "gothic-roses") && !short && (
+          <g>
+            <path d={`M${x + w * 0.5} ${y + 1.2} C${x + w * 0.12} ${y + h * 0.18}, ${x + w * 0.9} ${y + h * 0.34}, ${x + w * 0.42} ${y + h * 0.52} S${x + w * 0.86} ${y + h * 0.78}, ${x + w * 0.48} ${y + h - 1.2}`} stroke={vine} strokeWidth={narrow ? 0.8 : 1.35} fill="none" />
+            {!narrow && (
+              <>
+                <ellipse cx={x + w * 0.28} cy={y + h * 0.24} rx="3.1" ry="1.6" fill="#6f9458" transform={`rotate(-32 ${x + w * 0.28} ${y + h * 0.24})`} />
+                <ellipse cx={x + w * 0.72} cy={y + h * 0.4} rx="3.2" ry="1.6" fill="#5f8a52" transform={`rotate(28 ${x + w * 0.72} ${y + h * 0.4})`} />
+                <ellipse cx={x + w * 0.3} cy={y + h * 0.66} rx="2.8" ry="1.5" fill="#7d9a62" transform={`rotate(-18 ${x + w * 0.3} ${y + h * 0.66})`} />
+                <circle cx={x + w * 0.4} cy={y + h * 0.34} r="2.5" fill={bloom} />
+                <circle cx={x + w * 0.4} cy={y + h * 0.34} r="1.1" fill={pattern === "gothic-roses" ? "#6d2430" : "#f4d2c8"} />
+                <circle cx={x + w * 0.62} cy={y + h * 0.58} r="2.7" fill={pattern === "gothic-roses" ? "#8c2f3a" : bloom} />
+                <circle cx={x + w * 0.62} cy={y + h * 0.58} r="1.15" fill="#f6e2c8" />
+                <circle cx={x + w * 0.46} cy={y + h * 0.8} r="2.2" fill={bloom} />
+              </>
+            )}
+          </g>
+        )}
+        {pattern === "dragon-scales" && Array.from({ length: short ? 2 : narrow ? 7 : 11 }).map((_, index) => {
+          const rowY = y + 3 + index * ((h - 6) / (short ? 2 : narrow ? 7 : 11));
+          const shift = index % 2 ? w * 0.18 : 0;
+          return <path key={index} d={`M${x + 0.3 + shift} ${rowY} q${w * 0.22} ${Math.min(4.2, h * 0.06)} ${w * 0.42} 0 q${w * 0.22} ${Math.min(4.2, h * 0.06)} ${w * 0.4} 0`} stroke="#e6c98a" strokeWidth="0.8" fill="none" opacity="0.92" />;
+        })}
+        {pattern === "marbled-gold" && (
+          <g>
+            <path d={`M${x + 0.6} ${y + 2} C${x + w} ${y + h * 0.18}, ${x} ${y + h * 0.4}, ${x + w - 0.6} ${y + h * 0.58} S${x + 0.4} ${y + h * 0.82}, ${x + w * 0.5} ${y + h}`} stroke="#c9a227" strokeWidth={narrow ? 0.8 : 1.3} fill="none" />
+            <path d={`M${x + w - 0.6} ${y + 5} C${x} ${y + h * 0.28}, ${x + w} ${y + h * 0.52}, ${x + 0.8} ${y + h * 0.78}`} stroke="#6f675e" strokeWidth="0.8" fill="none" opacity="0.85" />
+            {!narrow && <path d={`M${x + w * 0.2} ${y + 1} C${x + w * 0.8} ${y + h * 0.22}, ${x + w * 0.1} ${y + h * 0.48}, ${x + w * 0.7} ${y + h * 0.9}`} stroke="#efe2b0" strokeWidth="0.7" fill="none" opacity="0.8" />}
+          </g>
+        )}
+        {(pattern === "watercolor-sunset" || pattern === "crimson-ombre") && !short && (
+          <g opacity="0.55">
+            <ellipse cx={x + w * 0.35} cy={y + h * 0.22} rx={w * 0.55} ry={h * 0.12} fill={pattern === "crimson-ombre" ? "#f6d2c8" : "#f6d48a"} />
+            <ellipse cx={x + w * 0.7} cy={y + h * 0.58} rx={w * 0.5} ry={h * 0.14} fill={pattern === "crimson-ombre" ? "#a33d4c" : "#d46858"} />
+            <ellipse cx={x + w * 0.4} cy={y + h * 0.84} rx={w * 0.52} ry={h * 0.12} fill={pattern === "crimson-ombre" ? "#5c1c28" : "#5c3d86"} />
+          </g>
+        )}
+        {pattern === "crimson-ombre" && !narrow && !short && (
+          <path d={`M${x + w * 0.5} ${y + h * 0.18} C${x + w * 0.22} ${y + h * 0.32}, ${x + w * 0.78} ${y + h * 0.48}, ${x + w * 0.46} ${y + h * 0.7}`} stroke="#f6ddd4" strokeWidth="0.7" fill="none" opacity="0.55" />
+        )}
+        <rect x={x} y={y} width={w} height={h} fill={`url(#${uid}-signatures)`} opacity={pattern === "gold" ? 0.22 : 0.34} />
+        <rect x={x} y={y} width={w} height={h} fill={`url(#${uid}-fiber)`} opacity="0.28" />
+      </g>
+    </g>
+  );
+}
+
 export const SpineBook = memo(function SpineBook(props: ShelfBookProps & { base: number }) {
-  const { uid, book, x, slotWidth = 40, base, selected, lighting } = props;
+  const { uid, book, x, slotWidth = 40, base, selected, lighting, lean = 0 } = props;
   const metrics = shelfBookMetrics(book);
   const width = Math.min(metrics.width, Math.max(12, slotWidth - 3));
   const height = metrics.height;
@@ -209,13 +342,13 @@ export const SpineBook = memo(function SpineBook(props: ShelfBookProps & { base:
   const fitted = fitSpineTitle(book.title, height, width);
   const hardcover = book.format === "hardcover" || book.format === "special_edition" || special;
   return (
-    <g onPointerDown={(event) => beginDrag(event, book, props)}>
+    <g onPointerDown={(event) => beginDrag(event, book, props)} transform={lean ? `rotate(${lean} ${left + width / 2} ${base})` : undefined}>
       <ellipse cx={left + width / 2 + 1.2} cy={base + 1.2} rx={width * 0.58} ry="2.1" fill={light.shadow} />
       <rect x={left + 1.6} y={y + 2.4} width={width} height={height - 1} rx="1.6" fill={light.wall} />
       {hardcover && <rect x={left - 0.4} y={y - 1.1} width={width + 0.8} height="2.2" rx="0.4" fill={fill} opacity="0.92" />}
-      <rect x={left + 0.6} y={y - 1.6} width={width - 1.2} height="2.4" rx="0.4" fill="#e7dcc6" />
-      <rect x={left + 0.8} y={y - 1.3} width={width - 1.6} height="1.5" fill={`url(#${uid}-pages-across)`} opacity="0.9" />
-      <rect x={left + 1.1} y={y - 0.2} width={width - 2.2} height="1.3" fill={special ? "#c4a46a" : "#d9c7a4"} />
+      <PaperLeaves uid={uid} x={left + 0.6} y={y - 1.7} w={width - 1.2} h={2.5} seed={metrics.hash} across />
+      {book.sprayedEdge !== "none" && <rect x={left + 0.8} y={y - 1.7} width={width - 1.6} height="1.1" fill={edgeFill(book.sprayedEdge, book.sprayedEdgeColor)} opacity="0.55" />}
+      <rect x={left + 1.1} y={y - 0.15} width={width - 2.2} height="1.2" fill={special ? "#c4a46a" : "#d9c7a4"} />
       {spinePhoto ? (
         <>
           <clipPath id={clipId}>
@@ -226,22 +359,30 @@ export const SpineBook = memo(function SpineBook(props: ShelfBookProps & { base:
       ) : (
         <rect x={left} y={y} width={width} height={height} rx="1.5" fill={fill} />
       )}
-      <rect x={left} y={y} width={width} height={height} rx="1.5" fill={`url(#${textureId(uid, material)})`} opacity={material === "matte" ? 0.55 : 0.42} />
+      <rect x={left} y={y} width={width} height={height} rx="1.5" fill={`url(#${textureId(uid, material)})`} opacity={material === "matte" ? 0.7 : 0.82} />
+      <rect x={left} y={y} width={width} height={height} rx="1.5" fill={`url(#${uid}-weave)`} opacity={material === "leather" ? 0.18 : 0.34} />
       <rect x={left} y={y} width={width} height={height} rx="1.5" fill={`url(#${uid}-spine-curve)`} />
       <rect x={left} y={y} width={width} height={height} rx="1.5" fill={`url(#${uid}-spine-crown)`} />
       <rect x={left + 0.4} y={y + 1.2} width="1.1" height={height - 2.4} fill="rgba(18,10,6,0.38)" />
       <rect x={left + width - 1.5} y={y + 1.2} width="1.1" height={height - 2.4} fill="rgba(18,10,6,0.34)" />
       <rect x={left + 1.7} y={y + 2} width="1.3" height={height - 4} fill={light.rim} opacity={light.lift} />
+      <rect x={left + 1.2} y={y + 1.4} width={width - 2.4} height="2.6" fill="rgba(255,244,220,0.22)" />
+      <rect x={left + 1.2} y={y + height - 3.8} width={width - 2.4} height="2.4" fill="rgba(40,24,12,0.22)" />
+      {hardcover && <rect x={left + 2} y={y + 6.2} width={width - 4} height="0.55" fill={foil ? "#f0d78c" : "rgba(255,236,200,0.28)"} />}
       {book.format === "paperback" && <rect x={left + width * 0.62} y={y + 3} width="0.6" height={height - 6} fill="rgba(20,12,8,0.16)" />}
       {foil && (
         <>
-          <rect x={left + 2.2} y={y + 9} width={width - 4.4} height="0.7" fill="#e6c98a" opacity="0.85" />
-          <rect x={left + 2.2} y={y + height - 12} width={width - 4.4} height="0.7" fill="#e6c98a" opacity="0.8" />
-          <rect x={left + 1.4} y={y + 7} width={width - 2.8} height={height - 16} fill={`url(#${uid}-foil-sheen)`} opacity="0.45" />
+          <rect x={left + 2.2} y={y + 9} width={width - 4.4} height="0.7" fill="#e6c98a" opacity="0.9" />
+          <rect x={left + 2.2} y={y + height - 12} width={width - 4.4} height="0.7" fill="#e6c98a" opacity="0.85" />
+          <path d={`M${left + width / 2} ${y + 14} l1.3 1.6 -1.3 1.6 -1.3 -1.6 Z`} fill="#f3e0a0" opacity="0.85" />
+          <rect x={left + 1.4} y={y + 7} width={width - 2.8} height={height - 16} fill={`url(#${uid}-foil-sheen)`} opacity="0.5" />
         </>
       )}
-      {(material === "leather" || special) && [0.22, 0.4, 0.58, 0.76].map((stop) => (
-        <ellipse key={stop} cx={left + width / 2} cy={y + height * stop} rx={Math.max(2.2, width * 0.28)} ry="1.15" fill="rgba(20,10,6,0.22)" />
+      {(hardcover || material === "leather" || special) && [0.2, 0.38, 0.56, 0.74].map((stop) => (
+        <g key={stop}>
+          <ellipse cx={left + width / 2} cy={y + height * stop} rx={Math.max(2.6, width * 0.36)} ry="1.55" fill="rgba(16,8,4,0.32)" />
+          <ellipse cx={left + width / 2} cy={y + height * stop - 0.55} rx={Math.max(2.2, width * 0.3)} ry="0.7" fill="rgba(255,236,200,0.28)" />
+        </g>
       ))}
       {!spinePhoto && (
         <text
@@ -259,7 +400,6 @@ export const SpineBook = memo(function SpineBook(props: ShelfBookProps & { base:
         </text>
       )}
       <circle cx={left + width / 2} cy={y + height - 5.2} r="1.15" fill={foil ? "#e6c98a" : "rgba(255,244,226,0.55)"} />
-      {book.sprayedEdge !== "none" && <rect x={left + 1.2} y={y} width={width - 2.4} height="1.6" fill={edgeFill(book.sprayedEdge, book.sprayedEdgeColor)} opacity="0.9" />}
       {book.pageTabs !== "none" && (TAB_COLORS[book.pageTabs] ?? []).slice(0, 3).map((color, index) => (
         <rect key={color} x={left + width - 0.4} y={y + 14 + index * 9} width="3.4" height="6" rx="0.6" fill={color} />
       ))}
@@ -276,7 +416,7 @@ export const SpineBook = memo(function SpineBook(props: ShelfBookProps & { base:
 
 export const FaceBook = memo(function FaceBook(props: ShelfBookProps & { y: number; width: number; height: number }) {
   const { uid, book, x, y, width, height, selected, lighting } = props;
-  const edge = Math.max(5, Math.round(width * 0.12));
+  const edge = Math.max(7, Math.round(width * 0.15));
   const cover = book.customCoverImage || book.coverUrl;
   const light = lightBits(lighting);
   const hardcover = book.format !== "paperback";
@@ -285,16 +425,12 @@ export const FaceBook = memo(function FaceBook(props: ShelfBookProps & { y: numb
     <g onPointerDown={(event) => beginDrag(event, book, props)}>
       <ellipse cx={x + width / 2 + 3} cy={y + height + 2.4} rx={width * 0.46} ry="2.8" fill={light.shadow} />
       <rect x={x + 3.5} y={y + 3} width={width + edge} height={height} rx="1" fill={light.wall} />
-      <polygon points={`${x + width - 0.4},${y + 1.2} ${x + width + edge},${y + 3.4} ${x + width + edge},${y + height + 1.2} ${x + width - 0.4},${y + height}`} fill={`url(#${uid}-page-block)`} />
-      <polygon points={`${x + width - 0.4},${y + 1.2} ${x + width + edge},${y + 3.4} ${x + width + edge},${y + height + 1.2} ${x + width - 0.4},${y + height}`} fill={`url(#${uid}-pages)`} opacity="0.7" />
-      {book.sprayedEdge !== "none" && (
-        <>
-          <polygon points={`${x + width - 0.4},${y + 1.2} ${x + width + edge},${y + 3.4} ${x + width + edge},${y + height + 1.2} ${x + width - 0.4},${y + height}`} fill={edgeFill(book.sprayedEdge, book.sprayedEdgeColor)} opacity="0.82" />
-          <SprayedMarks book={book} x={x + width + 0.6} y={y + 8} w={Math.max(3.5, edge - 1.5)} h={height - 12} />
-        </>
-      )}
-      <rect x={x + 1} y={y - 1.6} width={width - 1} height="2.2" fill="#efe4cf" />
-      <rect x={x + 1.2} y={y - 1.4} width={width - 1.4} height="1.5" fill={`url(#${uid}-pages-across)`} />
+      <polygon points={`${x + width - 0.4},${y + 1.2} ${x + width + edge},${y + 3.4} ${x + width + edge},${y + height + 1.2} ${x + width - 0.4},${y + height}`} fill={`url(#${uid}-paper-tone)`} />
+      <PaperLeaves uid={uid} x={x + width} y={y + 3} w={edge} h={height - 3} seed={hashString(book.itemId)} />
+      {book.sprayedEdge !== "none" && <SprayedArt book={book} uid={uid} x={x + width + 0.3} y={y + 4} w={Math.max(3.5, edge - 0.8)} h={height - 6} />}
+      <rect x={x + width} y={y + 3} width="1.3" height={height - 3} fill="rgba(28,16,10,0.28)" />
+      <PaperLeaves uid={uid} x={x + 1} y={y - 1.7} w={width - 1} h={2.3} seed={hashString(book.title)} across />
+      {book.sprayedEdge !== "none" && <rect x={x + 1.2} y={y - 1.6} width={width - 1.4} height="0.9" fill={edgeFill(book.sprayedEdge, book.sprayedEdgeColor)} opacity="0.5" />}
       <clipPath id={clipId}>
         <rect x={x} y={y} width={width} height={height} rx={hardcover ? 0.8 : 0.4} />
       </clipPath>
@@ -348,9 +484,9 @@ export const BookStack = memo(function BookStack(props: ShelfBookProps & { base:
             <rect x={left} y={y + 1.4} width={width} height={STACK_LAYER - 2.8} fill={`url(#${textureId(uid, material)})`} opacity="0.42" />
             <rect x={left} y={y + 1.4} width={width} height={STACK_LAYER - 2.8} fill={`url(#${uid}-stack-curve)`} />
             <rect x={left + 0.5} y={y + 2.1} width="1.1" height={STACK_LAYER - 4.2} fill="rgba(18,10,6,0.28)" />
-            <rect x={left + width - 7} y={y + 2.4} width="5.8" height={STACK_LAYER - 4.8} fill="#f3ead8" />
-            {layer.sprayedEdge !== "none" && <rect x={left + width - 7} y={y + 2.4} width="5.8" height={STACK_LAYER - 4.8} fill={edgeFill(layer.sprayedEdge, layer.sprayedEdgeColor)} opacity="0.7" />}
-            <rect x={left + width - 7} y={y + 2.4} width="5.8" height={STACK_LAYER - 4.8} fill={`url(#${uid}-pages)`} opacity="0.62" />
+            <PaperLeaves uid={uid} x={left + width - 7.2} y={y + 2.3} w={6.2} h={STACK_LAYER - 4.6} seed={hash} />
+            {layer.sprayedEdge !== "none" && <SprayedArt book={layer} uid={uid} x={left + width - 7.1} y={y + 2.4} w={6} h={STACK_LAYER - 4.8} />}
+            <rect x={left + width - 7.2} y={y + 2.3} width="1" height={STACK_LAYER - 4.6} fill="rgba(28,16,10,0.28)" />
             <rect x={left} y={y + STACK_LAYER - 1.8} width={width} height="1.5" fill={shade(fill, 0.7)} />
             <rect x={left} y={y + STACK_LAYER - 1.5} width={width} height="1.5" fill="rgba(18,10,6,0.30)" />
             {title && (
@@ -366,43 +502,6 @@ export const BookStack = memo(function BookStack(props: ShelfBookProps & { base:
   );
 }, sameShelfBook);
 
-function SprayedMarks({ book, x, y, w, h }: { book: BookView; x: number; y: number; w: number; h: number }) {
-  const pattern = edgePattern(book.sprayedEdge);
-  if (pattern === "starry") {
-    return (
-      <g>
-        {[[0.22, 0.16], [0.68, 0.28], [0.38, 0.46], [0.74, 0.64], [0.28, 0.8], [0.55, 0.9]].map(([px, py], index) => (
-          <circle key={index} cx={x + w * px} cy={y + h * py} r={index % 2 ? 1.1 : 1.6} fill="#f7f1e6" opacity="0.9" />
-        ))}
-      </g>
-    );
-  }
-  if (pattern === "floral" || pattern === "gothic-roses" || pattern === "botanical-vines") {
-    const petal = pattern === "gothic-roses" ? "#d7a0a8" : pattern === "botanical-vines" ? "#3f6b45" : "#c76b7a";
-    return (
-      <g>
-        <path d={`M${x + w * 0.5} ${y + 2} C${x + w * 0.2} ${y + h * 0.3}, ${x + w * 0.8} ${y + h * 0.55}, ${x + w * 0.45} ${y + h - 2}`} stroke={pattern === "botanical-vines" ? "#3f6b45" : "#7d9a62"} strokeWidth="1" fill="none" />
-        <circle cx={x + w * 0.35} cy={y + h * 0.28} r="2.4" fill={petal} />
-        <circle cx={x + w * 0.68} cy={y + h * 0.58} r="2.5" fill={petal} />
-        <circle cx={x + w * 0.4} cy={y + h * 0.78} r="2.1" fill={petal} />
-      </g>
-    );
-  }
-  if (pattern === "dragon-scales") {
-    return (
-      <g>
-        {Array.from({ length: 6 }).map((_, index) => (
-          <path key={index} d={`M${x} ${y + 5 + index * (h / 6)} q${w / 2} ${h / 12} ${w} 0`} stroke="#e6c98a" strokeWidth="0.7" fill="none" />
-        ))}
-      </g>
-    );
-  }
-  if (pattern === "marbled-gold") {
-    return <path d={`M${x + 1} ${y + 4} C${x + w} ${y + h * 0.25}, ${x} ${y + h * 0.5}, ${x + w - 1} ${y + h * 0.72} S${x + 1} ${y + h - 3}, ${x + w * 0.6} ${y + h}`} stroke="#c9a227" strokeWidth="1.1" fill="none" />;
-  }
-  return null;
-}
-
 export const EdgesBook = memo(function EdgesBook(props: ShelfBookProps & { base: number }) {
   const { uid, book, x, slotWidth = 40, base, selected, lighting } = props;
   const width = Math.min(38, Math.max(26, slotWidth - 2));
@@ -411,10 +510,8 @@ export const EdgesBook = memo(function EdgesBook(props: ShelfBookProps & { base:
   const y = base - height;
   const board = bindingColor(book);
   const sprayed = book.sprayedEdge !== "none";
-  const pattern = edgePattern(book.sprayedEdge);
-  const paint = sprayed ? edgeFill(book.sprayedEdge, book.sprayedEdgeColor) : "#f3ead8";
-  const fill = pattern === "gold" ? `url(#${uid}-edge-gold)` : pattern === "crimson-ombre" ? `url(#${uid}-edge-crimson)` : pattern === "watercolor-sunset" ? `url(#${uid}-edge-sunset)` : paint;
   const light = lightBits(lighting);
+  const seed = hashString(book.itemId + book.title);
   const boardW = book.format === "paperback" ? 3.4 : 4.6;
   const pageX = left + boardW;
   const pageW = width - boardW * 2;
@@ -430,8 +527,7 @@ export const EdgesBook = memo(function EdgesBook(props: ShelfBookProps & { base:
       <rect x={left + width - boardW} y={y} width={boardW} height={height} fill={`url(#${uid}-board-edge)`} />
       <rect x={left} y={y} width={width} height="3.4" fill={shade(board, 1.12)} />
       <rect x={left} y={y + height - 3.4} width={width} height="3.4" fill={shade(board, 0.72)} />
-      <rect x={pageX} y={pageY} width={pageW} height={pageH} fill={`url(#${uid}-page-block)`} />
-      <rect x={pageX} y={pageY} width={pageW} height={pageH} fill={`url(#${uid}-papergrain)`} opacity="0.55" />
+      <PaperLeaves uid={uid} x={pageX} y={pageY} w={pageW} h={pageH} seed={seed} />
       {book.customEdgesImage ? (
         <>
           <clipPath id={photoClipId(uid, book.itemId, "edges")}>
@@ -440,16 +536,15 @@ export const EdgesBook = memo(function EdgesBook(props: ShelfBookProps & { base:
           <image data-copy-photo="edges" href={book.customEdgesImage} x={pageX} y={pageY} width={pageW} height={pageH} preserveAspectRatio="xMidYMid slice" clipPath={`url(#${photoClipId(uid, book.itemId, "edges")})`} />
         </>
       ) : sprayed ? (
-        <>
-          <rect x={pageX} y={pageY} width={pageW} height={pageH} fill={fill} opacity="0.78" />
-          <SprayedMarks book={book} x={pageX + 1} y={pageY + 2} w={pageW - 2} h={pageH - 4} />
-        </>
+        <SprayedArt book={book} uid={uid} x={pageX} y={pageY} w={pageW} h={pageH} />
       ) : null}
-      <rect x={pageX} y={pageY} width={pageW} height={pageH} fill={`url(#${uid}-pages)`} opacity={sprayed ? 0.68 : 0.86} />
-      <rect x={pageX} y={pageY} width="2.1" height={pageH} fill="rgba(28,16,10,0.34)" />
-      <rect x={pageX + pageW - 1.8} y={pageY} width="1.8" height={pageH} fill="rgba(28,16,10,0.22)" />
-      <rect x={pageX} y={pageY} width={pageW} height="2.4" fill="rgba(28,16,10,0.22)" />
-      <rect x={pageX} y={pageY + pageH - 2.2} width={pageW} height="2.2" fill="rgba(28,16,10,0.18)" />
+      <rect x={pageX} y={pageY} width="3.2" height={pageH} fill="rgba(22,12,8,0.5)" />
+      <rect x={pageX + pageW - 2.8} y={pageY} width="2.8" height={pageH} fill="rgba(22,12,8,0.4)" />
+      <rect x={pageX} y={pageY} width={pageW} height="3.4" fill="rgba(22,12,8,0.34)" />
+      <rect x={pageX} y={pageY + pageH - 3.2} width={pageW} height="3.2" fill="rgba(22,12,8,0.3)" />
+      <rect x={left} y={y} width={boardW} height={height} fill="rgba(255,236,200,0.08)" />
+      <rect x={left + width - boardW} y={y} width={boardW} height={height} fill="rgba(12,8,4,0.16)" />
+      <path d={`M${pageX} ${pageY + 0.4} Q${pageX + pageW * 0.3} ${pageY - 0.3} ${pageX + pageW * 0.55} ${pageY + 0.5} T${pageX + pageW} ${pageY + 0.3}`} fill="none" stroke="rgba(255,248,236,0.35)" strokeWidth="0.6" />
       <rect x={left + 0.6} y={y + 0.5} width={width - 1.2} height="1.1" fill={light.rim} opacity="0.7" />
       {isSpecial(book) && <rect x={left + boardW} y={y + height - 2.6} width={width - boardW * 2} height="1.1" fill="#d4af37" opacity="0.9" />}
       {selected && <rect x={left - 1} y={y - 1} width={width + 2} height={height + 2} rx="1.4" fill="none" stroke="#8c4a32" strokeWidth="1.4" />}

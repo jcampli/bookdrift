@@ -278,9 +278,9 @@ export function RoomPage() {
           )}
         </div>
         {room && (
-          <label className="muted" htmlFor="shelf-format-filter" style={{ display: "flex", alignItems: "center", gap: 8, margin: "8px 0 4px" }}>
-            Format
-            <select id="shelf-format-filter" className="filter-select" style={{ flex: 1 }} value={formatFilter} onChange={(event) => setFormatFilter(event.target.value)}>
+          <label className="format-filter" htmlFor="shelf-format-filter">
+            <span>Format</span>
+            <select id="shelf-format-filter" className="format-pill" value={formatFilter} onChange={(event) => setFormatFilter(event.target.value)}>
               <option value="">All formats</option>
               <option value="kindle">Kindle / E-book</option>
               <option value="hardcover">Hardcover</option>

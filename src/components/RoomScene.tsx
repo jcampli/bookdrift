@@ -49,6 +49,12 @@ function displayOf(book: BookView): "spine" | "face" | "edges" {
   return book.placement?.displayMode ?? (book.placement?.faceOut ? "face" : "spine");
 }
 
+function spineLean(book: BookView, gapLeft: boolean, gapRight: boolean): number {
+  const hash = book.itemId.charCodeAt(0) + book.itemId.charCodeAt(book.itemId.length - 1);
+  const swing = gapLeft || gapRight ? 2.1 : 0.7;
+  return ((hash % 5) - 2) * swing * 0.55;
+}
+
 function svgPoint(svg: SVGSVGElement, clientX: number, clientY: number) {
   const point = svg.createSVGPoint();
   point.x = clientX;
@@ -420,9 +426,11 @@ export const RoomScene = memo(function RoomScene({
       >
         <RoomDefs uid={uid} shelf={shelf} shelfStyle={room.shelfStyle} />
         <rect width={ROOM_WIDTH} height={ROOM_HEIGHT} fill={wall} />
-        <rect width={ROOM_WIDTH} height={ROOM_HEIGHT} fill={`url(#${uid}-plaster)`} opacity={room.wall === "ink" ? 0.22 : 0.5} />
-        <rect width={ROOM_WIDTH} height={ROOM_HEIGHT} fill={wall} opacity={room.wall === "ink" ? 0.62 : 0.34} />
+        <rect width={ROOM_WIDTH} height={ROOM_HEIGHT} fill={`url(#${uid}-plaster)`} opacity={room.wall === "ink" ? 0.4 : 0.86} />
+        <rect width={ROOM_WIDTH} height={ROOM_HEIGHT} fill={wall} opacity={room.wall === "ink" ? 0.46 : 0.12} />
         <rect width={ROOM_WIDTH} height={ROOM_HEIGHT} fill={`url(#${uid}-wall-wash)`} />
+        <rect width={ROOM_WIDTH} height={ROOM_HEIGHT} fill={`url(#${uid}-wall-side)`} />
+        <ellipse cx={ROOM_WIDTH * 0.34} cy="120" rx="150" ry="90" fill="rgba(255,248,236,0.10)" />
         <g transform={`translate(${ROOM_ORIGIN_X} ${ROOM_ORIGIN_Y})`}>
         {room.windowView !== "none" && (
           <g
@@ -493,6 +501,7 @@ export const RoomScene = memo(function RoomScene({
               {Array.from({ length: row.slotCount }).map((_, slot) => {
                 const book = bookAt(row.id, slot);
                 const x = rowSlotX(shape, rowIndex, slot);
+                const lean = book ? spineLean(book, !bookAt(row.id, slot - 1), !bookAt(row.id, slot + 1)) : 0;
                 return (
                   <g
                     key={`${row.id}-${slot}`}
@@ -567,6 +576,7 @@ export const RoomScene = memo(function RoomScene({
                         x={x}
                         slotWidth={slotW}
                         base={base}
+                        lean={lean}
                         selected={selectedId === book.itemId}
                         activeId={selectedId}
                         lighting={room.lighting}
@@ -596,6 +606,7 @@ export const RoomScene = memo(function RoomScene({
               const x = ledgeSlotX(shape, slot);
               const y = geom.ledge - 104;
               const faceW = ledgeSlotWidth(shape);
+              const lean = book ? spineLean(book, !bookAt(ledge.id, slot - 1), !bookAt(ledge.id, slot + 1)) : 0;
               return (
                 <g
                   key={`${ledge.id}-${slot}`}
@@ -652,6 +663,7 @@ export const RoomScene = memo(function RoomScene({
                       x={x}
                       slotWidth={faceW}
                       base={geom.ledge}
+                      lean={lean}
                       selected={selectedId === book.itemId}
                       activeId={selectedId}
                       lighting={room.lighting}
@@ -691,11 +703,18 @@ export const RoomScene = memo(function RoomScene({
         ))}
 
         <rect x={ROOM_MIN_X} y="548" width={ROOM_WIDTH} height={FLOOR_BOTTOM - 548} fill={`url(#${uid}-floor)`} />
-        <rect x={ROOM_MIN_X} y="548" width={ROOM_WIDTH} height={FLOOR_BOTTOM - 548} fill={room.wall === "ink" ? "rgba(12,16,22,0.28)" : "rgba(80,48,20,0.08)"} />
-        <rect x={ROOM_MIN_X} y="544" width={ROOM_WIDTH} height="12" fill={room.shelfStyle === "steel" ? "#2a2420" : `url(#${uid}-woodtex)`} />
-        <rect x={ROOM_MIN_X} y="544" width={ROOM_WIDTH} height="3" fill="rgba(255,236,200,0.28)" />
-        <rect x={ROOM_MIN_X} y="553" width={ROOM_WIDTH} height="4" fill="rgba(28,16,8,0.32)" />
-        <ellipse cx="195" cy="556" rx="186" ry="12" fill="rgba(20,12,8,0.34)" />
+        <rect x={ROOM_MIN_X} y="548" width={ROOM_WIDTH} height={FLOOR_BOTTOM - 548} fill={`url(#${uid}-planks)`} opacity="0.78" />
+        <rect x={ROOM_MIN_X} y="548" width={ROOM_WIDTH} height={FLOOR_BOTTOM - 548} fill={`url(#${uid}-floor-depth)`} />
+        <rect x={ROOM_MIN_X} y="548" width={ROOM_WIDTH} height={FLOOR_BOTTOM - 548} fill={room.wall === "ink" ? "rgba(12,16,22,0.22)" : "rgba(80,48,20,0.06)"} />
+        <rect x={ROOM_MIN_X} y="536" width={ROOM_WIDTH} height="10" fill={room.wall === "ink" ? "#2a2420" : "#efe6d6"} />
+        <rect x={ROOM_MIN_X} y="536" width={ROOM_WIDTH} height="2.2" fill="rgba(255,248,236,0.35)" />
+        <rect x={ROOM_MIN_X} y="544" width={ROOM_WIDTH} height="14" fill={room.shelfStyle === "steel" ? "#2a2420" : `url(#${uid}-woodtex)`} />
+        <rect x={ROOM_MIN_X} y="544" width={ROOM_WIDTH} height="3" fill="rgba(255,236,200,0.32)" />
+        <rect x={ROOM_MIN_X} y="554" width={ROOM_WIDTH} height="6" fill="rgba(28,16,8,0.38)" />
+        <ellipse cx="195" cy="558" rx="196" ry="16" fill="rgba(16,10,6,0.42)" />
+        {room.rug !== "none" && <ellipse cx={rugPos.x} cy={rugPos.y + 8} rx="150" ry="28" fill="rgba(20,12,8,0.22)" />}
+        {room.lamp !== "fairy" && room.lamp !== "none" && <ellipse cx={lampPos.x} cy={lampPos.y + 2} rx="28" ry="7" fill="rgba(20,12,8,0.28)" />}
+        {room.plants !== "none" && !plantElevated && <ellipse cx={plantPos.x} cy={plantPos.y + 2} rx="26" ry="7" fill="rgba(20,12,8,0.26)" />}
         {room.rug !== "none" && (
           <g data-decor="rug" data-decor-x={rugPos.x} data-decor-y={rugPos.y} onPointerDown={(event) => beginDecor("rug", event)} style={{ cursor: moveMode ? "grab" : undefined }}>
             <RugArt uid={uid} kind={room.rug} x={rugPos.x} y={rugPos.y} lighting={room.lighting} />

@@ -21,6 +21,7 @@ import { FLOOR_HARDWOOD, WALL_PLASTER, realisticCutout, woodTexture } from "@/li
 import { ROOM_HEIGHT, ROOM_MIN_X, ROOM_MIN_Y, ROOM_WIDTH } from "@/lib/room-space";
 import { WINDOW_SCENES } from "@/lib/rooms";
 import { RealisticCutout, RealisticThumb } from "./realistic-art";
+import { EREADER_SCREEN, ereaderStandSrc, type EreaderSticker } from "@/lib/ereader";
 
 type Ink = string;
 
@@ -1166,6 +1167,78 @@ function trinketShape(uid: string, id: string, x: number, y: number, lighting: s
   return <circle cx={x + 10} cy={y - 8} r="5" fill="#d9c2a3" />;
 }
 
+function EreaderStandArt({
+  uid,
+  x,
+  y,
+  caseColor,
+  stickers,
+  coverUrl,
+  lighting,
+}: {
+  uid: string;
+  x: number;
+  y: number;
+  caseColor: string;
+  stickers: string[];
+  coverUrl?: string;
+  lighting: string;
+}) {
+  const width = 64;
+  const height = 88;
+  const left = x - width / 2;
+  const top = y - height;
+  const points = EREADER_SCREEN.map(([px, py]) => `${left + px * width},${top + py * height}`).join(" ");
+  const xs = EREADER_SCREEN.map(([px]) => left + px * width);
+  const ys = EREADER_SCREEN.map(([, py]) => top + py * height);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const stickerIds = stickers.filter((item): item is EreaderSticker => item === "star" || item === "moon" || item === "coffee" || item === "leaf" || item === "badge");
+  return (
+    <g>
+      <ellipse cx={x + 1} cy={y - 0.4} rx={24} ry={4.2} fill="rgba(28,16,8,0.38)" />
+      <image href={ereaderStandSrc(caseColor)} x={left} y={top} width={width} height={height} preserveAspectRatio="xMidYMid meet" />
+      <clipPath id={`${uid}-screen`}>
+        <polygon points={points} />
+      </clipPath>
+      {coverUrl ? (
+        <g clipPath={`url(#${uid}-screen)`}>
+          <image
+            href={coverUrl}
+            x={minX}
+            y={minY}
+            width={maxX - minX}
+            height={maxY - minY}
+            preserveAspectRatio="xMidYMid slice"
+            opacity={lighting === "night" || lighting === "evening" ? 0.78 : 0.92}
+          />
+          <polygon points={points} fill="rgba(228, 222, 210, 0.22)" />
+        </g>
+      ) : (
+        <g clipPath={`url(#${uid}-screen)`}>
+          <polygon points={points} fill="#e3ddd3" />
+          <circle cx={x + 1} cy={(minY + maxY) / 2 - 1} r={5.2} fill="#cfc6b8" />
+          <circle cx={x + 3.4} cy={(minY + maxY) / 2 - 2.2} r={4.4} fill="#e3ddd3" />
+        </g>
+      )}
+      <polygon points={points} fill="none" stroke="rgba(48,42,36,0.35)" strokeWidth="0.55" />
+      {stickerIds.map((sticker, index) => (
+        <image
+          key={sticker}
+          href={`/realistic/ereader-sticker-${sticker}.webp`}
+          x={left + width * 0.28 + index * 8.4}
+          y={top + height * 0.705}
+          width={9}
+          height={9}
+          preserveAspectRatio="xMidYMid meet"
+        />
+      ))}
+    </g>
+  );
+}
+
 function hitBox(id: string, x: number, y: number, shelf: boolean, surface?: string) {
   if (HANGING_TRINKET_IDS.has(id)) return { x: 18, y: 164, w: 354, h: 58 };
   if (WINDOW_TRINKET_IDS.has(id)) return { x: x - 28, y: y - 28, w: 56, h: 52 };
@@ -1186,6 +1259,9 @@ export const TrinketArt = memo(function TrinketArt({
   onItemPointerDown,
   onItemTap,
   reactId,
+  ereaderCover,
+  ereaderCase = "black",
+  ereaderStickers = [],
 }: {
   uid: string;
   ids: string[];
@@ -1197,6 +1273,9 @@ export const TrinketArt = memo(function TrinketArt({
   onItemPointerDown?: (id: string, event: ReactPointerEvent<SVGGElement>) => void;
   onItemTap?: (id: string) => void;
   reactId?: string | null;
+  ereaderCover?: string;
+  ereaderCase?: string;
+  ereaderStickers?: string[];
 }) {
   const ordered = [...ids].sort((a, b) => {
     if (a === "stack") return -1;
@@ -1239,7 +1318,18 @@ export const TrinketArt = memo(function TrinketArt({
             )}
             {id === "harvest-moon" && <HarvestMoon lighting={lighting} x={pos.x} y={pos.y} />}
             {id === "garden-window" && <GardenWindowGlow lighting={lighting} x={pos.x} y={pos.y} />}
-            {!hanging && !windowed && realisticCutout(id) && (
+            {id === "ereader-stand" && (
+              <EreaderStandArt
+                uid={`${uid}-ereader`}
+                x={pos.x}
+                y={pos.y}
+                caseColor={ereaderCase}
+                stickers={ereaderStickers}
+                coverUrl={ereaderCover}
+                lighting={lighting}
+              />
+            )}
+            {id !== "ereader-stand" && !hanging && !windowed && realisticCutout(id) && (
               <>
                 {(id === "crystal-snow-lantern" || id === "cobweb-lantern" || id === "twinkle-lights" || id === "mars-amber-lantern" || id === "stormglass-lantern" || id === "starlight-orbs" || id === "starlight-cauldron" || id === "wizard-lantern-staff" || id === "floating-candle-trio" || id === "glowing-potion-vials" || id === "neon-gold-glass-lantern" || id === "glowing-loot-chest" || id === "emerald-sovereign-amulet" || id === "flaming-gold-greatsword" || id === "luminous-spice-vial" || id === "eight-pointed-star-relic" || id === "gold-pocket-watch" || id === "goblin-brew-bomb") && (lightingMode(lighting) === "night" || lightingMode(lighting) === "golden") && (
                   <circle cx={pos.x} cy={pos.y - (realisticCutout(id)?.height ?? 40) * 0.62} r={lightingMode(lighting) === "night" ? 22 : 16} fill={`url(#${uid}-lamp-glow)`} opacity={lightingMode(lighting) === "night" ? 0.55 : 0.32} />
@@ -1252,12 +1342,12 @@ export const TrinketArt = memo(function TrinketArt({
                 )}
               </>
             )}
-            {!hanging && !windowed && !realisticCutout(id) && shelf && (
+            {id !== "ereader-stand" && !hanging && !windowed && !realisticCutout(id) && shelf && (
               <g transform={`translate(${pos.x} ${pos.y}) scale(1.45) translate(${-pos.x} ${-pos.y})`}>
                 {trinketShape(uid, id, pos.x, pos.y, lighting)}
               </g>
             )}
-            {!hanging && !windowed && !realisticCutout(id) && !shelf && trinketShape(uid, id, pos.x, pos.y, lighting)}
+            {id !== "ereader-stand" && !hanging && !windowed && !realisticCutout(id) && !shelf && trinketShape(uid, id, pos.x, pos.y, lighting)}
             {(moveMode || SLEEPING_PET_IDS.has(id)) && (
               <rect
                 x={hanging ? box.x + (pos.x - HANG_DEFAULT.x) : windowed ? pos.x - 28 : box.x}

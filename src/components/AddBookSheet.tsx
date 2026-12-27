@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { api, ApiError } from "./api";
 import { IsbnScanner } from "./IsbnScanner";
+import { KindleImport } from "./KindleImport";
 import type { BillingState } from "./PlusModal";
+import { BOOK_FORMATS, formatLabel } from "@/lib/book-format";
 
 type Hit = {
   title: string;
@@ -40,7 +42,8 @@ export function AddBookSheet({
   const [scanner, setScanner] = useState(false);
   const [message, setMessage] = useState("");
   const [pick, setPick] = useState<Hit | null>(null);
-  const [mode, setMode] = useState<"search" | "isbn" | "shelf">("search");
+  const [mode, setMode] = useState<"search" | "isbn" | "shelf" | "import">("search");
+  const [format, setFormat] = useState("hardcover");
   const [photo, setPhoto] = useState("");
   const [batch, setBatch] = useState("");
   const [scanNote, setScanNote] = useState("");
@@ -74,6 +77,7 @@ export function AddBookSheet({
           status: mode === "reading" ? "reading" : mode === "tbr" ? "want_to_read" : "finished",
           owned: mode === "shelf",
           roomId: mode === "shelf" ? roomId : undefined,
+          format,
         }),
       });
       setMessage(mode === "shelf" ? `${hit.title} is on ${roomName}.` : mode === "reading" ? `${hit.title} is now reading.` : `${hit.title} is on your TBR.`);
@@ -97,7 +101,15 @@ export function AddBookSheet({
           <button className={mode === "search" ? "on" : ""} onClick={() => setMode("search")}>Search</button>
           <button className={mode === "isbn" ? "on" : ""} onClick={() => { setMode("isbn"); setScanner(true); }}>Scan ISBN</button>
           <button className={mode === "shelf" ? "on" : ""} onClick={() => setMode("shelf")}>Snap Shelf Photo</button>
+          <button className={mode === "import" ? "on" : ""} onClick={() => setMode("import")}>Import</button>
         </div>
+        <p className="muted">Format</p>
+        <div className="chip-row format-pills" role="group" aria-label="Book format">
+          {BOOK_FORMATS.map((item) => (
+            <button key={item} className={`chip ${format === item ? "on" : ""}`} onClick={() => setFormat(item)}>{formatLabel(item)}</button>
+          ))}
+        </div>
+        {mode === "import" && <KindleImport onImported={onAdded} />}
         {mode === "search" && (
           <div style={{ display: "flex", gap: 8 }}>
             <input className="field" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search title or author" onKeyDown={(event) => event.key === "Enter" && search()} />

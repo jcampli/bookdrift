@@ -29,6 +29,7 @@ export async function POST(request: Request) {
       roomId?: string;
       shelfId?: string;
       slotIndex?: number;
+      format?: string;
     }>(request);
     let book;
     if (body.workId) {
@@ -39,10 +40,11 @@ export async function POST(request: Request) {
     } else {
       return json({ error: "Choose a book to add." }, 400);
     }
-    if (body.owned || body.roomId) {
+    if (body.owned || body.roomId || body.format) {
       book = await updateLibraryItem(user.id, book.itemId, {
-        owned: true,
+        owned: body.owned || body.roomId ? true : undefined,
         status: body.status ?? book.status,
+        format: body.format,
       });
     }
     if (body.roomId) {

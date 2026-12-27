@@ -176,6 +176,7 @@ export const TRINKETS: Trinket[] = [
   { id: "bust", name: "Small bust", blurb: "A plaster head, gallery scale.", core: true },
   { id: "bowl", name: "Shallow bowl", blurb: "For keys, or nothing at all.", core: true },
   { id: "clock", name: "Desk clock", blurb: "Brass, no ticking drawn.", core: true },
+  { id: "ereader-stand", name: "Cozy E-Reader Stand", blurb: "A matte e-ink reader on a walnut stand, showing the book you have open.", core: true },
   { id: "first-spine", name: "Brass bookend", blurb: "Unlocked when you place a first book.", core: false, unlock: "Place your first book" },
   { id: "five-read", name: "Reading ribbon", blurb: "Unlocked after five finished books.", core: false, unlock: "Finish 5 books" },
   { id: "ten-read", name: "Laurel pin", blurb: "Unlocked after ten finished books.", core: false, unlock: "Finish 10 books" },

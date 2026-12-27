@@ -18,6 +18,8 @@ import { packIdForItem } from "@/lib/decor-packs";
 import { DISPLAY_MODES } from "@/lib/flair";
 import { SHELF_SHAPES } from "@/lib/shelf-geometry";
 import { AddBookSheet } from "./AddBookSheet";
+import { EREADER_CASES, EREADER_CASE_LABEL, EREADER_STICKERS, EREADER_STICKER_LABEL } from "@/lib/ereader";
+import { formatLabel } from "@/lib/book-format";
 import { DecorShop } from "./DecorShop";
 import { PlusModal, type BillingState } from "./PlusModal";
 import { SeriesPanel } from "./SeriesPanel";
@@ -46,6 +48,8 @@ function applyRoomPatch(room: RoomView, patch: Record<string, unknown>): RoomVie
     ...(typeof patch.templateId === "string" ? { templateId: patch.templateId } : {}),
     ...(Array.isArray(patch.trinkets) ? { trinkets: patch.trinkets.filter((id): id is string => typeof id === "string") } : {}),
     ...(patch.decorLayout && typeof patch.decorLayout === "object" ? { decorLayout: patch.decorLayout as DecorLayout } : {}),
+    ...(typeof patch.ereaderCase === "string" ? { ereaderCase: patch.ereaderCase } : {}),
+    ...(Array.isArray(patch.ereaderStickers) ? { ereaderStickers: patch.ereaderStickers.filter((id): id is string => typeof id === "string") } : {}),
   };
 }
 
@@ -68,6 +72,7 @@ export function RoomPage() {
   const [activeBook, setActiveBook] = useState<BookView | null>(null);
   const [query, setQuery] = useState("");
   const [shelfFilter, setShelfFilter] = useState<"owned" | "loved">("owned");
+  const [formatFilter, setFormatFilter] = useState("");
   const [error, setError] = useState("");
   const [packPreview, setPackPreview] = useState<string | null>(null);
 
@@ -99,10 +104,11 @@ export function RoomPage() {
     return books.filter((book) => {
       if (!book.owned && !book.loved) return false;
       if (shelfFilter === "loved") return book.loved;
+      if (formatFilter && book.format !== formatFilter) return false;
       if (trope && !book.tropes.includes(trope) && !books.some((other) => other.placement?.stackIds.includes(book.itemId) && other.tropes.includes(trope))) return false;
       return true;
     });
-  }, [books, shelfFilter, trope]);
+  }, [books, shelfFilter, trope, formatFilter]);
   const sceneBooks = useMemo(() => {
     const visible = new Set(shelfBooks.map((book) => book.itemId));
     const companions = books.filter((book) => shelfBooks.some((placed) => placed.placement?.stackIds.includes(book.itemId)) && !visible.has(book.itemId));
@@ -271,6 +277,19 @@ export function RoomPage() {
             </div>
           )}
         </div>
+        {room && (
+          <label className="muted" htmlFor="shelf-format-filter" style={{ display: "flex", alignItems: "center", gap: 8, margin: "8px 0 4px" }}>
+            Format
+            <select id="shelf-format-filter" className="filter-select" style={{ flex: 1 }} value={formatFilter} onChange={(event) => setFormatFilter(event.target.value)}>
+              <option value="">All formats</option>
+              <option value="kindle">Kindle / E-book</option>
+              <option value="hardcover">Hardcover</option>
+              <option value="paperback">Paperback</option>
+              <option value="audiobook">Audiobook</option>
+              <option value="special_edition">Special Edition</option>
+            </select>
+          </label>
+        )}
 
         {packPreview && (
           <div className="pack-preview-banner">
@@ -290,6 +309,11 @@ export function RoomPage() {
             selectedDecorId={selectedDecorId}
             onSelectBook={onSelectBook}
             onSelectDecor={selectDecor}
+            ereaderCover={(() => {
+              const reading = books.filter((book) => book.status === "reading");
+              const current = reading.find((book) => book.format === "kindle") ?? reading[0];
+              return current?.customCoverImage || current?.coverUrl || "";
+            })()}
             onMoveDecor={moveDecor}
             onDropSlot={onDropSlot}
             onBookTap={onBookTap}
@@ -331,6 +355,15 @@ export function RoomPage() {
             <button className={shelfFilter === "owned" ? "on" : ""} onClick={() => setShelfFilter("owned")}>Owned</button>
             <button className={shelfFilter === "loved" ? "on" : ""} onClick={() => setShelfFilter("loved")}>Loved</button>
           </div>
+          <label className="muted" htmlFor="format-filter">Format</label>
+          <select id="format-filter" className="filter-select" style={{ width: "100%", margin: "6px 0 14px" }} value={formatFilter} onChange={(event) => setFormatFilter(event.target.value)}>
+            <option value="">All formats</option>
+            <option value="kindle">Kindle / E-book</option>
+            <option value="hardcover">Hardcover</option>
+            <option value="paperback">Paperback</option>
+            <option value="audiobook">Audiobook</option>
+            <option value="special_edition">Special Edition</option>
+          </select>
           <label className="muted" htmlFor="mood-filter">Mood</label>
           <select id="mood-filter" className="filter-select" style={{ width: "100%", margin: "6px 0 14px" }} value={trope} onChange={(event) => setTrope(event.target.value)}>
             <option value="">All moods</option>
@@ -493,6 +526,24 @@ export function RoomPage() {
               );
             })}
           </div>
+          {room.trinkets.includes("ereader-stand") && (
+            <div style={{ marginBottom: 14 }}>
+              <p className="muted">Cozy E-Reader Stand</p>
+              <div className="chip-row">
+                {EREADER_CASES.map((item) => (
+                  <button key={item} className={`chip ${room.ereaderCase === item ? "on" : ""}`} onClick={() => patchRoom({ ereaderCase: item })}>{EREADER_CASE_LABEL[item]}</button>
+                ))}
+              </div>
+              <div className="chip-row">
+                {EREADER_STICKERS.map((item) => {
+                  const on = (room.ereaderStickers ?? []).includes(item);
+                  return (
+                    <button key={item} className={`chip ${on ? "on" : ""}`} onClick={() => patchRoom({ ereaderStickers: on ? (room.ereaderStickers ?? []).filter((id) => id !== item) : [...(room.ereaderStickers ?? []), item] })}>{EREADER_STICKER_LABEL[item]}</button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <p className="muted">Shelf objects</p>
           <div className="decor-grid">
             {TRINKETS.filter((item) => !item.id.startsWith("shelf-") && (item.core || trinkets.find((trinket) => trinket.id === item.id)?.unlocked || Boolean(packIdForItem(item.id)))).map((item) => {
@@ -533,7 +584,7 @@ export function RoomPage() {
                 setPanel("none");
               }}>
                 {book.coverUrl && <img src={book.coverUrl} alt="" width={36} height={54} decoding="async" style={{ objectFit: "cover" }} />}
-                <span><strong className="serif">{book.title}</strong><br /><span className="muted">{book.authors.join(", ")}</span></span>
+                <span><strong className="serif">{book.title}</strong><br /><span className="muted">{book.authors.join(", ")} · {formatLabel(book.format)}</span></span>
               </button>
             ))}
             {!unplaced.length && <p className="muted">Every book has a place, or nothing matches.</p>}

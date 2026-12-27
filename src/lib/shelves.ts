@@ -4,6 +4,7 @@ import { ownedPackItems, assertCanAddRoom } from "./billing-state";
 import { packIdForItem } from "./decor-packs";
 import { ARTS, RUGS, templateById, TRINKETS, WINDOWS } from "./rooms";
 import { sanitizeDecorLayout, type DecorLayout } from "./decor-layout";
+import { isEreaderCase, sanitizeEreaderStickers } from "./ereader";
 import { isShelfShape, shelfShape } from "./shelf-geometry";
 import { isDisplayMode, type DisplayMode } from "./flair";
 
@@ -32,6 +33,8 @@ export type RoomView = {
   fairyLights: boolean;
   trinkets: string[];
   decorLayout: DecorLayout;
+  ereaderCase: string;
+  ereaderStickers: string[];
   shelves: ShelfView[];
 };
 
@@ -118,6 +121,8 @@ export async function listRooms(userId: string): Promise<RoomView[]> {
     fairy_lights?: number;
     trinkets: string;
     decor_layout?: string;
+    ereader_case?: string;
+    ereader_stickers?: string;
   }>("SELECT * FROM rooms WHERE user_id = ? ORDER BY sort_order, created_at", [userId]);
 
   const result: RoomView[] = [];
@@ -143,6 +148,8 @@ export async function listRooms(userId: string): Promise<RoomView[]> {
       fairyLights: asInt(room.fairy_lights) === 1,
       trinkets: parseJson<string[]>(room.trinkets, []),
       decorLayout: sanitizeDecorLayout(parseJson<unknown>(room.decor_layout ?? "{}", {})),
+      ereaderCase: isEreaderCase(room.ereader_case ?? "") ? room.ereader_case ?? "black" : "black",
+      ereaderStickers: sanitizeEreaderStickers(parseJson<unknown>(room.ereader_stickers ?? "[]", [])),
       shelves: shelves.map((shelf) => ({
         id: shelf.id,
         name: shelf.name,
@@ -199,6 +206,12 @@ export async function updateRoom(userId: string, roomId: string, patch: Record<s
   }
   if ("fairyLights" in patch) {
     await query("UPDATE rooms SET fairy_lights = ? WHERE id = ? AND user_id = ?", [patch.fairyLights ? 1 : 0, roomId, userId]);
+  }
+  if (typeof patch.ereaderCase === "string" && isEreaderCase(patch.ereaderCase)) {
+    await query("UPDATE rooms SET ereader_case = ? WHERE id = ? AND user_id = ?", [patch.ereaderCase, roomId, userId]);
+  }
+  if ("ereaderStickers" in patch) {
+    await query("UPDATE rooms SET ereader_stickers = ? WHERE id = ? AND user_id = ?", [JSON.stringify(sanitizeEreaderStickers(patch.ereaderStickers)), roomId, userId]);
   }
   if ("gallery" in patch) {
     const gallery = sanitizeGallery(patch.gallery).filter((frame) => frame.art === "photo" || packItemAllowed(frame.art, packItems));

@@ -59,6 +59,7 @@ try {
     ["custom_spine_image", "TEXT NOT NULL DEFAULT ''"],
     ["custom_edges_image", "TEXT NOT NULL DEFAULT ''"],
     ["custom_cover_image", "TEXT NOT NULL DEFAULT ''"],
+    ["asin", "TEXT NOT NULL DEFAULT ''"],
   ]) {
     await client.query(`ALTER TABLE library_items ADD COLUMN IF NOT EXISTS ${column[0]} ${column[1]}`);
   }
@@ -84,6 +85,8 @@ try {
   await client.query(`ALTER TABLE rooms ADD COLUMN IF NOT EXISTS shelf_shape TEXT NOT NULL DEFAULT 'classic'`);
   await client.query(`ALTER TABLE rooms ADD COLUMN IF NOT EXISTS gallery TEXT NOT NULL DEFAULT '[]'`);
   await client.query(`ALTER TABLE rooms ADD COLUMN IF NOT EXISTS fairy_lights INTEGER NOT NULL DEFAULT 0`);
+  await client.query(`ALTER TABLE rooms ADD COLUMN IF NOT EXISTS ereader_case TEXT NOT NULL DEFAULT 'black'`);
+  await client.query(`ALTER TABLE rooms ADD COLUMN IF NOT EXISTS ereader_stickers TEXT NOT NULL DEFAULT '[]'`);
   await client.query(`
     CREATE TABLE IF NOT EXISTS quotes (
       id TEXT PRIMARY KEY,

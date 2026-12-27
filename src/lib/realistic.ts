@@ -27,6 +27,7 @@ const CUTOUTS: Record<string, RealisticCutout> = {
   cat: { src: `${REALISTIC_BASE}/trinket-cat.webp`, width: 26, height: 44 },
   hourglass: { src: `${REALISTIC_BASE}/trinket-hourglass.webp`, width: 22, height: 40 },
   clock: { src: `${REALISTIC_BASE}/trinket-clock.webp`, width: 26, height: 40 },
+  "ereader-stand": { src: `${REALISTIC_BASE}/ereader-stand.webp`, width: 64, height: 88 },
   globe: { src: `${REALISTIC_BASE}/trinket-globe.webp`, width: 28, height: 44 },
   bust: { src: `${REALISTIC_BASE}/trinket-bust.webp`, width: 26, height: 44 },
   vinyl: { src: `${REALISTIC_BASE}/trinket-vinyl.webp`, width: 64, height: 36 },

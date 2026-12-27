@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { AppChrome } from "./AppChrome";
 import { api } from "./api";
 import { IsbnScanner } from "./IsbnScanner";
@@ -9,6 +9,9 @@ import { TROPES } from "@/lib/flair";
 import Link from "next/link";
 import { TbrJar } from "./TbrJar";
 import { PlacementToast, type PlacementNotice } from "./PlacementToast";
+import { KindleImport } from "./KindleImport";
+import { FormatBadge } from "./FormatBadge";
+import { BookDetailSheet } from "./BookDetailSheet";
 
 type Hit = {
   title: string;
@@ -35,11 +38,14 @@ export function LibraryPage() {
   const [jar, setJar] = useState(false);
   const [view, setView] = useState<"tbr" | "dnf">("tbr");
   const [notice, setNotice] = useState<PlacementNotice | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [formatFilter, setFormatFilter] = useState("");
+  const [active, setActive] = useState<BookView | null>(null);
 
   async function reload() {
     const data = await api<{ books: BookView[] }>("/api/library");
     setBooks(data.books);
+    setActive((current) => data.books.find((book) => book.itemId === current?.itemId) ?? null);
   }
 
   useEffect(() => {
@@ -79,18 +85,9 @@ export function LibraryPage() {
       </div>
       <div className="toolbar-row" style={{ marginTop: 10 }}>
         <button className="quiet-btn" onClick={() => setScanner(true)}>Scan ISBN</button>
-        <button className="quiet-btn" onClick={() => fileRef.current?.click()}>Import CSV</button>
+        <button className="quiet-btn" onClick={() => setImportOpen(true)}>Import</button>
         <Link href="/series" className="quiet-btn" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Series</Link>
         <button className="quiet-btn" onClick={() => setJar(true)}>TBR Jar</button>
-        <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={async (event) => {
-          const file = event.target.files?.[0];
-          if (!file) return;
-          const form = new FormData();
-          form.set("file", file);
-          const data = await api<{ imported: number; format: string }>("/api/import", { method: "POST", body: form });
-          setMessage(`Imported ${data.imported} books from ${data.format}.`);
-          await reload();
-        }} />
       </div>
       {message && <p className="muted">{message}</p>}
 
@@ -122,19 +119,29 @@ export function LibraryPage() {
           <option value="">All moods</option>
           {TROPES.map((item) => <option key={item} value={item}>{item}</option>)}
         </select>
+        <label className="muted" htmlFor="tbr-format">Format</label>
+        <select id="tbr-format" className="filter-select" value={formatFilter} onChange={(event) => setFormatFilter(event.target.value)}>
+          <option value="">All formats</option>
+          <option value="kindle">Kindle / E-book</option>
+          <option value="hardcover">Hardcover</option>
+          <option value="paperback">Paperback</option>
+          <option value="audiobook">Audiobook</option>
+          <option value="special_edition">Special Edition</option>
+        </select>
       </div>
       <section style={{ marginTop: 8, display: "grid", gap: 8 }}>
-        {books.filter((book) => book.status === (view === "dnf" ? "dnf" : "want_to_read") && (!trope || book.tropes.includes(trope))).map((book) => (
+        {books.filter((book) => book.status === (view === "dnf" ? "dnf" : "want_to_read") && (!trope || book.tropes.includes(trope)) && (!formatFilter || book.format === formatFilter)).map((book) => (
           <div key={book.itemId} className="card" style={{ display: "flex", gap: 10, padding: 10, alignItems: "center" }}>
             {book.coverUrl && <img src={book.coverUrl} alt="" width={42} height={64} style={{ objectFit: "cover" }} />}
-            <div style={{ flex: 1 }}>
+            <button className="reading-title" style={{ flex: 1, textAlign: "left" }} onClick={() => setActive(book)}>
               <strong className="serif">{book.title}</strong>
               <div className="muted">{book.authors.join(", ")}{book.owned ? " · Owned" : ""}{book.rating ? ` · ${book.rating}★` : ""}{book.loanedTo ? ` · Lent to ${book.loanedTo}` : ""}</div>
+              <FormatBadge format={book.format} />
               {view === "dnf" && <div className="muted">{book.dnfPage ? `Stopped on page ${book.dnfPage}` : "Did not finish"}{book.dnfReason ? ` · ${book.dnfReason}` : ""}</div>}
               <div className="chip-row" style={{ paddingBottom: 0 }}>
                 {book.tropes.map((item) => <span key={item} className="badge">{item}</span>)}
               </div>
-            </div>
+            </button>
             <div style={{ display: "grid", gap: 6 }}>
               <button className="btn" onClick={async () => {
                 await api(`/api/library/${book.itemId}`, { method: "PATCH", body: JSON.stringify({ status: "reading" }) });
@@ -163,6 +170,16 @@ export function LibraryPage() {
       {notice && <PlacementToast notice={notice} onClose={() => setNotice(null)} />}
 
       {scanner && <IsbnScanner isbn={isbn} setIsbn={setIsbn} onLookup={lookup} onClose={() => setScanner(false)} />}
+      {importOpen && (
+        <>
+          <div className="backdrop" onClick={() => setImportOpen(false)} />
+          <div className="sheet">
+            <div className="sheet-head"><h2 className="serif">Import books</h2><button className="chip" onClick={() => setImportOpen(false)}>Close</button></div>
+            <KindleImport onImported={reload} />
+          </div>
+        </>
+      )}
+      {active && <BookDetailSheet book={books.find((book) => book.itemId === active.itemId) ?? active} onClose={() => setActive(null)} onChanged={reload} />}
     </AppChrome>
   );
 }

@@ -4,6 +4,7 @@ type Stats = {
   averageRating: number | null;
   tropes: { name: string; count: number }[];
   formats: { name: string; count: number }[];
+  formatGroups?: { name: string; label: string; count: number }[];
   months: { month: string; books: number; pages: number }[];
   totalMinutes: number;
   totalBooks: number;
@@ -13,7 +14,7 @@ type Stats = {
 const FORMAT_LABEL: Record<string, string> = {
   hardcover: "Hardcover",
   paperback: "Paperback",
-  kindle: "Kindle",
+  kindle: "Kindle / E-book",
   audiobook: "Audiobook",
   special_edition: "Special Edition",
 };
@@ -43,6 +44,16 @@ export function ReadingStats({ stats, onWrapped }: { stats: Stats; onWrapped: ()
           <div key={item.name} className="bar-row">
             <span>{item.name}</span>
             <i style={{ width: `${(item.count / maxTrope) * 100}%` }} />
+            <em>{item.count}</em>
+          </div>
+        ))}
+      </div>
+      <p className="muted">Kindle, physical, and audio</p>
+      <div className="bar-list">
+        {(stats.formatGroups ?? []).map((item) => (
+          <div key={item.name} className="bar-row">
+            <span>{item.label}</span>
+            <i style={{ width: `${(item.count / Math.max(1, ...(stats.formatGroups ?? []).map((group) => group.count))) * 100}%` }} />
             <em>{item.count}</em>
           </div>
         ))}

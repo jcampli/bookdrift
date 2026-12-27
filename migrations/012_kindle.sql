@@ -1,0 +1,3 @@
+ALTER TABLE library_items ADD COLUMN asin TEXT NOT NULL DEFAULT '';
+ALTER TABLE rooms ADD COLUMN ereader_case TEXT NOT NULL DEFAULT 'black';
+ALTER TABLE rooms ADD COLUMN ereader_stickers TEXT NOT NULL DEFAULT '[]';

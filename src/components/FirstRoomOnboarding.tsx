@@ -40,6 +40,8 @@ function previewRoom(input: {
     fairyLights: input.fairyLights,
     trinkets: ["stack", "mug", "candle", "bookends"],
     decorLayout: {},
+    ereaderCase: "black",
+    ereaderStickers: [],
     shelves: [
       { id: "ledge", name: "Display ledge", kind: "ledge", slotCount: 4, sortOrder: 0 },
       { id: "row0", name: "Upper row", kind: "row", slotCount: 8, sortOrder: 1 },

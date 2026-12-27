@@ -48,6 +48,7 @@ export type BookView = {
   palette: string[];
   publisher: string;
   format: BookFormat;
+  asin: string;
   dnfPage: number | null;
   dnfReason: string;
   rereadCount: number;
@@ -99,6 +100,7 @@ type ItemRow = {
   palette: string | null;
   publisher: string | null;
   book_format: string | null;
+  asin: string | null;
   dnf_page: number | null;
   dnf_reason: string | null;
   reread_count: number | null;
@@ -121,7 +123,7 @@ const ITEM_SELECT = `
     library_items.notes, library_items.custom_shelves, library_items.series_name, library_items.series_number, library_items.series_total,
     editions.isbn13, editions.page_count, editions.cover_url, editions.palette, editions.publisher,
     library_items.custom_spine_image, library_items.custom_edges_image, library_items.custom_cover_image,
-    library_items.format AS book_format, library_items.dnf_page, library_items.dnf_reason,
+    library_items.format AS book_format, library_items.asin, library_items.dnf_page, library_items.dnf_reason,
     library_items.reread_count, library_items.reread_dates, library_items.loaned_to, library_items.loaned_at,
     placements.shelf_id, placements.slot_index, placements.face_out, placements.display_mode, placements.stacked, placements.stack_ids, shelves.room_id
   FROM library_items
@@ -155,6 +157,7 @@ export function publicBook(book: BookView): BookView {
     customShelves: [],
     dnfPage: null,
     dnfReason: "",
+    asin: "",
     rereadCount: 0,
     rereadDates: [],
     loanedTo: "",
@@ -218,6 +221,7 @@ export function mapBook(row: ItemRow): BookView {
     palette: palette.length ? palette : fallbackPalette(`${row.title}|${authors.join(",")}`),
     publisher: row.publisher ?? "",
     format: isBookFormat(row.book_format ?? "") ? row.book_format as BookFormat : "hardcover",
+    asin: row.asin ?? "",
     dnfPage: row.dnf_page == null ? null : asInt(row.dnf_page),
     dnfReason: row.dnf_reason ?? "",
     rereadCount: asInt(row.reread_count),

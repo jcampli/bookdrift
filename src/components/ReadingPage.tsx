@@ -8,6 +8,7 @@ import { ProgressEditor } from "./ProgressEditor";
 import { ShareStudio } from "./ShareStudio";
 import { api } from "./api";
 import type { BookView } from "@/lib/library";
+import { FormatBadge } from "./FormatBadge";
 
 export function ReadingPage() {
   const [books, setBooks] = useState<BookView[]>([]);
@@ -47,6 +48,7 @@ export function ReadingPage() {
               <button className="reading-title" onClick={() => setActive(book)}>
                 <strong className="serif">{book.title}</strong>
                 <span className="muted">{book.authors.join(", ")}</span>
+                <FormatBadge format={book.format} />
                 {book.rating ? <span className="muted">{book.rating}★</span> : null}
                 <span className="chip-row" style={{ paddingBottom: 0 }}>
                   {book.tropes.map((trope) => <span key={trope} className="badge">{trope}</span>)}

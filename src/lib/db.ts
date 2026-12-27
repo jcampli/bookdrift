@@ -137,6 +137,7 @@ const LIBRARY_COLUMNS: { name: string; sqlite: string; postgres: string }[] = [
   { name: "custom_spine_image", sqlite: "TEXT NOT NULL DEFAULT ''", postgres: "TEXT NOT NULL DEFAULT ''" },
   { name: "custom_edges_image", sqlite: "TEXT NOT NULL DEFAULT ''", postgres: "TEXT NOT NULL DEFAULT ''" },
   { name: "custom_cover_image", sqlite: "TEXT NOT NULL DEFAULT ''", postgres: "TEXT NOT NULL DEFAULT ''" },
+  { name: "asin", sqlite: "TEXT NOT NULL DEFAULT ''", postgres: "TEXT NOT NULL DEFAULT ''" },
 ];
 
 const USER_COLUMNS: { name: string; sqlite: string; postgres: string }[] = [
@@ -160,6 +161,8 @@ const ROOM_COLUMNS: { name: string; sqlite: string; postgres: string }[] = [
   { name: "shelf_shape", sqlite: "TEXT NOT NULL DEFAULT 'classic'", postgres: "TEXT NOT NULL DEFAULT 'classic'" },
   { name: "gallery", sqlite: "TEXT NOT NULL DEFAULT '[]'", postgres: "TEXT NOT NULL DEFAULT '[]'" },
   { name: "fairy_lights", sqlite: "INTEGER NOT NULL DEFAULT 0", postgres: "INTEGER NOT NULL DEFAULT 0" },
+  { name: "ereader_case", sqlite: "TEXT NOT NULL DEFAULT 'black'", postgres: "TEXT NOT NULL DEFAULT 'black'" },
+  { name: "ereader_stickers", sqlite: "TEXT NOT NULL DEFAULT '[]'", postgres: "TEXT NOT NULL DEFAULT '[]'" },
 ];
 
 const EXTRA_TABLES = `

@@ -42,6 +42,7 @@ type Props = {
   onMoveDecor?: (id: string, pos: DecorPos) => void;
   onDropSlot?: (shelfId: string, slotIndex: number) => void;
   onBookTap?: (book: BookView) => void;
+  ereaderCover?: string;
 };
 
 const MATERIALS = ["cloth", "linen", "matte", "leather", "foil"] as const;
@@ -152,6 +153,7 @@ export const RoomScene = memo(function RoomScene({
   onMoveDecor,
   onDropSlot,
   onBookTap,
+  ereaderCover,
 }: Props) {
   const wall = wallColor(room.wall);
   const shelf = shelfTone(room.shelfStyle);
@@ -723,6 +725,13 @@ export const RoomScene = memo(function RoomScene({
           shelfShape={shape}
           moveMode={Boolean(moveMode && interactive)}
           selectedId={selectedDecorId}
+          ereaderCase={room.ereaderCase}
+          ereaderStickers={room.ereaderStickers}
+          ereaderCover={ereaderCover ?? (() => {
+            const reading = books.filter((book) => book.status === "reading");
+            const current = reading.find((book) => book.format === "kindle") ?? reading[0];
+            return current?.customCoverImage || current?.coverUrl || "";
+          })()}
           onItemPointerDown={beginDecor}
           onItemTap={(id) => {
             setPetReact(id);

@@ -34,6 +34,7 @@ type Stats = {
   averageRating: number | null;
   tropes: { name: string; count: number }[];
   formats: { name: string; count: number }[];
+  formatGroups?: { name: string; label: string; count: number }[];
   months: { month: string; books: number; pages: number }[];
   totalMinutes: number;
   totalBooks: number;

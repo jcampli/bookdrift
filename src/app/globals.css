@@ -334,6 +334,18 @@ a { color: inherit; }
   font-size: 12px;
 }
 
+.format-badge {
+  min-height: 20px;
+  padding: 0 7px;
+  font-size: 11px;
+  letter-spacing: 0.01em;
+  background: rgba(140, 74, 50, 0.12);
+  color: #6a3b28;
+}
+
+.format-kindle { background: rgba(90, 104, 92, 0.16); color: #3d4a40; }
+.format-audiobook { background: rgba(92, 112, 140, 0.16); color: #31445c; }
+
 .sheet-head {
   display: flex;
   justify-content: space-between;

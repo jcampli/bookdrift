@@ -143,6 +143,11 @@ export async function readingStats(userId: string) {
     name,
     count: asInt(formatRows.find((row) => row.format === name)?.n),
   }));
+  const formatGroups = [
+    { name: "kindle", label: "Kindle / E-book", count: formats.find((item) => item.name === "kindle")?.count ?? 0 },
+    { name: "physical", label: "Physical", count: formats.filter((item) => item.name !== "kindle" && item.name !== "audiobook").reduce((sum, item) => sum + item.count, 0) },
+    { name: "audio", label: "Audio", count: formats.find((item) => item.name === "audiobook")?.count ?? 0 },
+  ];
   const finishedRows = await query<{ finished_at: string | null; total_pages: number | null; page_count: number | null }>(
     `SELECT library_items.finished_at, library_items.total_pages, editions.page_count
      FROM library_items
@@ -195,6 +200,7 @@ export async function readingStats(userId: string) {
     tropes,
     topMood: tropes[0]?.name ?? null,
     formats,
+    formatGroups,
     months,
     totalBooks: asInt(finishedAll?.n),
     totalPages: asInt(pageTotal?.n),

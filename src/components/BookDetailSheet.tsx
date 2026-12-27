@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import type { BookView } from "@/lib/library";
-import { BOOK_FORMATS } from "@/lib/book-format";
+import { BOOK_FORMATS, formatLabel } from "@/lib/book-format";
+import { openInKindle } from "@/lib/kindle-open";
+import { FormatBadge } from "./FormatBadge";
 import { DISPLAY_MODES, EDITION_TAGS, FEATURED_SPRAYED_EDGES, PAGE_TABS, TROPES } from "@/lib/flair";
 import { api } from "./api";
 import { CozyRead } from "./CozyRead";
@@ -119,6 +121,9 @@ export function BookDetailSheet({
     <div className="sheet">
       <div className="sheet-head"><h2 className="serif">{book.title}</h2><button className="chip" onClick={onClose}>Close</button></div>
       <p className="muted">{book.authors.join(", ")}</p>
+      <div className="chip-row" style={{ paddingBottom: 8 }}>
+        <FormatBadge format={live.format} />
+      </div>
       <div className="book-preview">
         <div className="book-preview-cover" style={{ background: book.palette[0] }}>
           {(live.customCoverImage || book.coverUrl) && <img src={live.customCoverImage || book.coverUrl} alt="" />}
@@ -145,6 +150,9 @@ export function BookDetailSheet({
         }}>{owned ? "Owned" : "Mark owned"}</button>
         <button className={`chip ${loved ? "on" : ""}`} onClick={() => setLoved((value) => !value)}>{loved ? "Loved" : "Mark loved"}</button>
         <button className="chip" onClick={() => setCozy(true)}>Cozy Read</button>
+        {(status === "reading" || status === "want_to_read") && (
+          <button className="quiet-btn" onClick={() => openInKindle(book.title, book.authors, live.asin)}>Open in Kindle</button>
+        )}
       </div>
       <p className="muted" style={{ marginTop: 12 }}>Format</p>
       <div className="chip-row format-pills" role="group" aria-label="Format">
@@ -362,10 +370,3 @@ function labelFor(status: string): string {
   return "Did not finish";
 }
 
-function formatLabel(format: string): string {
-  if (format === "special_edition") return "Special Edition";
-  if (format === "kindle") return "Kindle";
-  if (format === "audiobook") return "Audiobook";
-  if (format === "paperback") return "Paperback";
-  return "Hardcover";
-}

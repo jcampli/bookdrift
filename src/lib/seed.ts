@@ -6,7 +6,7 @@ import { fallbackPalette } from "./palette";
 import { createRoomFromTemplate } from "./shelves";
 import { refreshUnlocks } from "./milestones";
 
-const DEMO_SEED = "realistic-v5";
+const DEMO_SEED = "realistic-v7";
 
 type SeedBook = {
   key: string;
@@ -72,7 +72,7 @@ const READERS: ReaderSeed[] = [
     art: "botanical",
     plants: "monstera",
     lamp: "brass",
-    trinkets: ["stack", "mug", "candle", "bookends", "hourglass", "cat", "dog", "corgi", "sleeping-dog", "shelf-fern"],
+    trinkets: ["stack", "mug", "candle", "bookends", "hourglass", "cat", "dog", "corgi", "sleeping-dog", "shelf-fern", "ereader-stand"],
     gallery: [
       { id: "art", art: "botanical" },
       { id: "frame-2", art: "library" },
@@ -89,6 +89,7 @@ const READERS: ReaderSeed[] = [
       "shelf-fern": { x: 168, y: 384, surface: "stack" },
       window: { x: 122, y: 18, surface: "wall" },
       candle: { x: 214, y: 414, surface: "row1" },
+      "ereader-stand": { x: 292, y: 298, surface: "row0" },
       plant: { x: -42, y: 708, surface: "floor" },
       lamp: { x: 430, y: 728, surface: "floor" },
       dog: { x: -18, y: 772, surface: "floor" },

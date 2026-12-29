@@ -94,12 +94,7 @@ export function ReadingPage() {
         ))}
         {!reading.length && <p className="muted">Nothing is in progress. Start a book from your TBR.</p>}
       </div>
-      {active && (
-        <>
-          <div className="backdrop" onClick={() => setActive(null)} />
-          <BookDetailSheet book={active} onClose={() => setActive(null)} onChanged={reload} />
-        </>
-      )}
+      {active && <BookDetailSheet book={active} onClose={() => setActive(null)} onChanged={reload} />}
       {cozy && <CozyRead book={cozy} onClose={() => setCozy(null)} onChanged={reload} />}
       {share && <ShareStudio books={books} onClose={() => setShare(false)} />}
     </AppChrome>

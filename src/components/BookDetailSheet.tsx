@@ -14,6 +14,7 @@ import { ReadingPlaylists } from "./ReadingPlaylists";
 import Link from "next/link";
 import { PlacementToast, type PlacementNotice } from "./PlacementToast";
 import { CopyPhotos } from "./CopyPhotos";
+import { BookCloseupPhoto } from "./BookCloseupPhoto";
 
 type Quote = { id: string; body: string; page: number | null };
 
@@ -62,6 +63,17 @@ export function BookDetailSheet({
   const [noteBody, setNoteBody] = useState("");
   const [worldNotes, setWorldNotes] = useState<{ id: string; kind: string; name: string; note: string }[]>([]);
   const [notice, setNotice] = useState<PlacementNotice | null>(null);
+  const [closing, setClosing] = useState(false);
+
+  function requestClose() {
+    const reduce = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) {
+      onClose();
+      return;
+    }
+    setClosing(true);
+    window.setTimeout(onClose, 280);
+  }
 
   useEffect(() => {
     setLive(book);
@@ -117,27 +129,30 @@ export function BookDetailSheet({
     await onChanged();
   }
 
+  const previewBook = { ...live, sprayedEdge, sprayedEdgeColor };
+
   return (
-    <div className="sheet">
-      <div className="sheet-head"><h2 className="serif">{book.title}</h2><button className="chip" onClick={onClose}>Close</button></div>
+    <>
+    <div className={`backdrop book-backdrop ${closing ? "is-closing" : ""}`} onClick={requestClose} />
+    <div className={`sheet book-closeup ${closing ? "is-closing" : ""}`} role="dialog" aria-label={book.title}>
+      <div className="sheet-head"><h2 className="serif">{book.title}</h2><button className="chip" onClick={requestClose}>Close</button></div>
       <p className="muted">{book.authors.join(", ")}</p>
       <div className="chip-row" style={{ paddingBottom: 8 }}>
         <FormatBadge format={live.format} />
+        {live.seriesName && <span className="badge">{live.seriesName}{live.seriesNumber ? ` · ${live.seriesNumber}` : ""}{live.seriesTotal ? ` of ${live.seriesTotal}` : ""}</span>}
       </div>
-      <div className="book-preview">
-        <div className="book-preview-cover" style={{ background: book.palette[0] }}>
-          {(live.customCoverImage || book.coverUrl) && <img src={live.customCoverImage || book.coverUrl} alt="" />}
-          <span className={`page-edge edge-${live.sprayedEdge}`} style={live.sprayedEdge === "custom" && live.sprayedEdgeColor ? { background: live.sprayedEdgeColor } : undefined} />
-          {live.pageTabs !== "none" && <span className={`page-tabs tabs-${live.pageTabs}`} />}
-          {live.favoriteSeal && <span className="gold-seal">★</span>}
-        </div>
-        <div>
-          <div className="muted">{live.rating ? `${live.rating} stars` : "Unrated"}</div>
-          <div className="chip-row" style={{ paddingBottom: 0 }}>
-            {live.tropes.map((trope) => <span key={trope} className="badge">{trope}</span>)}
-          </div>
-        </div>
+      <BookCloseupPhoto book={previewBook} />
+      <div className="book-closeup-facts">
+        <span>{live.rating ? `${live.rating} stars` : "Unrated"}</span>
+        <span>{live.progressPercent > 0 ? `${Math.round(live.progressPercent)}% read` : labelFor(live.status)}</span>
+        {live.currentPage && live.totalPages ? <span>Page {live.currentPage} of {live.totalPages}</span> : null}
       </div>
+      {live.tropes.length > 0 && (
+        <div className="chip-row" style={{ paddingBottom: 8 }}>
+          {live.tropes.map((trope) => <span key={trope} className="badge">{trope}</span>)}
+        </div>
+      )}
+      {book.description && <p className="book-closeup-description">{book.description}</p>}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {["reading", "finished", "want_to_read", "dnf"].map((value) => (
           <button key={value} className={`chip ${status === value ? "on" : ""}`} onClick={() => setStatus(value)}>{labelFor(value)}</button>
@@ -347,19 +362,20 @@ export function BookDetailSheet({
       <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
         <button className="btn" onClick={async () => {
           await patch({ status, rating: rating || null, notes, owned, loved, sprayedEdge, sprayedEdgeColor, editionTag, pageTabs, favoriteSeal, tropes, reflection, seriesName, seriesNumber: seriesNumber ? Number(seriesNumber) : null, seriesTotal: seriesTotal ? Number(seriesTotal) : null, dnfPage: dnfPage ? Number(dnfPage) : null, dnfReason });
-          onClose();
+          requestClose();
         }}>Save</button>
         {showUnplace && (
           <button className="btn secondary" onClick={async () => {
             await api("/api/placements", { method: "POST", body: JSON.stringify({ itemId: book.itemId, unplace: true }) });
             await onChanged();
-            onClose();
+            requestClose();
           }}>Return to unplaced</button>
         )}
       </div>
       {cozy && <CozyRead book={live} onClose={() => setCozy(false)} onChanged={onChanged} />}
       {notice && <PlacementToast notice={notice} onClose={() => setNotice(null)} />}
     </div>
+    </>
   );
 }
 

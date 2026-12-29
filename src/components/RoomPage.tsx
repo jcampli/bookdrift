@@ -346,7 +346,7 @@ export function RoomPage() {
         </div>
       </div>
 
-      {panel !== "none" && <div className="backdrop" onClick={() => setPanel("none")} />}
+      {panel !== "none" && panel !== "book" && <div className="backdrop" onClick={() => setPanel("none")} />}
 
       {panel === "more" && room && (
         <div className="sheet">

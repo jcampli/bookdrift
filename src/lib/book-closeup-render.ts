@@ -20,7 +20,7 @@ export type CloseupBook = {
 type Point = [number, number];
 type Quad = [Point, Point, Point, Point];
 
-const PLATES: Record<string, { src: string; pages?: string; quad: Quad; spine?: Quad }> = {
+const PLATES: Record<string, { src: string; pages?: string; quad: Quad; spine?: Quad; paintCover?: boolean }> = {
   edge: {
     src: "/realistic/closeup-edge.webp",
     pages: "/realistic/closeup-edge-pages.png",
@@ -37,10 +37,16 @@ const PLATES: Record<string, { src: string; pages?: string; quad: Quad; spine?: 
     pages: "/realistic/closeup-ribbon-pages.png",
     quad: [[167.4, 168.0], [608.3, 263.9], [577.7, 1010.5], [179.6, 859.0]],
   },
+  foreedge: {
+    src: "/realistic/closeup-foreedge.webp",
+    pages: "/realistic/closeup-foreedge-pages.png",
+    quad: [[176.0, 148.0], [248.0, 156.0], [228.0, 978.0], [166.0, 992.0]],
+    paintCover: false,
+  },
   paperback: {
     src: "/realistic/closeup-paperback.webp",
     pages: "/realistic/closeup-paperback-pages.png",
-    quad: [[168.8, 150.0], [646.5, 215.9], [640.5, 1043.2], [171.5, 929.8]],
+    quad: [[172.0, 158.0], [646.0, 217.0], [646.0, 1006.0], [174.0, 898.0]],
   },
   "paperback-spine": {
     src: "/realistic/closeup-paperback-spine.webp",
@@ -232,6 +238,27 @@ function mapPoint(h: number[], x: number, y: number): Point {
   return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w];
 }
 
+function sampleCover(
+  image: ImageData,
+  pu: number,
+  pv: number,
+  faceW: number,
+  faceH: number,
+): [number, number, number] {
+  const texAspect = image.width / Math.max(image.height, 1);
+  const faceAspect = Math.max(faceW, 1) / Math.max(faceH, 1);
+  let u = clamp(pu, 0, 1);
+  let v = clamp(pv, 0, 1);
+  if (texAspect > faceAspect) {
+    const visible = faceAspect / texAspect;
+    u = (1 - visible) * 0.5 + u * visible;
+  } else if (texAspect < faceAspect) {
+    const visible = texAspect / faceAspect;
+    v = (1 - visible) * 0.42 + v * visible;
+  }
+  return sample(image.data, image.width, image.height, u * (image.width - 1), v * (image.height - 1));
+}
+
 function sample(data: Uint8ClampedArray, width: number, height: number, x: number, y: number): [number, number, number] {
   const x0 = Math.max(0, Math.min(width - 1, Math.floor(x)));
   const y0 = Math.max(0, Math.min(height - 1, Math.floor(y)));
@@ -386,16 +413,16 @@ function mixStops(stops: [number, number, number][], t: number): [number, number
   return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
 }
 
-function marbleColor(u: number, v: number, stops: [number, number, number][]): [number, number, number] {
-  const x = u * 864;
-  const y = v * 1152;
-  let n = Math.sin(x * 0.085 + Math.sin(y * 0.038) * 2.4);
-  n += 0.55 * Math.sin(y * 0.072 + x * 0.018);
-  n += 0.28 * Math.sin(x * 0.21 - y * 0.046 + 0.8);
-  n += 0.12 * Math.sin(x * 0.47 + y * 0.11);
-  let t = clamp((n + 1.55) / 3.1, 0, 1);
-  t = clamp((t - 0.34) / 0.62, 0, 1) ** 0.92;
-  return mixStops(stops, t);
+function marbleColor(pu: number, pv: number, stops: [number, number, number][]): [number, number, number] {
+  // Keep veins broad and faint so a narrow page face stays paper, not a stretched stripe.
+  const x = pu * 90;
+  const y = pv * 280;
+  let n = Math.sin(x * 0.07 + Math.sin(y * 0.02) * 1.4);
+  n += 0.35 * Math.sin(y * 0.035 + x * 0.02);
+  n += 0.12 * Math.sin(x * 0.09 - y * 0.025 + 0.8);
+  const t = clamp((n + 1.4) / 2.8, 0, 1);
+  const vein = clamp((t - 0.64) / 0.3, 0, 1) ** 1.35;
+  return mixStops(stops, vein * 0.34);
 }
 
 function edgeColor(
@@ -407,25 +434,25 @@ function edgeColor(
   pu: number,
   pv: number,
   floral: ImageData | null,
+  faceW: number,
+  faceH: number,
 ): [number, number, number] | null {
   const edge = book.sprayedEdge;
   if (!edge || edge === "none") return null;
   if (edge === "custom") return hexToRgb(book.sprayedEdgeColor || "#c9a227");
   if (edge === "marble" || edge === "marbled-gold") {
     const stops: [number, number, number][] = edge === "marble"
-      ? [[236, 226, 208], [168, 158, 146], [92, 88, 84], [48, 46, 44]]
-      : [[236, 226, 208], [214, 186, 112], [176, 142, 62], [92, 78, 48]];
-    return marbleColor(x / Math.max(width - 1, 1), y / Math.max(height - 1, 1), stops);
+      ? [[236, 228, 214], [222, 212, 196], [204, 194, 178], [184, 174, 160]]
+      : [[236, 226, 206], [222, 198, 140], [196, 164, 88], [158, 126, 64]];
+    return marbleColor(pu, pv, stops);
   }
   if (edge === "gold") {
-    const shimmer = 0.5 + 0.5 * Math.sin(pv * 26 + pu * 3);
-    const lift = 0.9 + 0.16 * shimmer;
-    return [Math.min(255, 222 * lift * 1.04), 176 * lift, 74 * lift];
+    const shimmer = 0.5 + 0.5 * Math.sin(pv * 18 + pu * 2.2);
+    const lift = 0.92 + 0.14 * shimmer;
+    return [Math.min(255, 226 * lift), 184 * lift, 82 * lift];
   }
   if (floral && (edge.includes("floral") || edge.includes("botanical") || edge.includes("rose"))) {
-    const u = ((pu * 1.15) % 1 + 1) % 1;
-    const v = ((pv * 2.4) % 1 + 1) % 1;
-    return sample(floral.data, floral.width, floral.height, u * (floral.width - 1), v * (floral.height - 1));
+    return sampleCover(floral, pu, pv, faceW, faceH);
   }
   const stops = (EDGE_COLORS[edge] || EDGE_COLORS.gold).map(hexToRgb);
   const mixed = mixStops(stops, pv);
@@ -440,27 +467,21 @@ function plateKey(book: CloseupBook, view: CloseupView): string {
   if (book.format === "kindle" || view === "ereader") return "ereader";
   const paperback = book.format === "paperback" || book.format === "audiobook";
   if (view === "spine") return paperback ? "paperback-spine" : "spine";
-  if (view === "ribbon" && !paperback) return "ribbon";
+  if (view === "ribbon" && !paperback) return "foreedge";
   return paperback ? "paperback" : "edge";
 }
 
 export function defaultCloseupView(book: CloseupBook): CloseupView {
   if (book.format === "kindle") return "ereader";
-  const special = book.format === "special_edition" || (book.editionTag && book.editionTag !== "standard");
-  if (special && book.format !== "paperback" && book.format !== "audiobook") return "ribbon";
   return "edge";
 }
 
 export function closeupViews(book: CloseupBook): { id: CloseupView; label: string }[] {
   if (book.format === "kindle") return [{ id: "ereader", label: "E-reader" }];
-  const views: { id: CloseupView; label: string }[] = [
+  return [
     { id: "edge", label: "Cover & edges" },
     { id: "spine", label: "Spine" },
   ];
-  if (book.format === "special_edition" || book.format === "hardcover" || (book.sprayedEdge && book.sprayedEdge !== "none")) {
-    views.push({ id: "ribbon", label: "Fore-edge" });
-  }
-  return views;
 }
 
 export async function renderCloseup(canvas: HTMLCanvasElement, book: CloseupBook, view: CloseupView): Promise<void> {
@@ -546,7 +567,7 @@ export async function renderCloseup(canvas: HTMLCanvasElement, book: CloseupBook
   for (let p = 0; p < width * height; p += 1) {
     if (plate.data[p * 4 + 3] < 16) continue;
     const page = pages ? pages.data[p * 4] > 36 : false;
-    if (page && coverWeight[p] < 0.5) {
+    if (page && (key === "foreedge" || coverWeight[p] < 0.5)) {
       pageLum += lum[p];
       pageCount += 1;
     } else if (coverWeight[p] < 0.5) {
@@ -554,7 +575,24 @@ export async function renderCloseup(canvas: HTMLCanvasElement, book: CloseupBook
       boardCount += 1;
     }
   }
-  const boardMean = boardCount ? boardLum / boardCount : 170;
+  let clothLum = 0;
+  let clothCount = 0;
+  if (key === "foreedge") {
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const p = y * width + x;
+        if (plate.data[p * 4 + 3] < 16) continue;
+        if (pages && pages.data[p * 4] > 36) continue;
+        const warm = plate.data[p * 4] - plate.data[p * 4 + 2];
+        if (y > height * 0.8 && warm > 24) continue;
+        clothLum += lum[p];
+        clothCount += 1;
+      }
+    }
+  }
+  const boardMean = key === "foreedge"
+    ? (clothCount ? clothLum / clothCount : 150)
+    : (boardCount ? boardLum / boardCount : 170);
   const pageMean = pageCount ? pageLum / pageCount : 210;
 
   const spineQuad = plateInfo.spine;
@@ -565,7 +603,41 @@ export async function renderCloseup(canvas: HTMLCanvasElement, book: CloseupBook
     : null;
   const spineUnit = spineQuad ? solve(spineQuad, [[0, 0], [1, 0], [1, 1], [0, 1]]) : null;
   const ereader = key === "ereader";
+  const paintCover = plateInfo.paintCover !== false;
   const lift = luminance(tint) < 52 ? 0.22 : 0.08;
+
+  let headMinX = width;
+  let headMaxX = 0;
+  let headMinY = height;
+  let headMaxY = 0;
+  let foreMinX = width;
+  let foreMaxX = 0;
+  let foreMinY = height;
+  let foreMaxY = 0;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const p = y * width + x;
+      if (plate.data[p * 4 + 3] < 16) continue;
+      const pageMask = pages ? pages.data[p * 4] : 0;
+      const warm = plate.data[p * 4] - plate.data[p * 4 + 2];
+      const photoPage = coverWeight[p] < 0.5 && lum[p] > 222 && warm > 5 && warm < 24;
+      if (pageMask <= 36 && !photoPage) continue;
+      if (key === "foreedge" && coverWeight[p] >= 0.5 && pageMask <= 36) continue;
+      const [, v] = mapPoint(toUnit, x + 0.5, y + 0.5);
+      const headBand = key === "foreedge" ? y < 188 : v < 0.035;
+      if (headBand) {
+        headMinX = Math.min(headMinX, x);
+        headMaxX = Math.max(headMaxX, x);
+        headMinY = Math.min(headMinY, y);
+        headMaxY = Math.max(headMaxY, y);
+      } else {
+        foreMinX = Math.min(foreMinX, x);
+        foreMaxX = Math.max(foreMaxX, x);
+        foreMinY = Math.min(foreMinY, y);
+        foreMaxY = Math.max(foreMaxY, y);
+      }
+    }
+  }
 
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
@@ -578,48 +650,114 @@ export async function renderCloseup(canvas: HTMLCanvasElement, book: CloseupBook
       const grain = lum[p] - soft[p];
       const warm = plate.data[i] - plate.data[i + 2];
       const pageMask = pages ? pages.data[i] : 0;
-      const page = !ereader && pageMask > 36 && coverWeight[p] < 0.5;
-      const ribbon = key === "ribbon" && y > height * 0.78 && x > width * 0.58 && warm > 12 && lum[p] > 110 && lum[p] < 230 && !page;
+      const [pageU, pageV] = mapPoint(toUnit, x + 0.5, y + 0.5);
+      const outsideCover = pageU < -0.01 || pageU > 1.01 || pageV < -0.01 || pageV > 1.02;
+      const photoPage = !pages && outsideCover && coverWeight[p] < 0.5 && lum[p] > 222 && warm > 5 && warm < 24;
+      const ribbon = (key === "ribbon" || key === "foreedge") && pageMask <= 36 && y > height * 0.76 && warm > 10 && lum[p] > 88 && lum[p] < 232 && (key !== "foreedge" || x < width * 0.54);
+      const page = !ereader && !ribbon && (pageMask > 36 || photoPage) && (key === "foreedge" || coverWeight[p] < 0.5);
+      const paperLike = key === "foreedge" && warm > 12 && lum[p] > 108 && lum[p] < 236;
 
       let r = plate.data[i];
       let g = plate.data[i + 1];
       let b = plate.data[i + 2];
 
-      if (!ereader && !page && !ribbon && coverWeight[p] < 0.5) {
-        const shade = clamp(lum[p] / Math.max(boardMean, 1), 0.35, 1.45);
-        r = tint[0] * (lift + (1 - lift) * shade) + grain * 0.55;
-        g = tint[1] * (lift + (1 - lift) * shade) + grain * 0.55;
-        b = tint[2] * (lift + (1 - lift) * shade) + grain * 0.55;
-        const highlight = clamp((lum[p] - (boardMean + 26)) / 36, 0, 1) * 0.35;
+      if (key === "foreedge" && !page) {
+        // The photographed ribbon is a muted cream silk. A high warmth cutoff painted it as cloth.
+        const silk = y > height * 0.76 && warm > 10 && lum[p] > 88 && lum[p] < 232;
+        if (silk) {
+          r = plate.data[i];
+          g = plate.data[i + 1];
+          b = plate.data[i + 2];
+        } else {
+          const clothShade = clamp(lum[p] / Math.max(boardMean, 1), 0.46, 1.26);
+          r = tint[0] * clothShade * 0.92 + plate.data[i] * 0.08 + grain * 0.2;
+          g = tint[1] * clothShade * 0.92 + plate.data[i + 1] * 0.08 + grain * 0.2;
+          b = tint[2] * clothShade * 0.92 + plate.data[i + 2] * 0.08 + grain * 0.2;
+        }
+      } else if (!ereader && !page && !ribbon && !paperLike && (coverWeight[p] < 0.5 || !paintCover)) {
+        const boardLum = key === "foreedge" ? soft[p] : lum[p];
+        const shade = clamp(boardLum / Math.max(boardMean, 1), 0.42, 1.28);
+        const boardGrain = key === "foreedge" ? grain * 0.18 : grain * 0.55;
+        r = tint[0] * (lift + (1 - lift) * shade) + boardGrain;
+        g = tint[1] * (lift + (1 - lift) * shade) + boardGrain;
+        b = tint[2] * (lift + (1 - lift) * shade) + boardGrain;
+        const highlight = clamp((boardLum - (boardMean + 26)) / 36, 0, 1) * (key === "foreedge" ? 0.16 : 0.35);
         r = r * (1 - highlight) + clamp(r + 28, 0, 255) * highlight;
         g = g * (1 - highlight) + clamp(g + 28, 0, 255) * highlight;
         b = b * (1 - highlight) + clamp(b + 28, 0, 255) * highlight;
       }
 
       if (page) {
-        const shade = clamp(0.74 + 0.3 * (lum[p] / Math.max(pageMean, 1)), 0.68, 1.05);
+        const head = key === "foreedge" ? y < 188 : pageV < 0.035;
+        const pu = head
+          ? clamp((x - headMinX) / Math.max(1, headMaxX - headMinX), 0, 1)
+          : clamp((x - foreMinX) / Math.max(1, foreMaxX - foreMinX), 0, 1);
+        const pv = head
+          ? clamp((y - headMinY) / Math.max(1, headMaxY - headMinY), 0, 1)
+          : clamp((y - foreMinY) / Math.max(1, foreMaxY - foreMinY), 0, 1);
+        const faceW = head ? Math.max(1, headMaxX - headMinX) : Math.max(1, foreMaxX - foreMinX);
+        const faceH = head ? Math.max(1, headMaxY - headMinY) : Math.max(1, foreMaxY - foreMinY);
+        const rawLine = lum[p] / Math.max(soft[p], 1);
+        const line = clamp(1 + (rawLine - 1) * 1.35, 0.68, 1.32);
+        const shade = clamp(lum[p] / Math.max(pageMean, 1), 0.62, 1.28);
+        const weight = pageMask > 36 ? pageMask / 255 : 0.96;
         let painted: [number, number, number] | null = null;
-        const [u, v] = mapPoint(toUnit, x + 0.5, y + 0.5);
-        const head = v < 0.015;
-        const pu = head ? clamp(u, 0, 1) : clamp((u - 1) / 0.22, 0, 1);
-        const pv = head ? clamp(-v / 0.08, 0, 1) : clamp(v, 0, 1);
         if (edgePhoto) {
-          painted = sample(edgePhoto.data, edgePhoto.width, edgePhoto.height, pu * (edgePhoto.width - 1), pv * (edgePhoto.height - 1));
+          painted = head
+            ? sampleCover(edgePhoto, pv, pu, faceH, faceW)
+            : sampleCover(edgePhoto, pu, pv, faceW, faceH);
+        } else if (book.sprayedEdge === "gold" || book.sprayedEdge === "emerald" || book.sprayedEdge === "marbled-gold") {
+          // Color the photographed page block. A stretched gilt photo brought its own seams with it.
+          const ridge = clamp(lum[p] / Math.max(pageMean, 1), 0.5, 1.32);
+          const lineLift = clamp(1 + (lum[p] - soft[p]) / 26, 0.8, 1.26);
+          let base: [number, number, number] = book.sprayedEdge === "emerald" ? [42, 132, 82] : [224, 178, 70];
+          if (book.sprayedEdge === "marbled-gold") {
+            const vein = marbleColor(pu, pv, [[232, 210, 146], [206, 168, 78], [164, 126, 52], [118, 90, 40]]);
+            base = [base[0] * 0.8 + vein[0] * 0.2, base[1] * 0.8 + vein[1] * 0.2, base[2] * 0.8 + vein[2] * 0.2];
+          }
+          painted = [base[0] * ridge * lineLift, base[1] * ridge * lineLift, base[2] * ridge * lineLift];
+        } else if (floral && /floral|botanical|rose/.test(book.sprayedEdge)) {
+          // Sample a tall slice so a narrow fore-edge keeps the motif, then let photographed page lines show through.
+          const motif = head
+            ? sampleCover(floral, 0.28 + pv * 0.44, pu, faceH, faceW)
+            : sampleCover(floral, 0.28 + pu * 0.44, pv, faceW, faceH);
+          const paper = clamp(lum[p] / Math.max(pageMean, 1), 0.58, 1.24);
+          painted = [motif[0] * paper, motif[1] * paper, motif[2] * paper];
         } else {
-          painted = edgeColor(book, x, y, width, height, pu, pv, floral);
+          painted = edgeColor(book, x, y, width, height, pu, pv, floral, faceW, faceH);
         }
-        if (painted) {
-          const weight = pageMask / 255;
-          const pr = painted[0] * shade;
-          const pg = painted[1] * shade;
-          const pb = painted[2] * shade;
-          r = (pr * 0.82 + plate.data[i] * 0.18 + grain * 0.62) * weight + r * (1 - weight);
-          g = (pg * 0.82 + plate.data[i + 1] * 0.18 + grain * 0.62) * weight + g * (1 - weight);
-          b = (pb * 0.82 + plate.data[i + 2] * 0.18 + grain * 0.62) * weight + b * (1 - weight);
-        } else {
+        if (!painted) {
+          // Plain edges keep the photographed cream paper and its page lines.
           r = plate.data[i];
           g = plate.data[i + 1];
           b = plate.data[i + 2];
+        } else if (book.sprayedEdge === "marble") {
+          // Marble stays a faint vein over the photo so a narrow edge cannot smear into stripes.
+          r = (plate.data[i] * 0.84 + painted[0] * shade * 0.16) * weight + r * (1 - weight);
+          g = (plate.data[i + 1] * 0.84 + painted[1] * shade * 0.16) * weight + g * (1 - weight);
+          b = (plate.data[i + 2] * 0.84 + painted[2] * shade * 0.16) * weight + b * (1 - weight);
+        } else if (book.sprayedEdge === "gold" || book.sprayedEdge === "marbled-gold" || book.sprayedEdge === "emerald") {
+          // Photographed gilt grain, lit by the plate's own page ridges and a directional sheen.
+          const ridge = clamp(lum[p] / Math.max(pageMean, 1), 0.48, 1.38);
+          const axis = head ? pv : pu;
+          const sheen = Math.max(0, 1 - Math.abs(axis - 0.28) / 0.36) ** 0.95;
+          const glint = Math.max(0, 1 - Math.abs(axis - 0.56) / 0.045) ** 2;
+          const spark = clamp((lum[p] - soft[p] - 0.8) / 7, 0, 1);
+          const spec = sheen * 52 + glint * 28 + spark * 22;
+          const pr = Math.min(255, painted[0] * ridge * 0.92 + spec);
+          const pg = Math.min(255, painted[1] * ridge * 0.9 + spec * 0.78);
+          const pb = Math.min(255, painted[2] * ridge * 0.82 + spec * 0.28);
+          r = pr * weight + r * (1 - weight);
+          g = pg * weight + g * (1 - weight);
+          b = pb * weight + b * (1 - weight);
+        } else {
+          // Solid and patterned sprays keep the photographed page lines.
+          const pr = painted[0] * shade * line;
+          const pg = painted[1] * shade * line;
+          const pb = painted[2] * shade * line;
+          r = pr * weight + r * (1 - weight);
+          g = pg * weight + g * (1 - weight);
+          b = pb * weight + b * (1 - weight);
         }
       }
 
@@ -643,7 +781,7 @@ export async function renderCloseup(canvas: HTMLCanvasElement, book: CloseupBook
         }
       }
 
-      if (coverWeight[p] > 0) {
+      if (paintCover && coverWeight[p] > 0 && !page) {
         const [sx, sy] = mapPoint(toCover, x + 0.5, y + 0.5);
         const rgb = sample(cover.data, cover.width, cover.height, sx, sy);
         const factor = clamp(soft[p] / Math.max(coverMean, 1), 0.84, 1.1);
@@ -672,4 +810,37 @@ export async function renderCloseup(canvas: HTMLCanvasElement, book: CloseupBook
   }
 
   ctx.putImageData(out, 0, 0);
+  cropToBook(canvas);
+}
+
+function cropToBook(canvas: HTMLCanvasElement) {
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return;
+  const { width, height } = canvas;
+  const pixels = ctx.getImageData(0, 0, width, height).data;
+  let minX = width;
+  let minY = height;
+  let maxX = 0;
+  let maxY = 0;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (pixels[(y * width + x) * 4 + 3] < 12) continue;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+  }
+  if (maxX <= minX || maxY <= minY) return;
+  const pad = 8;
+  minX = Math.max(0, minX - pad);
+  minY = Math.max(0, minY - pad);
+  maxX = Math.min(width - 1, maxX + pad);
+  maxY = Math.min(height - 1, maxY + pad);
+  const cropW = maxX - minX + 1;
+  const cropH = maxY - minY + 1;
+  const cropped = ctx.getImageData(minX, minY, cropW, cropH);
+  canvas.width = cropW;
+  canvas.height = cropH;
+  ctx.putImageData(cropped, 0, 0);
 }

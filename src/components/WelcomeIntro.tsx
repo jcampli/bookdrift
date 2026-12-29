@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState, type CSSProperties } from "react";
+
 const DUST = [
   { left: "8%", delay: "0s", duration: "11s", size: 5 },
   { left: "18%", delay: "1.4s", duration: "13s", size: 3 },
@@ -15,6 +17,18 @@ const DUST = [
 
 const BULBS = [18, 46, 74, 102, 130, 158, 186, 214, 242, 270, 298, 326, 354];
 
+const SPINES = [
+  { height: 46, color: "#8c4a32" },
+  { height: 58, color: "#d9cbb3" },
+  { height: 42, color: "#2f4a45" },
+  { height: 62, color: "#c47a3a" },
+  { height: 50, color: "#efe2c8" },
+  { height: 54, color: "#6d4c3d" },
+  { height: 44, color: "#8d6a32" },
+  { height: 60, color: "#3d4f6d" },
+  { height: 48, color: "#a33b32" },
+];
+
 export function WelcomeIntro({
   onCreate,
   onSignIn,
@@ -26,11 +40,31 @@ export function WelcomeIntro({
   onGuest: () => void;
   guestBusy?: boolean;
 }) {
+  const [settled, setSettled] = useState(false);
+
+  useEffect(() => {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) {
+      setSettled(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setSettled(true), 1680);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   return (
-    <div className="welcome-intro">
+    <div
+      className={`welcome-intro${settled ? " is-settled" : " is-entering"}`}
+      onPointerDown={(event) => {
+        if (settled) return;
+        if ((event.target as HTMLElement).closest("button")) return;
+        setSettled(true);
+      }}
+    >
       <div className="welcome-sky" aria-hidden="true">
-        <img src="/realistic/window-starry-meadow.webp" alt="" />
+        <img src="/realistic/art-library.webp" alt="" />
       </div>
+      <div className="welcome-vignette" aria-hidden="true" />
       <svg className="welcome-lights" viewBox="0 0 372 54" aria-hidden="true">
         <path d="M8 16 C48 34, 86 8, 124 24 C162 40, 204 10, 246 26 C286 40, 328 12, 364 22" stroke="#3f2a18" strokeWidth="0.8" fill="none" opacity="0.7" />
         <path d="M8 16 C48 34, 86 8, 124 24 C162 40, 204 10, 246 26 C286 40, 328 12, 364 22" stroke="#c4a06a" strokeWidth="0.35" fill="none" />
@@ -56,23 +90,28 @@ export function WelcomeIntro({
           />
         ))}
       </div>
-      <div className="welcome-copy intro-rise">
-        <p className="welcome-kicker">Bookdrift</p>
-        <h1 className="serif">Your cozy virtual bookshelf, lit for late-night reading.</h1>
-        <p className="welcome-lead">Arrange the books you keep, dress a quiet room, and come back when the lights are low.</p>
-      </div>
-      <div className="welcome-preview intro-rise" aria-hidden="true">
+      <div className="welcome-preview" aria-hidden="true">
         <div className="welcome-shelf">
-          <img className="welcome-window" src="/realistic/window-starry-meadow.webp" alt="" />
-          <img className="welcome-art" src="/realistic/art-library.webp" alt="" />
+          <img className="welcome-room-art" src="/realistic/art-library.webp" alt="" />
+          <div className="welcome-glow" />
           <div className="welcome-case">
-            <span /><span /><span /><span /><span /><span /><span />
+            {SPINES.map((spine, index) => (
+              <span
+                key={`${spine.color}-${index}`}
+                style={{ height: spine.height, backgroundColor: spine.color, "--i": index } as CSSProperties}
+              />
+            ))}
           </div>
           <img className="welcome-lamp" src="/realistic/lamp-brass.webp" alt="" />
           <img className="welcome-plant" src="/realistic/plant-monstera.webp" alt="" />
         </div>
       </div>
-      <div className="welcome-actions intro-rise">
+      <div className="welcome-copy">
+        <p className="welcome-kicker">Bookdrift</p>
+        <h1 className="serif">Your cozy virtual bookshelf, lit for late-night reading.</h1>
+        <p className="welcome-lead">Arrange the books you keep, dress a quiet room, and come back when the lights are low.</p>
+      </div>
+      <div className="welcome-actions">
         <button className="btn welcome-primary" onClick={onCreate}>Create Account</button>
         <button className="btn secondary welcome-secondary" onClick={onSignIn}>Sign In</button>
         <button className="welcome-guest" onClick={onGuest} disabled={guestBusy}>

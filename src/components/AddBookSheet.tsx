@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { api, ApiError } from "./api";
+import { api } from "./api";
 import { IsbnScanner } from "./IsbnScanner";
 import { KindleImport } from "./KindleImport";
 import type { BillingState } from "./PlusModal";
@@ -27,14 +27,12 @@ export function AddBookSheet({
   billing,
   onClose,
   onAdded,
-  onLimit,
 }: {
   roomId: string;
   roomName: string;
   billing: BillingState | null;
   onClose: () => void;
   onAdded: () => Promise<void>;
-  onLimit: () => void;
 }) {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
@@ -84,12 +82,11 @@ export function AddBookSheet({
       setPick(null);
       await onAdded();
     } catch (error) {
-      if (error instanceof ApiError && error.code === "BOOK_LIMIT_REACHED") onLimit();
-      else setMessage(error instanceof Error ? error.message : "Could not add that book.");
+      setMessage(error instanceof Error ? error.message : "Could not add that book.");
     }
   }
 
-  const counter = billing?.plus ? "Bookdrift+ · unlimited books" : `${billing?.bookCount ?? 0} / ${billing?.bookLimit ?? 20} free books`;
+  const counter = billing?.plus ? "Bookdrift+ · unlimited rooms and every decor pack" : "Free plan · unlimited books";
 
   return (
     <>
@@ -168,8 +165,7 @@ export function AddBookSheet({
                 }
                 setMessage(chosen.length ? `Added ${chosen.length} book${chosen.length === 1 ? "" : "s"} to ${roomName}.` : "Choose at least one matched book.");
               } catch (error) {
-                if (error instanceof ApiError && error.code === "BOOK_LIMIT_REACHED") onLimit();
-                else setMessage(error instanceof Error ? error.message : "Could not add those books.");
+                setMessage(error instanceof Error ? error.message : "Could not add those books.");
               }
             }}
           />

@@ -662,7 +662,7 @@ export function RoomPage() {
       )}
 
       {panel === "add" && room && (
-        <AddBookSheet roomId={room.id} roomName={room.name} billing={billing} onClose={() => setPanel("none")} onAdded={reload} onLimit={() => setPanel("plus")} />
+        <AddBookSheet roomId={room.id} roomName={room.name} billing={billing} onClose={() => setPanel("none")} onAdded={reload} />
       )}
       {panel === "shop" && billing && (
         <DecorShop billing={billing} onClose={() => setPanel("none")} onChanged={reload} onPreview={(itemId) => {

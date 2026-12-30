@@ -102,7 +102,7 @@ export function KindleImport({ onImported, initialTab = "kindle" }: { onImported
               Import these Kindle books
             </button>
           )}
-          {summary.limitReached && <p className="muted">The free shelf is full, so some new books were skipped. Highlights for books already in your library were still saved.</p>}
+          {summary.limitReached && <p className="muted">Some new books were skipped. Highlights for books already in your library were still saved.</p>}
         </div>
       )}
     </div>

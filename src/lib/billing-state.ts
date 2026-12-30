@@ -3,11 +3,6 @@ import { DECOR_PACKS } from "./decor-packs";
 
 export { DECOR_PACKS };
 
-export function freeBookLimit(): number {
-  const parsed = Number(process.env.FREE_BOOK_LIMIT ?? "20");
-  return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : 20;
-}
-
 export function freeRoomLimit(): number {
   const parsed = Number(process.env.FREE_ROOM_LIMIT ?? "3");
   return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : 5;
@@ -31,7 +26,7 @@ export async function billingState(userId: string) {
     plan: storedPlan === "lifetime" ? "lifetime" : plus ? "plus" : "free",
     plus,
     bookCount: asInt(books?.n),
-    bookLimit: plus ? null : freeBookLimit(),
+    bookLimit: null,
     roomCount: asInt(rooms?.n),
     roomLimit: plus ? null : freeRoomLimit(),
     packs,
@@ -40,16 +35,8 @@ export async function billingState(userId: string) {
   };
 }
 
-export async function assertCanAddBook(userId: string): Promise<void> {
-  const state = await billingState(userId);
-  if (state.plus || state.bookLimit == null) return;
-  if (state.bookCount >= state.bookLimit) {
-    const error = new Error(`Free shelves hold ${state.bookLimit} books.`) as Error & { status: number; code: string; limit: number };
-    error.status = 402;
-    error.code = "BOOK_LIMIT_REACHED";
-    error.limit = state.bookLimit;
-    throw error;
-  }
+export async function assertCanAddBook(_userId: string): Promise<void> {
+  // Free shelves are unlimited. Bookdrift+ is for rooms, packs, and extras.
 }
 
 export async function assertCanAddRoom(userId: string): Promise<void> {

@@ -87,8 +87,8 @@ export function PlusModal({ billing, onClose, onChanged }: { billing: BillingSta
       <div className="backdrop" onClick={onClose} />
       <div className="sheet plus-hero">
         <div className="sheet-head"><h2 className="serif">Bookdrift+</h2><button className="chip" onClick={onClose}>Close</button></div>
-        <p>Unlimited books, unlimited rooms, and every seasonal decor pack.</p>
-        {!billing.plus && <p className="muted">Up to {billing.bookLimit ?? 20} books on the free plan. Bookdrift+ removes that cap.</p>}
+        <p>Unlimited rooms and every seasonal decor pack.</p>
+        {!billing.plus && <p className="muted">Books stay unlimited on the free plan. Bookdrift+ is for more rooms and every seasonal pack.</p>}
         <p className="muted">
           {native
             ? (configured ? "Billed by the App Store or Google Play." : NATIVE_BILLING_UNCONFIGURED)

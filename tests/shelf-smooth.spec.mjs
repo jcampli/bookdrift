@@ -189,7 +189,23 @@ async function run(browserType, label, touch) {
 
     if (touch) {
       const shortFrom = await bookCenter(page, source.id);
-      await touchDrag(page, shortFrom, { x: shortFrom.x + 28, y: shortFrom.y + 8 }, 40);
+      // CDP touch moves can take longer than the 280ms hold, which would turn a swipe into a pickup.
+      await page.evaluate(({ x, y }) => {
+        const target = document.elementFromPoint(x, y);
+        const fire = (type, clientX, clientY) => target?.dispatchEvent(new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          clientX,
+          clientY,
+          pointerId: 1,
+          pointerType: "touch",
+          isPrimary: true,
+        }));
+        fire("pointerdown", x, y);
+        fire("pointermove", x + 16, y + 4);
+        fire("pointermove", x + 28, y + 8);
+        fire("pointerup", x + 28, y + 8);
+      }, shortFrom);
       await page.waitForTimeout(250);
       const unmoved = (await bookSlots(page)).find((item) => item.id === source.id);
       assert.equal(unmoved.slot, persisted.slot, `${label} short touch swipe does not pick the book up`);

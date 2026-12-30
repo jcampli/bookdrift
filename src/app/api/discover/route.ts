@@ -9,6 +9,8 @@ import { listRooms } from "@/lib/shelves";
 import { followingIds, roomSocial } from "@/lib/social";
 import { openBuddyReads } from "@/lib/buddy";
 import { blockedIds } from "@/lib/moderation";
+import { billingState } from "@/lib/billing-state";
+import { FREE_REASON_LIMIT } from "@/lib/plus-extras";
 
 export async function GET() {
   try {
@@ -72,7 +74,12 @@ export async function GET() {
     }
 
     const recommendations = user ? await recommender.recommend(user.id) : [];
-    return json({ lists: detailed, rooms, recommendations, buddyReads: user ? await openBuddyReads(user.id) : [] });
+    const plus = user ? (await billingState(user.id)).plus : false;
+    const forYou = recommendations.map((item, index) => {
+      if (plus || index < FREE_REASON_LIMIT) return item;
+      return { ...item, reason: "", reasonLocked: true };
+    });
+    return json({ lists: detailed, rooms, recommendations: forYou, buddyReads: user ? await openBuddyReads(user.id) : [] });
   } catch (error) {
     return errorResponse(error);
   }

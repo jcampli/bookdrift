@@ -13,7 +13,7 @@ import { SafetyMenu } from "./SafetyMenu";
 type DiscoverData = {
   lists: { slug: string; title: string; vibe: string; description: string; books: { workId: string; title: string; authors: string[]; coverUrl: string }[] }[];
   rooms: { username: string; displayName: string; bio: string; following: boolean; self: boolean; room: RoomView | null; books: BookView[]; quotes?: { body: string; page: number | null }[]; likes: number; liked: boolean; bookmarked: boolean }[];
-  recommendations: { workId: string; title: string; authors: string[]; coverUrl: string; reason: string }[];
+  recommendations: { workId: string; title: string; authors: string[]; coverUrl: string; reason: string; reasonLocked?: boolean }[];
 };
 
 export function DiscoverPage() {
@@ -100,19 +100,20 @@ export function DiscoverPage() {
       </section>
 
       <section style={{ marginTop: 22 }}>
-        <h2 className="serif">Recommend from my shelf</h2>
+        <h2 className="serif">For You</h2>
+        <p className="muted">Picks from your ratings, favorite authors, moods, and series.</p>
         <div style={{ display: "grid", gap: 8 }}>
           {data?.recommendations.map((item) => (
             <div key={item.workId} className="card" style={{ display: "flex", gap: 10, padding: 10 }}>
               {item.coverUrl && <img src={item.coverUrl} alt="" width={42} height={64} style={{ objectFit: "cover" }} />}
               <div style={{ flex: 1 }}>
                 <strong className="serif">{item.title}</strong>
-                <div className="muted">{item.reason}</div>
+                <div className="muted">{item.reasonLocked ? "Bookdrift+ shows why this was picked." : item.reason}</div>
               </div>
               <button className="btn" onClick={() => add(item.workId, item.title)}>Add to TBR</button>
             </div>
           ))}
-          {data && data.recommendations.length === 0 && <p className="muted">Rate or finish a few books to tune recommendations.</p>}
+          {data && data.recommendations.length === 0 && <p className="muted">Rate or finish a few books to tune For You.</p>}
         </div>
       </section>
 

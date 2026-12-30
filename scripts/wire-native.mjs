@@ -14,8 +14,8 @@ function wireIos() {
     console.log("wire-native: ios project missing, skip iOS");
     return;
   }
-  copy(path.join(root, "native/ios/App/App/FocusSessionPlugin.swift"), path.join(appDir, "FocusSessionPlugin.swift"));
-  copy(path.join(root, "native/ios/FocusActivity/FocusActivityAttributes.swift"), path.join(appDir, "FocusActivityAttributes.swift"));
+  copy(path.join(root, "native-src/ios/App/App/FocusSessionPlugin.swift"), path.join(appDir, "FocusSessionPlugin.swift"));
+  copy(path.join(root, "native-src/ios/FocusActivity/FocusActivityAttributes.swift"), path.join(appDir, "FocusActivityAttributes.swift"));
   const plistPath = path.join(appDir, "Info.plist");
   if (existsSync(plistPath)) {
     let plist = readFileSync(plistPath, "utf8");
@@ -34,7 +34,7 @@ function wireAndroid() {
     return;
   }
   copy(
-    path.join(root, "native/android/app/src/main/java/app/bookdrift/FocusSessionPlugin.java"),
+    path.join(root, "native-src/android/app/src/main/java/app/bookdrift/FocusSessionPlugin.java"),
     path.join(javaDir, "FocusSessionPlugin.java"),
   );
   const mainPath = path.join(javaDir, "MainActivity.java");

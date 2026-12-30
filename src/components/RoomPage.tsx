@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import dynamic from "next/dynamic";
 import { AppChrome } from "./AppChrome";
 import { RoomScene } from "./RoomScene";
@@ -119,25 +119,21 @@ export function RoomPage() {
   }, []);
 
   useEffect(() => {
-    const warm = () => {
+    const warmWorker = () => {
       void fetch("/closeup-worker.js", { cache: "force-cache" }).catch(() => undefined);
-      for (const src of [
-        "/realistic/closeup-edge.webp",
-        "/realistic/closeup-edge-pages.png",
-        "/realistic/closeup-spine.webp",
-        "/realistic/closeup-paperback.webp",
-        "/realistic/closeup-paperback-pages.png",
-      ]) {
+    };
+    const warmPlates = () => {
+      for (const src of ["/realistic/closeup-edge.webp", "/realistic/closeup-edge-pages.png"]) {
         const image = new Image();
         image.decoding = "async";
         image.src = src;
       }
     };
-    const idle = window.requestIdleCallback?.(warm, { timeout: 1800 });
-    const timer = idle == null ? window.setTimeout(warm, 900) : 0;
+    const workerTimer = window.setTimeout(warmWorker, 2500);
+    const plateTimer = window.setTimeout(warmPlates, 8000);
     return () => {
-      if (idle != null) window.cancelIdleCallback?.(idle);
-      if (timer) window.clearTimeout(timer);
+      window.clearTimeout(workerTimer);
+      window.clearTimeout(plateTimer);
     };
   }, []);
 
@@ -843,14 +839,16 @@ export function RoomPage() {
               onClose={() => setPanel("none")}
             />
           )}
-          <BookDetailSheet
-            book={books.find((book) => book.itemId === activeBook.itemId) ?? activeBook}
-            onClose={() => setPanel("none")}
-            onChanged={reload}
-            onMounted={markDetailMounted}
-            showUnplace
-            companions={books.filter((book) => book.owned || book.loved)}
-          />
+          <Suspense fallback={null}>
+            <BookDetailSheet
+              book={books.find((book) => book.itemId === activeBook.itemId) ?? activeBook}
+              onClose={() => setPanel("none")}
+              onChanged={reload}
+              onMounted={markDetailMounted}
+              showUnplace
+              companions={books.filter((book) => book.owned || book.loved)}
+            />
+          </Suspense>
         </>
       )}
 

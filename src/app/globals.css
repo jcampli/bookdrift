@@ -294,14 +294,14 @@ a { color: inherit; }
   overflow: hidden;
   border: 1px solid rgba(196, 176, 148, 0.7);
   box-shadow: 0 18px 40px rgba(48, 36, 24, 0.14), inset 0 0 0 1px rgba(255, 250, 242, 0.35);
-  touch-action: none;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
-.room-stage.moving,
 .room-stage.dragging,
-.room-stage.moving svg,
 .room-stage.dragging svg,
-.room-stage.moving .slot,
 .room-stage.dragging .slot {
   touch-action: none;
 }
@@ -319,6 +319,11 @@ a { color: inherit; }
 .room-preview .room-scene {
   flex: 1 1 auto;
   min-height: 0;
+}
+.shelf-page .room-scene {
+  flex: 1 0 380px;
+  min-height: 380px;
+  overflow: hidden;
 }
 .shelf-zoom {
   position: relative;
@@ -362,6 +367,41 @@ a { color: inherit; }
   border-radius: 3px;
   pointer-events: none;
   z-index: 50;
+  box-shadow: 0 10px 18px rgba(28, 16, 8, 0.28);
+}
+
+.room-stage [data-held="true"] { opacity: 0; }
+
+.inventory-tray {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  margin: 0;
+  padding: 6px;
+  border-radius: 14px;
+  background: rgba(255, 250, 242, 0.92);
+  border: 1px solid rgba(196, 176, 148, 0.7);
+}
+.tray-book {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #efe4d4;
+}
+.tray-book img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.shelf-skeleton {
+  height: min(62dvh, 580px);
+  margin: 8px auto 0;
+  aspect-ratio: 582 / 888;
+  border-radius: 26px;
+  background:
+    linear-gradient(180deg, #f3eadc, #e7d7c2 62%, #d9c3a4);
+  box-shadow: inset 0 0 0 1px rgba(255, 250, 242, 0.35);
 }
 
 .room-stage.dragging .drag-ghost {
@@ -915,10 +955,13 @@ a { color: inherit; }
 @keyframes petFloat { 0% { opacity: 0; transform: translate3d(0, 4px, 0); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate3d(0, -10px, 0); } }
 
 .shelf-page {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-height: 0;
+  flex: 1;
+  overflow: auto;
 }
 .app-shell:has(.shelf-page) {
   height: 100dvh;
@@ -947,6 +990,10 @@ a { color: inherit; }
   margin: 0;
   aspect-ratio: auto;
   border-radius: 20px;
+}
+.shelf-page.editing .room-stage {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 .shelf-page .room-scene .room-stage {
   flex: 1 1 auto;
@@ -1068,6 +1115,28 @@ a { color: inherit; }
   text-align: center;
   font-size: 13px;
 }
+.move-tools {
+  min-height: 36px;
+  padding: 0;
+}
+.move-dock {
+  position: relative;
+  z-index: 9;
+  flex: 0 0 auto;
+  display: grid;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 16px;
+  background: rgba(255, 250, 242, 0.94);
+  border: 1px solid rgba(196, 176, 148, 0.7);
+}
+.move-dock .move-hint { font-size: 12px; }
+.move-dock .inventory-tray { margin: 0; }
+.move-dock .chip-row {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+.tray-book.dragging { touch-action: none; }
 .more-list { display: grid; gap: 8px; }
 .more-row {
   width: 100%;
@@ -1510,6 +1579,7 @@ a { color: inherit; }
   width: 54px;
   height: 92px;
   object-fit: contain;
+  pointer-events: none;
   filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.35));
 }
 .welcome-plant {

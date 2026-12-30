@@ -79,13 +79,14 @@ async function decodedPlate(key: string, src: string, pagesSrc?: string): Promis
     pagesSrc ? loadImage(pagesSrc) : Promise.resolve(null),
   ]);
   if (!plateImage) return null;
-  const plate = imageData(plateImage);
-  const pages = pageImage ? imageData(pageImage) : null;
+  const plate = await imageData(plateImage);
+  const pages = pageImage ? await imageData(pageImage) : null;
   const lum = new Float32Array(plate.width * plate.height);
   for (let i = 0, p = 0; i < plate.data.length; i += 4, p += 1) {
     lum[p] = plate.data[i] * 0.3 + plate.data[i + 1] * 0.59 + plate.data[i + 2] * 0.11;
+    if (p > 0 && p % (plate.width * 24) === 0) await yieldToMain();
   }
-  const decoded = { plate, pages, lum, soft: blurLum(lum, plate.width, plate.height) };
+  const decoded = { plate, pages, lum, soft: await blurLum(lum, plate.width, plate.height) };
   plateCache.set(key, decoded);
   return decoded;
 }
@@ -96,7 +97,13 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
   const pending = new Promise<HTMLImageElement | null>((resolve) => {
     const image = new Image();
     image.decoding = "async";
-    image.onload = () => resolve(image);
+    image.onload = () => {
+      if (!image.decode) {
+        resolve(image);
+        return;
+      }
+      image.decode().then(() => resolve(image)).catch(() => resolve(image));
+    };
     image.onerror = () => resolve(null);
     image.src = src;
   });
@@ -315,7 +322,8 @@ function yieldToMain() {
   });
 }
 
-function imageData(image: HTMLImageElement | HTMLCanvasElement): ImageData {
+async function imageData(image: HTMLImageElement | HTMLCanvasElement): Promise<ImageData> {
+  await yieldToMain();
   const canvas = document.createElement("canvas");
   canvas.width = "naturalWidth" in image ? image.naturalWidth : image.width;
   canvas.height = "naturalHeight" in image ? image.naturalHeight : image.height;
@@ -325,10 +333,11 @@ function imageData(image: HTMLImageElement | HTMLCanvasElement): ImageData {
   return ctx.getImageData(0, 0, canvas.width, canvas.height);
 }
 
-function blurLum(lum: Float32Array, width: number, height: number): Float32Array {
+async function blurLum(lum: Float32Array, width: number, height: number): Promise<Float32Array> {
   const tmp = new Float32Array(lum.length);
   const out = new Float32Array(lum.length);
   for (let y = 0; y < height; y += 1) {
+    if (y > 0 && y % 24 === 0) await yieldToMain();
     for (let x = 0; x < width; x += 1) {
       const left = lum[y * width + Math.max(0, x - 1)];
       const mid = lum[y * width + x];
@@ -337,6 +346,7 @@ function blurLum(lum: Float32Array, width: number, height: number): Float32Array
     }
   }
   for (let y = 0; y < height; y += 1) {
+    if (y > 0 && y % 24 === 0) await yieldToMain();
     for (let x = 0; x < width; x += 1) {
       const up = tmp[Math.max(0, y - 1) * width + x];
       const mid = tmp[y * width + x];
@@ -542,10 +552,10 @@ export async function renderCloseup(canvas: HTMLCanvasElement, book: CloseupBook
   if (!ctx) return;
 
   const coverSource = coverImage ?? await clothCover(book);
-  const cover = imageData(coverSource);
-  const spinePhoto = spineImage ? imageData(spineImage) : null;
-  const edgePhoto = edgeImage ? imageData(edgeImage) : null;
-  const floral = floralImage ? imageData(floralImage) : null;
+  const cover = await imageData(coverSource);
+  const spinePhoto = spineImage ? await imageData(spineImage) : null;
+  const edgePhoto = edgeImage ? await imageData(edgeImage) : null;
+  const floral = floralImage ? await imageData(floralImage) : null;
 
   const out = ctx.createImageData(width, height);
   const quad = plateInfo.quad;
@@ -561,6 +571,7 @@ export async function renderCloseup(canvas: HTMLCanvasElement, book: CloseupBook
   const coverWeight = new Float32Array(width * height);
 
   for (let y = 0; y < height; y += 1) {
+    if (y > 0 && y % 8 === 0) await yieldToMain();
     for (let x = 0; x < width; x += 1) {
       const p = y * width + x;
       if (plate.data[p * 4 + 3] < 16) continue;
@@ -593,6 +604,7 @@ export async function renderCloseup(canvas: HTMLCanvasElement, book: CloseupBook
   let pageLum = 0;
   let pageCount = 0;
   for (let p = 0; p < width * height; p += 1) {
+    if (p > 0 && p % (width * 16) === 0) await yieldToMain();
     if (plate.data[p * 4 + 3] < 16) continue;
     const page = pages ? pages.data[p * 4] > 36 : false;
     if (page && (key === "foreedge" || coverWeight[p] < 0.5)) {
@@ -607,6 +619,7 @@ export async function renderCloseup(canvas: HTMLCanvasElement, book: CloseupBook
   let clothCount = 0;
   if (key === "foreedge") {
     for (let y = 0; y < height; y += 1) {
+      if (y > 0 && y % 16 === 0) await yieldToMain();
       for (let x = 0; x < width; x += 1) {
         const p = y * width + x;
         if (plate.data[p * 4 + 3] < 16) continue;
@@ -625,7 +638,7 @@ export async function renderCloseup(canvas: HTMLCanvasElement, book: CloseupBook
 
   const spineQuad = plateInfo.spine;
   const generatedSpine = spineQuad ? spineArt(book, tint) : null;
-  const spineSource = spinePhoto ?? (generatedSpine ? imageData(generatedSpine) : null);
+  const spineSource = spinePhoto ?? (generatedSpine ? await imageData(generatedSpine) : null);
   const toSpine = spineQuad && spineSource
     ? solve(spineQuad, [[0, 0], [spineSource.width - 1, 0], [spineSource.width - 1, spineSource.height - 1], [0, spineSource.height - 1]])
     : null;
@@ -643,6 +656,7 @@ export async function renderCloseup(canvas: HTMLCanvasElement, book: CloseupBook
   let foreMinY = height;
   let foreMaxY = 0;
   for (let y = 0; y < height; y += 1) {
+    if (y > 0 && y % 8 === 0) await yieldToMain();
     for (let x = 0; x < width; x += 1) {
       const p = y * width + x;
       if (plate.data[p * 4 + 3] < 16) continue;
@@ -668,7 +682,7 @@ export async function renderCloseup(canvas: HTMLCanvasElement, book: CloseupBook
   }
 
   for (let y = 0; y < height; y += 1) {
-    if (y > 0 && y % 40 === 0) await yieldToMain();
+    if (y > 0 && y % 6 === 0) await yieldToMain();
     for (let x = 0; x < width; x += 1) {
       const p = y * width + x;
       const i = p * 4;
@@ -840,10 +854,10 @@ export async function renderCloseup(canvas: HTMLCanvasElement, book: CloseupBook
 
   ctx.putImageData(out, 0, 0);
   await yieldToMain();
-  cropToBook(canvas);
+  await cropToBook(canvas);
 }
 
-function cropToBook(canvas: HTMLCanvasElement) {
+async function cropToBook(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return;
   const { width, height } = canvas;
@@ -853,6 +867,7 @@ function cropToBook(canvas: HTMLCanvasElement) {
   let maxX = 0;
   let maxY = 0;
   for (let y = 0; y < height; y += 1) {
+    if (y > 0 && y % 16 === 0) await yieldToMain();
     for (let x = 0; x < width; x += 1) {
       if (pixels[(y * width + x) * 4 + 3] < 12) continue;
       if (x < minX) minX = x;

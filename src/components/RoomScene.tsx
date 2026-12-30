@@ -7,7 +7,7 @@ import {
   PLANT_DEFAULT,
   RUG_DEFAULT,
   WINDOW_DEFAULT,
-  clampWall,
+  clampWallArt,
   separateFromWindow,
   defaultTrinketPos,
   frameDefault,
@@ -21,7 +21,8 @@ import {
   type DecorPos,
   type StackPad,
 } from "@/lib/decor-layout";
-import { BookStack, EdgesBook, FaceBook, SpineBook, shelfSlotFootprint, stackTop } from "./shelf-books";
+import { BookStack, EdgesBook, FaceBook, SpineBook, shelfSlotFootprint, stackTop, type DragState } from "./shelf-books";
+import { planShelfInsert } from "@/lib/shelf-insert";
 import { lightingMode, shelfTone, wallColor } from "@/lib/room-types";
 import { candleGlowPoint, realisticCutout } from "@/lib/realistic";
 import { FLOOR_BOTTOM, ROOM_HEIGHT, ROOM_MIN_X, ROOM_ORIGIN_X, ROOM_ORIGIN_Y, ROOM_WIDTH, toRoomLocal } from "@/lib/room-space";
@@ -40,6 +41,7 @@ type Props = {
   onSelectDecor?: (id: string | null) => void;
   onMoveDecor?: (id: string, pos: DecorPos) => void;
   onDropSlot?: (shelfId: string, slotIndex: number) => void;
+  onCancelDrag?: () => void;
   onBookTap?: (book: BookView) => void;
   ereaderCover?: string;
   zoomable?: boolean;
@@ -133,22 +135,35 @@ function clearDragStyle(node: SVGElement | HTMLElement | null) {
   node.style.willChange = "";
 }
 
-function slotAtPoint(svg: SVGSVGElement | null, clientX: number, clientY: number): { shelfId: string; slotIndex: number } | null {
+type SlotHit = { shelfId: string; slotIndex: number; left: number; top: number; width: number; height: number };
+
+function readSlotHits(svg: SVGSVGElement): SlotHit[] {
+  return [...svg.querySelectorAll("[data-shelf][data-slot]")].map((slot) => {
+    const box = (slot.querySelector("rect") ?? slot).getBoundingClientRect();
+    return {
+      shelfId: slot.getAttribute("data-shelf") || "",
+      slotIndex: Number(slot.getAttribute("data-slot")),
+      left: box.left,
+      top: box.top,
+      width: box.width,
+      height: box.height,
+    };
+  });
+}
+
+function slotAtPoint(svg: SVGSVGElement | null, clientX: number, clientY: number, hits?: SlotHit[] | null): { shelfId: string; slotIndex: number } | null {
   if (!svg) return null;
-  const point = roomPoint(svg, clientX, clientY);
-  if (!point) return null;
-  const slots = [...svg.querySelectorAll("[data-shelf][data-slot]")];
-  for (const slot of slots) {
-    const rect = slot.querySelector("rect");
-    if (!rect) continue;
-    const x = Number(rect.getAttribute("x"));
-    const y = Number(rect.getAttribute("y"));
-    const w = Number(rect.getAttribute("width"));
-    const h = Number(rect.getAttribute("height"));
-    if (point.x >= x && point.x <= x + w && point.y >= y && point.y <= y + h) {
-      return { shelfId: slot.getAttribute("data-shelf") || "", slotIndex: Number(slot.getAttribute("data-slot")) };
+  const stage = svg.getBoundingClientRect();
+  if (clientX < stage.left || clientX > stage.right || clientY < stage.top || clientY > stage.bottom) return null;
+  let best: { shelfId: string; slotIndex: number; dist: number; dx: number } | null = null;
+  for (const slot of hits ?? readSlotHits(svg)) {
+    const dx = Math.abs(clientX - (slot.left + slot.width / 2));
+    const dist = Math.hypot(dx, clientY - (slot.top + slot.height / 2));
+    if (!best || dist < best.dist - 0.4 || (Math.abs(dist - best.dist) <= 0.4 && dx < best.dx)) {
+      best = { shelfId: slot.shelfId, slotIndex: slot.slotIndex, dist, dx };
     }
   }
+  if (best && best.dist <= 42) return { shelfId: best.shelfId, slotIndex: best.slotIndex };
   return null;
 }
 
@@ -198,6 +213,7 @@ export const RoomScene = memo(function RoomScene({
   onSelectDecor,
   onMoveDecor,
   onDropSlot,
+  onCancelDrag,
   onBookTap,
   ereaderCover,
   zoomable = true,
@@ -212,15 +228,23 @@ export const RoomScene = memo(function RoomScene({
   const ghostRef = useRef<HTMLDivElement | null>(null);
   const lampGlowRef = useRef<SVGEllipseElement | null>(null);
   const candleGlowRef = useRef<SVGCircleElement | null>(null);
-  const drag = useRef<{ id: string; x: number; y: number; shelfId: string; slot: number; moved: boolean; dropOnly?: boolean } | null>(null);
+  const drag = useRef<DragState | null>(null);
   const decorDrag = useRef<{
     id: string;
     x: number;
     y: number;
     moved: boolean;
+    pending?: boolean;
+    pointerId?: number;
+    holdTimer?: number;
     el: SVGGElement;
     glow: SVGElement | null;
   } | null>(null);
+  const gapRef = useRef<{ shelfId: string; slot: number; since: number; open: boolean } | null>(null);
+  const gapTimer = useRef(0);
+  const slotHits = useRef<SlotHit[] | null>(null);
+  const [photosReady, setPhotosReady] = useState(false);
+  const [heldId, setHeldId] = useState<string | null>(null);
   const pendingMove = useRef<{ x: number; y: number } | null>(null);
   const rafId = useRef(0);
   const suppressPlaceUntil = useRef(0);
@@ -241,8 +265,8 @@ export const RoomScene = memo(function RoomScene({
   const glow = lampGlowCenter(room.lamp, lampPos);
   const candleId = room.trinkets.includes("candle") ? "candle" : room.trinkets.includes("black-tapers") ? "black-tapers" : room.trinkets.includes("acorn-lamp") ? "acorn-lamp" : null;
   const candlePos = candleId ? resolvePos(layout, candleId, defaultTrinketPos(candleId, room.trinkets), shape) : null;
-  const live = useRef({ interactive, moveMode, selectedId, selectedDecorId, room, candleId, stacks, onSelectDecor, onMoveDecor, onDropSlot, onSelectBook });
-  live.current = { interactive, moveMode, selectedId, selectedDecorId, room, candleId, stacks, onSelectDecor, onMoveDecor, onDropSlot, onSelectBook };
+  const live = useRef({ interactive, moveMode, selectedId, selectedDecorId, room, candleId, stacks, placed, onSelectDecor, onMoveDecor, onDropSlot, onSelectBook, onCancelDrag, onBookTap });
+  live.current = { interactive, moveMode, selectedId, selectedDecorId, room, candleId, stacks, placed, onSelectDecor, onMoveDecor, onDropSlot, onSelectBook, onCancelDrag, onBookTap };
   const releaseDrag = useRef<{ el: SVGGElement; glow: SVGElement | null } | null>(null);
   const renders = useRef(0);
   renders.current += 1;
@@ -278,6 +302,58 @@ export const RoomScene = memo(function RoomScene({
   useEffect(() => () => {
     if (zoomAnim.current) cancelAnimationFrame(zoomAnim.current);
   }, []);
+
+  useEffect(() => {
+    const finish = (event: PointerEvent) => {
+      const bookDrag = drag.current;
+      const decor = decorDrag.current;
+      if (bookDrag?.pending && bookDrag.pointerId === event.pointerId) {
+        if (bookDrag.holdTimer) window.clearTimeout(bookDrag.holdTimer);
+        drag.current = null;
+        const book = live.current.placed.find((item) => item.itemId === bookDrag.id);
+        if (!book) return;
+        if (live.current.moveMode) live.current.onSelectBook?.(book);
+        else live.current.onBookTap?.(book);
+      }
+      if (decor?.pending && decor.pointerId === event.pointerId) {
+        if (decor.holdTimer) window.clearTimeout(decor.holdTimer);
+        decorDrag.current = null;
+        live.current.onSelectDecor?.(decor.id);
+      }
+    };
+    window.addEventListener("pointerup", finish);
+    window.addEventListener("pointercancel", finish);
+    return () => {
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", finish);
+    };
+  }, []);
+
+  useEffect(() => {
+    setPhotosReady(false);
+    let stop = false;
+    const urls = [...new Set(live.current.room ? books.flatMap((book) => [book.coverUrl, book.customCoverImage, book.customSpineImage, book.customEdgesImage].filter(Boolean)) : [])];
+    const warm = async () => {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      for (let index = 0; index < urls.length; index += 2) {
+        if (stop) return;
+        await Promise.all(urls.slice(index, index + 2).map((src) => new Promise<void>((resolve) => {
+          const image = new Image();
+          image.decoding = "async";
+          image.onload = () => resolve();
+          image.onerror = () => resolve();
+          image.src = src;
+          if (image.decode) image.decode().then(() => resolve()).catch(() => resolve());
+        })));
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      }
+      if (!stop) setPhotosReady(true);
+    };
+    void warm();
+    return () => {
+      stop = true;
+    };
+  }, [room.id, books.length]);
   const selectDraggedBook = useCallback((book: BookView) => {
     live.current.onSelectBook?.(book);
   }, []);
@@ -300,7 +376,7 @@ export const RoomScene = memo(function RoomScene({
   function paintDecorDrag(clientX: number, clientY: number) {
     const current = decorDrag.current;
     const svg = svgRef.current;
-    if (!current || !svg) return;
+    if (!current || !svg || current.pending) return;
     const dist = Math.hypot(clientX - current.x, clientY - current.y);
     if (dist > 6) current.moved = true;
     if (!current.moved) return;
@@ -316,9 +392,21 @@ export const RoomScene = memo(function RoomScene({
         w: Number(current.el.getAttribute("data-decor-w")) || 78,
         h: Number(current.el.getAttribute("data-decor-h")) || 96,
       };
-      const clamped = clampWall(originX + dx, originY + dy, size);
-      dx = clamped.x - originX;
-      dy = clamped.y - originY;
+      const shape = live.current.room.shelfShape;
+      const windowPos = live.current.room.windowView !== "none"
+        ? {
+          x: Number(svg.querySelector('[data-decor="window"]')?.getAttribute("data-decor-x")),
+          y: Number(svg.querySelector('[data-decor="window"]')?.getAttribute("data-decor-y")),
+        }
+        : null;
+      const cleared = separateFromWindow(
+        clampWallArt(originX + dx, originY + dy, size, shape),
+        size,
+        windowPos && Number.isFinite(windowPos.x) ? windowPos : null,
+        shape,
+      );
+      dx = cleared.x - originX;
+      dy = cleared.y - originY;
     }
     const transform = `translate3d(${dx}px, ${dy}px, 0)`;
     current.el.style.transform = transform;
@@ -329,15 +417,106 @@ export const RoomScene = memo(function RoomScene({
     }
   }
 
+  function clearHeldBook() {
+    svgRef.current?.querySelectorAll("[data-held]").forEach((node) => node.removeAttribute("data-held"));
+  }
+
+  function cancelGapTimer() {
+    if (!gapTimer.current) return;
+    window.clearTimeout(gapTimer.current);
+    gapTimer.current = 0;
+  }
+
+  function clearGap() {
+    cancelGapTimer();
+    svgRef.current?.querySelectorAll("[data-gap-shift]").forEach((node) => {
+      node.removeAttribute("data-gap-shift");
+      node.removeAttribute("transform");
+    });
+    gapRef.current = null;
+  }
+
+  function slotBox(shelfId: string, slot: number) {
+    const node = svgRef.current?.querySelector(`[data-shelf="${CSS.escape(shelfId)}"][data-slot="${slot}"] rect[fill="transparent"]`);
+    if (!node) return null;
+    return { x: Number(node.getAttribute("x")), y: Number(node.getAttribute("y")) };
+  }
+
+  function previewGap(shelfId: string, slot: number, movingId: string) {
+    const svg = svgRef.current;
+    const shelf = live.current.room.shelves.find((item) => item.id === shelfId);
+    if (!svg || !shelf) return;
+    const occupied = live.current.placed
+      .filter((book) => book.placement?.shelfId === shelfId)
+      .map((book) => ({ itemId: book.itemId, slotIndex: book.placement?.slotIndex ?? 0 }));
+    const moves = planShelfInsert({ slotCount: shelf.slotCount, occupied, movingId, targetSlot: slot });
+    svg.querySelectorAll("[data-gap-shift]").forEach((node) => {
+      node.removeAttribute("data-gap-shift");
+      node.removeAttribute("transform");
+    });
+    for (const move of moves) {
+      if (move.itemId === movingId || move.slotIndex == null) continue;
+      const book = live.current.placed.find((item) => item.itemId === move.itemId);
+      const from = book?.placement ? slotBox(shelfId, book.placement.slotIndex) : null;
+      const to = slotBox(shelfId, move.slotIndex);
+      const group = svg.querySelector(`[data-shelf="${CSS.escape(shelfId)}"][data-book-id="${CSS.escape(move.itemId)}"]`);
+      if (!from || !to || !group) continue;
+      group.setAttribute("data-gap-shift", "true");
+      group.setAttribute("transform", `translate(${to.x - from.x} 0)`);
+    }
+    gapRef.current = { shelfId, slot, since: performance.now(), open: true };
+  }
+
   function paintBookDrag(clientX: number, clientY: number) {
     const current = drag.current;
     const ghost = ghostRef.current;
-    if (!current || !ghost) return;
+    if (!current || !ghost || current.pending || !current.armed) return;
     const dist = Math.hypot(clientX - current.x, clientY - current.y);
     if (dist > 8) current.moved = true;
     if (!current.moved) return;
-    ghost.style.opacity = "0.72";
-    ghost.style.transform = `translate3d(${clientX - 14}px, ${clientY - 36}px, 0)`;
+    setHeldId(current.id);
+    svgRef.current?.querySelector(`[data-book-id="${CSS.escape(current.id)}"]`)?.setAttribute("data-held", "true");
+    const scroller = stageRef.current?.closest(".shelf-page") ?? document.scrollingElement;
+    if (clientY < 72) {
+      window.scrollBy(0, -18);
+      if (scroller instanceof HTMLElement) scroller.scrollTop -= 18;
+      slotHits.current = null;
+    } else if (clientY > window.innerHeight - 72) {
+      window.scrollBy(0, 18);
+      if (scroller instanceof HTMLElement) scroller.scrollTop += 18;
+      slotHits.current = null;
+    }
+    ghost.style.width = current.cover ? "42px" : "28px";
+    ghost.style.height = current.cover ? "64px" : "68px";
+    ghost.style.background = current.color || "#1f1a17";
+    ghost.style.backgroundImage = current.cover ? `url("${current.cover}")` : "none";
+    ghost.style.backgroundSize = "cover";
+    ghost.style.opacity = "0.92";
+    ghost.style.transform = `translate3d(${clientX - 16}px, ${clientY - 40}px, 0)`;
+    if (svgRef.current && !slotHits.current) slotHits.current = readSlotHits(svgRef.current);
+    const slot = slotAtPoint(svgRef.current, clientX, clientY, slotHits.current);
+    const now = performance.now();
+    if (!slot) {
+      if (gapRef.current) clearGap();
+      return;
+    }
+    const gap = gapRef.current;
+    if (!gap || gap.shelfId !== slot.shelfId || gap.slot !== slot.slotIndex) {
+      if (gap?.open) clearGap();
+      else cancelGapTimer();
+      gapRef.current = { shelfId: slot.shelfId, slot: slot.slotIndex, since: now, open: false };
+      const movingId = current.id;
+      gapTimer.current = window.setTimeout(() => {
+        gapTimer.current = 0;
+        const pending = gapRef.current;
+        const held = drag.current;
+        if (!pending || pending.open || !held?.moved) return;
+        if (pending.shelfId !== slot.shelfId || pending.slot !== slot.slotIndex) return;
+        previewGap(pending.shelfId, pending.slot, movingId);
+      }, 160);
+      return;
+    }
+    if (!gap.open && now - gap.since >= 160) previewGap(slot.shelfId, slot.slotIndex, current.id);
   }
 
   function flushMove() {
@@ -351,32 +530,35 @@ export const RoomScene = memo(function RoomScene({
   const beginDecor = useCallback((id: string, event: ReactPointerEvent<SVGGElement>) => {
     const state = live.current;
     if (!state.interactive || !state.moveMode) return;
-    if (state.selectedId) {
-      const slot = slotAtPoint(svgRef.current, event.clientX, event.clientY);
-      if (slot) {
-        event.stopPropagation();
-        suppressPlaceUntil.current = Date.now() + 80;
-        state.onDropSlot?.(slot.shelfId, slot.slotIndex);
-      }
-      return;
-    }
-    if (state.selectedDecorId && state.selectedDecorId !== id) return;
+    if (state.selectedId) state.onCancelDrag?.();
     event.stopPropagation();
     const el = event.currentTarget;
-    svgRef.current?.setPointerCapture(event.pointerId);
-    el.style.willChange = "transform";
     const glowNode = id === "lamp" ? lampGlowRef.current : id === state.candleId ? candleGlowRef.current : null;
-    if (glowNode) glowNode.style.willChange = "transform";
-    decorDrag.current = {
+    const touch = event.pointerType === "touch" || event.pointerType === "pen";
+    if (decorDrag.current?.holdTimer) window.clearTimeout(decorDrag.current.holdTimer);
+    const next = {
       id,
       x: event.clientX,
       y: event.clientY,
       moved: false,
+      pending: touch,
+      pointerId: event.pointerId,
       el,
       glow: glowNode,
+      holdTimer: undefined as number | undefined,
     };
+    decorDrag.current = next;
     suppressPlaceUntil.current = Date.now() + 80;
-    stageRef.current?.classList.add("dragging");
+    const arm = () => {
+      if (decorDrag.current !== next) return;
+      next.pending = false;
+      svgRef.current?.setPointerCapture(event.pointerId);
+      el.style.willChange = "transform";
+      if (glowNode) glowNode.style.willChange = "transform";
+      stageRef.current?.classList.add("dragging");
+    };
+    if (touch) next.holdTimer = window.setTimeout(arm, 280);
+    else arm();
   }, []);
 
   function endDecor(clientX: number, clientY: number) {
@@ -390,13 +572,20 @@ export const RoomScene = memo(function RoomScene({
     }
     stageRef.current?.classList.remove("dragging");
     if (!current) return;
-    if (!current.moved) {
+    if (current.holdTimer) window.clearTimeout(current.holdTimer);
+    if (current.pending || !current.moved) {
       clearDragStyle(current.el);
       clearDragStyle(current.glow);
       state.onSelectDecor?.(current.id);
       return;
     }
     const svg = svgRef.current;
+    const stage = svg?.getBoundingClientRect();
+    if (stage && (clientX < stage.left || clientX > stage.right || clientY < stage.top || clientY > stage.bottom)) {
+      clearDragStyle(current.el);
+      clearDragStyle(current.glow);
+      return;
+    }
     if (!svg) {
       clearDragStyle(current.el);
       clearDragStyle(current.glow);
@@ -425,6 +614,9 @@ export const RoomScene = memo(function RoomScene({
   }
 
   useLayoutEffect(() => {
+    const gap = gapRef.current;
+    const held = drag.current;
+    if (gap?.open && held?.moved) previewGap(gap.shelfId, gap.slot, held.id);
     const pending = releaseDrag.current;
     if (pending) {
       clearDragStyle(pending.el);
@@ -517,14 +709,32 @@ export const RoomScene = memo(function RoomScene({
             if (pan.current.moved) {
               const ctm = svgRef.current.getScreenCTM();
               const scale = ctm?.a || 1;
-              setView(clampView(
+              const next = clampView(
                 viewRef.current.zoom,
                 pan.current.viewX - (event.clientX - pan.current.x) / scale,
                 pan.current.viewY - (event.clientY - pan.current.y) / scale,
-              ));
+              );
+              viewRef.current = next;
+              svgRef.current.setAttribute("viewBox", `${next.x} ${next.y} ${ROOM_WIDTH / next.zoom} ${ROOM_HEIGHT / next.zoom}`);
               if (drag.current) drag.current.moved = true;
               return;
             }
+          }
+          if (drag.current?.pending) {
+            const dist = Math.hypot(event.clientX - drag.current.x, event.clientY - drag.current.y);
+            if (dist > 10) {
+              if (drag.current.holdTimer) window.clearTimeout(drag.current.holdTimer);
+              drag.current = null;
+            }
+            return;
+          }
+          if (decorDrag.current?.pending) {
+            const dist = Math.hypot(event.clientX - decorDrag.current.x, event.clientY - decorDrag.current.y);
+            if (dist > 10) {
+              if (decorDrag.current.holdTimer) window.clearTimeout(decorDrag.current.holdTimer);
+              decorDrag.current = null;
+            }
+            return;
           }
           if (!decorDrag.current && !drag.current) return;
           pendingMove.current = { x: event.clientX, y: event.clientY };
@@ -537,6 +747,7 @@ export const RoomScene = memo(function RoomScene({
             pinch.current = null;
           }
           const panned = Boolean(pan.current?.moved);
+          if (panned) setView(viewRef.current);
           pan.current = null;
           if (Date.now() < pinchUntil.current) {
             drag.current = null;
@@ -566,6 +777,7 @@ export const RoomScene = memo(function RoomScene({
           }
           if (!drag.current) return;
           const current = drag.current;
+          if (current.holdTimer) window.clearTimeout(current.holdTimer);
           drag.current = null;
           pendingMove.current = null;
           if (rafId.current) {
@@ -577,15 +789,30 @@ export const RoomScene = memo(function RoomScene({
             ghostRef.current.style.opacity = "0";
             ghostRef.current.style.transform = "translate3d(-999px, -999px, 0)";
           }
+          const openGap = gapRef.current?.open ? gapRef.current : null;
+          clearGap();
+          clearHeldBook();
+          setHeldId(null);
           suppressPlaceUntil.current = Date.now() + 80;
+          if (current.pending) {
+            if (!moveMode) {
+              const book = placed.find((item) => item.itemId === current.id);
+              if (book) onBookTap?.(book);
+            } else {
+              const book = placed.find((item) => item.itemId === current.id);
+              if (book) onSelectBook?.(book);
+            }
+            return;
+          }
           if (current.moved) {
-            const node = document.elementFromPoint(event.clientX, event.clientY);
-            const target = node?.closest("[data-shelf]") as HTMLElement | null;
-            const slot = target?.dataset.shelf && target.dataset.slot
-              ? { shelfId: target.dataset.shelf, slotIndex: Number(target.dataset.slot) }
-              : slotAtPoint(svgRef.current, event.clientX, event.clientY);
+            const slot = openGap
+              ? { shelfId: openGap.shelfId, slotIndex: openGap.slot }
+              : slotAtPoint(svgRef.current, event.clientX, event.clientY, slotHits.current);
+            slotHits.current = null;
             if (slot && (slot.shelfId !== current.shelfId || slot.slotIndex !== current.slot)) {
               onDropSlot?.(slot.shelfId, slot.slotIndex);
+            } else if (!slot) {
+              onCancelDrag?.();
             }
           } else if (current.dropOnly) {
             onDropSlot?.(current.shelfId, current.slot);
@@ -598,12 +825,18 @@ export const RoomScene = memo(function RoomScene({
           pointers.current.delete(event.pointerId);
           pinch.current = null;
           pan.current = null;
+          if (decorDrag.current?.holdTimer) window.clearTimeout(decorDrag.current.holdTimer);
+          if (drag.current?.holdTimer) window.clearTimeout(drag.current.holdTimer);
           if (decorDrag.current) {
             clearDragStyle(decorDrag.current.el);
             clearDragStyle(decorDrag.current.glow);
           }
           decorDrag.current = null;
           drag.current = null;
+          slotHits.current = null;
+          clearGap();
+          clearHeldBook();
+          setHeldId(null);
           pendingMove.current = null;
           if (rafId.current) {
             cancelAnimationFrame(rafId.current);
@@ -657,7 +890,7 @@ export const RoomScene = memo(function RoomScene({
         {gallery.map((frame) => {
           const size = frameSize(frame.art, Boolean(frame.photo) || frame.art === "photo");
           const saved = resolvePos(layout, frame.id, frame.id === "art" ? ART_DEFAULT : frameDefault(frame.id), shape);
-          const artPos = separateFromWindow(saved, size, room.windowView !== "none" ? windowPos : null);
+          const artPos = separateFromWindow(saved, size, room.windowView !== "none" ? windowPos : null, shape);
           return (
             <g
               key={frame.id}
@@ -706,12 +939,13 @@ export const RoomScene = memo(function RoomScene({
                     data-shelf={row.id}
                     data-slot={slot}
                     data-book-id={book?.itemId ?? ""}
+                    data-held={book && heldId === book.itemId ? "true" : undefined}
                     data-display-mode={book ? (book.placement?.stacked ? "stack" : displayOf(book)) : ""}
                     data-custom-spine={book?.customSpineImage ? "yes" : ""}
                     data-custom-edges={book?.customEdgesImage ? "yes" : ""}
                     data-custom-cover={book?.customCoverImage ? "yes" : ""}
                     onClick={() => activate(book, row.id, slot)}
-                    style={{ cursor: "pointer" }}
+                    style={{ cursor: "pointer", opacity: book && heldId === book.itemId ? 0 : undefined }}
                   >
                     <rect x={x} y={base - 98} width={w} height={98} fill="transparent" />
                     {book?.placement?.stacked ? (
@@ -729,6 +963,7 @@ export const RoomScene = memo(function RoomScene({
                         moveMode={moveMode}
                         onSelect={selectDraggedBook}
                         drag={drag}
+                      photosReady={photosReady}
                         shelfId={row.id}
                         slot={slot}
                       />
@@ -746,6 +981,7 @@ export const RoomScene = memo(function RoomScene({
                         moveMode={moveMode}
                         onSelect={selectDraggedBook}
                         drag={drag}
+                      photosReady={photosReady}
                         shelfId={row.id}
                         slot={slot}
                       />
@@ -764,6 +1000,7 @@ export const RoomScene = memo(function RoomScene({
                         moveMode={moveMode}
                         onSelect={selectDraggedBook}
                         drag={drag}
+                      photosReady={photosReady}
                         shelfId={row.id}
                         slot={slot}
                       />
@@ -782,6 +1019,7 @@ export const RoomScene = memo(function RoomScene({
                         moveMode={moveMode}
                         onSelect={selectDraggedBook}
                         drag={drag}
+                      photosReady={photosReady}
                         shelfId={row.id}
                         slot={slot}
                       />
@@ -813,12 +1051,13 @@ export const RoomScene = memo(function RoomScene({
                   data-shelf={ledge.id}
                   data-slot={slot}
                   data-book-id={book?.itemId ?? ""}
+                  data-held={book && heldId === book.itemId ? "true" : undefined}
                   data-display-mode={book ? (book.placement?.stacked ? "stack" : displayOf(book)) : ""}
                   data-custom-spine={book?.customSpineImage ? "yes" : ""}
                   data-custom-edges={book?.customEdgesImage ? "yes" : ""}
                   data-custom-cover={book?.customCoverImage ? "yes" : ""}
                   onClick={() => activate(book, ledge.id, slot)}
-                  style={{ cursor: "pointer" }}
+                  style={{ cursor: "pointer", opacity: book && heldId === book.itemId ? 0 : undefined }}
                 >
                   <rect x={x} y={y} width={faceW} height={104} fill="transparent" />
                   {book?.placement?.stacked ? (
@@ -836,6 +1075,7 @@ export const RoomScene = memo(function RoomScene({
                       moveMode={moveMode}
                       onSelect={selectDraggedBook}
                       drag={drag}
+                      photosReady={photosReady}
                       shelfId={ledge.id}
                       slot={slot}
                     />
@@ -853,6 +1093,7 @@ export const RoomScene = memo(function RoomScene({
                       moveMode={moveMode}
                       onSelect={selectDraggedBook}
                       drag={drag}
+                      photosReady={photosReady}
                       shelfId={ledge.id}
                       slot={slot}
                     />
@@ -871,6 +1112,7 @@ export const RoomScene = memo(function RoomScene({
                       moveMode={moveMode}
                       onSelect={selectDraggedBook}
                       drag={drag}
+                      photosReady={photosReady}
                       shelfId={ledge.id}
                       slot={slot}
                     />
@@ -889,6 +1131,7 @@ export const RoomScene = memo(function RoomScene({
                       moveMode={moveMode}
                       onSelect={selectDraggedBook}
                       drag={drag}
+                      photosReady={photosReady}
                       shelfId={ledge.id}
                       slot={slot}
                     />

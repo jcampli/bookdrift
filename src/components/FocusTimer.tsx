@@ -61,6 +61,8 @@ export function FocusTimer({
   const engine = useRef<CozyAudioEngine | null>(null);
   const endsAt = useRef<number | null>(null);
   const wake = useRef<WakeLockSentinel | null>(null);
+  const elapsedBase = useRef(0);
+  const runStarted = useRef<number | null>(null);
 
   useEffect(() => {
     if (plusProp !== undefined) return;
@@ -69,7 +71,6 @@ export function FocusTimer({
 
   useEffect(() => {
     engine.current = new CozyAudioEngine();
-    engine.current.preload();
     return () => {
       engine.current?.stop();
       void endFocusActivity();
@@ -84,7 +85,8 @@ export function FocusTimer({
       if (!end) return;
       const left = Math.max(0, Math.round((end - Date.now()) / 1000));
       setRemaining(left);
-      setElapsed((value) => value + 1);
+      const started = runStarted.current;
+      if (started) setElapsed(elapsedBase.current + Math.max(0, Math.round((Date.now() - started) / 1000)));
       if (left === 0) setRunning(false);
     }, 250);
     return () => window.clearInterval(timer);
@@ -123,6 +125,7 @@ export function FocusTimer({
     unlock();
     if (!startedAt) setStartedAt(new Date().toISOString());
     endsAt.current = Date.now() + remaining * 1000;
+    runStarted.current = Date.now();
     setRunning(true);
     await holdScreen();
     const supported = await startFocusActivity(activityPayload(false));
@@ -131,6 +134,8 @@ export function FocusTimer({
 
   async function pause() {
     setRunning(false);
+    if (runStarted.current) elapsedBase.current += Math.max(0, Math.round((Date.now() - runStarted.current) / 1000));
+    runStarted.current = null;
     endsAt.current = null;
     void wake.current?.release();
     await updateFocusActivity(activityPayload(true));

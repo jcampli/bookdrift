@@ -13,7 +13,21 @@ export function stackTop(base: number, layers: number): number {
   return base - layers * STACK_LAYER;
 }
 
-type DragState = { id: string; x: number; y: number; shelfId: string; slot: number; moved: boolean; dropOnly?: boolean };
+export type DragState = {
+  id: string;
+  x: number;
+  y: number;
+  shelfId: string;
+  slot: number;
+  moved: boolean;
+  dropOnly?: boolean;
+  pending?: boolean;
+  armed?: boolean;
+  pointerId?: number;
+  holdTimer?: number;
+  color?: string;
+  cover?: string;
+};
 
 type ShelfBookProps = {
   uid: string;
@@ -35,6 +49,7 @@ type ShelfBookProps = {
   slot: number;
   companions?: BookView[];
   lean?: number;
+  photosReady?: boolean;
 };
 
 const SPINE_FONTS = [
@@ -90,7 +105,8 @@ function sameShelfBook(prev: ShelfBookProps, next: ShelfBookProps): boolean {
     && prev.drag === next.drag
     && prev.shelfId === next.shelfId
     && prev.slot === next.slot
-    && prev.lean === next.lean;
+    && prev.lean === next.lean
+    && prev.photosReady === next.photosReady;
 }
 
 function isSpecial(book: BookView): boolean {
@@ -150,6 +166,21 @@ function bindingColor(book: BookView): string {
   return shade(base, isSpecial(book) ? 0.62 : 0.72);
 }
 
+function armBookDrag(
+  svg: SVGSVGElement | null,
+  book: BookView,
+  props: Pick<ShelfBookProps, "onSelect" | "drag">,
+  pointerId: number,
+) {
+  const current = props.drag.current;
+  if (!current || current.id !== book.itemId) return;
+  current.pending = false;
+  current.armed = true;
+  svg?.setPointerCapture(pointerId);
+  props.onSelect(book);
+  svg?.closest(".room-stage")?.classList.add("dragging");
+}
+
 function beginDrag(
   event: ReactPointerEvent<SVGGElement>,
   book: BookView,
@@ -157,13 +188,34 @@ function beginDrag(
 ) {
   if (!props.interactive) return;
   event.stopPropagation();
-  event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
-  if (props.moveMode && props.activeId && props.activeId !== book.itemId) {
-    props.drag.current = { id: book.itemId, x: event.clientX, y: event.clientY, shelfId: props.shelfId, slot: props.slot, moved: false, dropOnly: true };
+  const svg = event.currentTarget.ownerSVGElement;
+  const touch = event.pointerType === "touch" || event.pointerType === "pen";
+  const dropOnly = Boolean(props.moveMode && props.activeId && props.activeId !== book.itemId);
+  if (props.drag.current?.holdTimer) window.clearTimeout(props.drag.current.holdTimer);
+  const state: DragState = {
+    id: book.itemId,
+    x: event.clientX,
+    y: event.clientY,
+    shelfId: props.shelfId,
+    slot: props.slot,
+    moved: false,
+    dropOnly,
+    pending: touch && !dropOnly,
+    armed: !touch || dropOnly,
+    pointerId: event.pointerId,
+    color: book.palette[0] ?? "#6d4c3d",
+    cover: book.customCoverImage || book.coverUrl || "",
+  };
+  props.drag.current = state;
+  if (!touch || dropOnly) {
+    if (!dropOnly) armBookDrag(svg, book, props, event.pointerId);
+    else svg?.setPointerCapture(event.pointerId);
     return;
   }
-  props.drag.current = { id: book.itemId, x: event.clientX, y: event.clientY, shelfId: props.shelfId, slot: props.slot, moved: false };
-  props.onSelect(book);
+  state.holdTimer = window.setTimeout(() => {
+    if (props.drag.current !== state || !state.pending) return;
+    armBookDrag(svg, book, props, event.pointerId);
+  }, 280);
 }
 
 function textureId(uid: string, material: string): string {
@@ -238,6 +290,7 @@ function PhotoPages({
   w,
   h,
   across = false,
+  photosReady,
 }: {
   uid: string;
   book: BookView;
@@ -246,9 +299,10 @@ function PhotoPages({
   w: number;
   h: number;
   across?: boolean;
+  photosReady?: boolean;
 }) {
   const clipId = photoClipId(uid, `${book.itemId}-${Math.round(x * 10)}-${Math.round(y * 10)}`, across ? "pagetop" : "pages");
-  const href = pagePhoto(book);
+  const href = photosReady === false ? "" : pagePhoto(book);
   const tint = pageTint(book);
   const cx = x + w / 2;
   const cy = y + h / 2;
@@ -258,7 +312,9 @@ function PhotoPages({
         <rect x={x} y={y} width={w} height={h} />
       </clipPath>
       <g clipPath={`url(#${clipId})`}>
-        {across ? (
+        {!href ? (
+          <rect x={x} y={y} width={w} height={h} fill="#f4ead8" />
+        ) : across ? (
           <image
             href={href}
             x={cx - h / 2}
@@ -293,7 +349,8 @@ export const SpineBook = memo(function SpineBook(props: ShelfBookProps & { base:
   const special = isSpecial(book);
   const foil = material === "foil" || special;
   const ink = foil ? "#f3ddb0" : readableInk(fill);
-  const spinePhoto = book.customSpineImage || "";
+  const photosReady = props.photosReady !== false;
+  const spinePhoto = photosReady ? book.customSpineImage || "" : "";
   const clipId = photoClipId(uid, book.itemId, "spine");
   const light = lightBits(lighting);
   const font = SPINE_FONTS[metrics.hash % SPINE_FONTS.length];
@@ -304,7 +361,7 @@ export const SpineBook = memo(function SpineBook(props: ShelfBookProps & { base:
       <ellipse cx={left + width / 2 + 1.2} cy={base + 1.2} rx={width * 0.58} ry="2.1" fill={light.shadow} />
       <rect x={left + 1.6} y={y + 2.4} width={width} height={height - 1} rx="1.6" fill={light.wall} />
       {hardcover && <rect x={left - 0.4} y={y - 1.1} width={width + 0.8} height="2.2" rx="0.4" fill={fill} opacity="0.92" />}
-      <PhotoPages uid={uid} book={book} x={left + 0.6} y={y - 1.7} w={width - 1.2} h={2.5} across />
+      <PhotoPages uid={uid} book={book} x={left + 0.6} y={y - 1.7} w={width - 1.2} h={2.5} across photosReady={photosReady} />
       <rect x={left + 1.1} y={y - 0.15} width={width - 2.2} height="1.2" fill={special ? "#c4a46a" : "#d9c7a4"} />
       {spinePhoto ? (
         <>
@@ -316,7 +373,7 @@ export const SpineBook = memo(function SpineBook(props: ShelfBookProps & { base:
       ) : (
         <rect x={left} y={y} width={width} height={height} rx="1.5" fill={fill} />
       )}
-      {!spinePhoto && (hardcover || material === "leather" || material === "linen" || material === "cloth") && (
+      {photosReady && !spinePhoto && (hardcover || material === "leather" || material === "linen" || material === "cloth") && (
         <>
           <clipPath id={`${clipId}-grain`}>
             <rect x={left} y={y} width={width} height={height} rx="1.5" />
@@ -392,7 +449,8 @@ export const SpineBook = memo(function SpineBook(props: ShelfBookProps & { base:
 export const FaceBook = memo(function FaceBook(props: ShelfBookProps & { y: number; width: number; height: number }) {
   const { uid, book, x, y, width, height, selected, lighting } = props;
   const edge = Math.max(7, Math.round(width * 0.15));
-  const cover = book.customCoverImage || book.coverUrl;
+  const photosReady = props.photosReady !== false;
+  const cover = photosReady ? book.customCoverImage || book.coverUrl : "";
   const light = lightBits(lighting);
   const hardcover = book.format !== "paperback";
   const clipId = photoClipId(uid, book.itemId, "face");
@@ -401,9 +459,9 @@ export const FaceBook = memo(function FaceBook(props: ShelfBookProps & { y: numb
       <ellipse cx={x + width / 2 + 3} cy={y + height + 2.4} rx={width * 0.46} ry="2.8" fill={light.shadow} />
       <rect x={x + 3.5} y={y + 3} width={width + edge} height={height} rx="1" fill={light.wall} />
       <polygon points={`${x + width - 0.4},${y + 1.2} ${x + width + edge},${y + 3.4} ${x + width + edge},${y + height + 1.2} ${x + width - 0.4},${y + height}`} fill="#efe4d0" />
-      <PhotoPages uid={uid} book={book} x={x + width} y={y + 3} w={edge} h={height - 3} />
+      <PhotoPages uid={uid} book={book} x={x + width} y={y + 3} w={edge} h={height - 3} photosReady={photosReady} />
       <rect x={x + width} y={y + 3} width="1.3" height={height - 3} fill="rgba(28,16,10,0.28)" />
-      <PhotoPages uid={uid} book={book} x={x + 1} y={y - 1.7} w={width - 1} h={2.3} across />
+      <PhotoPages uid={uid} book={book} x={x + 1} y={y - 1.7} w={width - 1} h={2.3} across photosReady={photosReady} />
       <clipPath id={clipId}>
         <rect x={x} y={y} width={width} height={height} rx={hardcover ? 0.8 : 0.4} />
       </clipPath>
@@ -434,6 +492,7 @@ export const FaceBook = memo(function FaceBook(props: ShelfBookProps & { y: numb
 
 export const BookStack = memo(function BookStack(props: ShelfBookProps & { base: number }) {
   const { uid, book, companions = [], x, slotWidth = 40, base, selected, lighting } = props;
+  const photosReady = props.photosReady !== false;
   const layers = [book, ...companions].slice(0, 4);
   const top = stackTop(base, layers.length);
   const light = lightBits(lighting);
@@ -457,7 +516,7 @@ export const BookStack = memo(function BookStack(props: ShelfBookProps & { base:
             <rect x={left} y={y + 1.4} width={width} height={STACK_LAYER - 2.8} fill={`url(#${textureId(uid, material)})`} opacity="0.42" />
             <rect x={left} y={y + 1.4} width={width} height={STACK_LAYER - 2.8} fill={`url(#${uid}-stack-curve)`} />
             <rect x={left + 0.5} y={y + 2.1} width="1.1" height={STACK_LAYER - 4.2} fill="rgba(18,10,6,0.28)" />
-            <PhotoPages uid={uid} book={layer} x={left + width - 7.2} y={y + 2.3} w={6.2} h={STACK_LAYER - 4.6} />
+            <PhotoPages uid={uid} book={layer} x={left + width - 7.2} y={y + 2.3} w={6.2} h={STACK_LAYER - 4.6} photosReady={photosReady} />
             <rect x={left + width - 7.2} y={y + 2.3} width="1" height={STACK_LAYER - 4.6} fill="rgba(28,16,10,0.28)" />
             <rect x={left} y={y + STACK_LAYER - 1.8} width={width} height="1.5" fill={shade(fill, 0.7)} />
             <rect x={left} y={y + STACK_LAYER - 1.5} width={width} height="1.5" fill="rgba(18,10,6,0.30)" />
@@ -476,6 +535,7 @@ export const BookStack = memo(function BookStack(props: ShelfBookProps & { base:
 
 export const EdgesBook = memo(function EdgesBook(props: ShelfBookProps & { base: number }) {
   const { uid, book, x, slotWidth = 40, base, selected, lighting } = props;
+  const photosReady = props.photosReady !== false;
   const width = Math.min(38, Math.max(26, slotWidth - 0.8));
   const height = book.format === "paperback" ? 78 : 86;
   const left = x + (slotWidth - width) / 2;
@@ -495,13 +555,13 @@ export const EdgesBook = memo(function EdgesBook(props: ShelfBookProps & { base:
       <clipPath id={photoClipId(uid, book.itemId, "board")}>
         <rect x={left} y={y} width={width} height={height} rx="1.1" />
       </clipPath>
-      <image href={BOOK_PHOTOS.leather} x={left} y={y} width={width} height={height} preserveAspectRatio="xMidYMid slice" clipPath={`url(#${photoClipId(uid, book.itemId, "board")})`} opacity="0.55" style={{ mixBlendMode: "multiply" }} />
+      {photosReady && <image href={BOOK_PHOTOS.leather} x={left} y={y} width={width} height={height} preserveAspectRatio="xMidYMid slice" clipPath={`url(#${photoClipId(uid, book.itemId, "board")})`} opacity="0.55" style={{ mixBlendMode: "multiply" }} />}
       <rect x={left} y={y} width={width} height={height} rx="1.1" fill={`url(#${textureId(uid, spineMaterial(book))})`} opacity="0.28" />
       <rect x={left} y={y} width={boardW} height={height} fill={`url(#${uid}-board-edge)`} />
       <rect x={left + width - boardW} y={y} width={boardW} height={height} fill={`url(#${uid}-board-edge)`} />
       <rect x={left} y={y} width={width} height="3.4" fill={shade(board, 1.12)} />
       <rect x={left} y={y + height - 3.4} width={width} height="3.4" fill={shade(board, 0.72)} />
-      <PhotoPages uid={uid} book={book} x={pageX} y={pageY} w={pageW} h={pageH} />
+      <PhotoPages uid={uid} book={book} x={pageX} y={pageY} w={pageW} h={pageH} photosReady={photosReady} />
       {book.customEdgesImage ? <rect data-copy-photo="edges" x={pageX} y={pageY} width={pageW} height={pageH} fill="transparent" /> : null}
       <rect x={pageX} y={pageY} width="3.2" height={pageH} fill="rgba(22,12,8,0.5)" />
       <rect x={pageX + pageW - 2.8} y={pageY} width="2.8" height={pageH} fill="rgba(22,12,8,0.4)" />

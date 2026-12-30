@@ -10,6 +10,7 @@ import Link from "next/link";
 import { TbrJar } from "./TbrJar";
 import { PlacementToast, type PlacementNotice } from "./PlacementToast";
 import { KindleImport } from "./KindleImport";
+import { shelfCoverSrc } from "@/lib/cover-url";
 import { FormatBadge } from "./FormatBadge";
 import { BookDetailSheet } from "./BookDetailSheet";
 import { formatRating, type RatingScale } from "@/lib/rating-scale";
@@ -101,7 +102,7 @@ export function LibraryPage() {
           <div style={{ display: "grid", gap: 8 }}>
             {hits.map((hit) => (
               <div key={`${hit.title}-${hit.isbn13}`} className="card" style={{ display: "flex", gap: 10, padding: 10 }}>
-                {hit.coverUrl && <img src={hit.coverUrl} alt="" width={42} height={64} style={{ objectFit: "cover" }} />}
+                {hit.coverUrl && <img src={shelfCoverSrc(hit.coverUrl)} alt="" width={42} height={64} loading="lazy" decoding="async" style={{ objectFit: "cover" }} />}
                 <div style={{ flex: 1 }}>
                   <strong className="serif">{hit.title}</strong>
                   <div className="muted">{hit.authors.join(", ")}</div>
@@ -140,7 +141,7 @@ export function LibraryPage() {
       <section style={{ marginTop: 8, display: "grid", gap: 8 }}>
         {books.filter((book) => book.status === (view === "dnf" ? "dnf" : "want_to_read") && (!trope || book.tropes.includes(trope)) && (!formatFilter || book.format === formatFilter)).map((book) => (
           <div key={book.itemId} className="card" style={{ display: "flex", gap: 10, padding: 10, alignItems: "center" }}>
-            {book.coverUrl && <img src={book.coverUrl} alt="" width={42} height={64} style={{ objectFit: "cover" }} />}
+            {book.coverUrl && <img src={shelfCoverSrc(book.coverUrl)} alt="" width={42} height={64} loading="lazy" decoding="async" style={{ objectFit: "cover" }} />}
             <button className="reading-title" style={{ flex: 1, textAlign: "left" }} onClick={() => setActive(book)}>
               <strong className="serif">{book.title}</strong>
               <div className="muted">{book.authors.join(", ")}{book.owned ? " · Owned" : ""}{book.rating ? ` · ${formatRating(book.rating, ratingScale)}${ratingScale === "decimal" ? "/10" : "★"}` : ""}{book.loanedTo ? ` · Lent to ${book.loanedTo}` : ""}</div>

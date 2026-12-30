@@ -1,10 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import dynamic from "next/dynamic";
 import { AppChrome } from "./AppChrome";
-import { BookDetailSheet } from "./BookDetailSheet";
 import { RoomScene } from "./RoomScene";
-import { ShareStudio } from "./ShareStudio";
+import { shelfCoverSrc } from "@/lib/cover-url";
+
+const BookDetailSheet = dynamic(() => import("./BookDetailSheet").then((mod) => mod.BookDetailSheet));
+const ShareStudio = dynamic(() => import("./ShareStudio").then((mod) => mod.ShareStudio));
+const AddBookSheet = dynamic(() => import("./AddBookSheet").then((mod) => mod.AddBookSheet));
+const DecorShop = dynamic(() => import("./DecorShop").then((mod) => mod.DecorShop));
+const PlusModal = dynamic(() => import("./PlusModal").then((mod) => mod.PlusModal));
+const SeriesPanel = dynamic(() => import("./SeriesPanel").then((mod) => mod.SeriesPanel));
+const ReadingBingo = dynamic(() => import("./ReadingBingo").then((mod) => mod.ReadingBingo));
 import { TROPES } from "@/lib/flair";
 import { LIGHTING } from "@/lib/rooms";
 import { lightingMode } from "@/lib/room-types";
@@ -17,13 +25,9 @@ import { ARTS, LAMPS, PLANTS, RUGS, SHELF_PLANTS, SHELVES, TEMPLATES, TRINKETS, 
 import { packIdForItem } from "@/lib/decor-packs";
 import { DISPLAY_MODES } from "@/lib/flair";
 import { SHELF_SHAPES } from "@/lib/shelf-geometry";
-import { AddBookSheet } from "./AddBookSheet";
 import { EREADER_CASES, EREADER_CASE_LABEL, EREADER_STICKERS, EREADER_STICKER_LABEL } from "@/lib/ereader";
 import { formatLabel } from "@/lib/book-format";
-import { DecorShop } from "./DecorShop";
-import { PlusModal, type BillingState } from "./PlusModal";
-import { SeriesPanel } from "./SeriesPanel";
-import { ReadingBingo } from "./ReadingBingo";
+import type { BillingState } from "./PlusModal";
 import Link from "next/link";
 import { haptic } from "@/lib/native";
 import { readShelfCache, writeShelfCache, type ShelfPayload } from "./shelf-cache";
@@ -107,6 +111,10 @@ export function RoomPage() {
   useEffect(() => {
     reload().catch((err: Error) => setError(err.message));
   }, [reload]);
+
+  useEffect(() => {
+    void import("./BookDetailSheet");
+  }, []);
 
   const room = rooms.find((item) => item.id === roomId) ?? rooms[0];
   const shownRoom = previewRoom(room, packPreview);
@@ -308,7 +316,7 @@ export function RoomPage() {
       id: book.itemId,
       x: event.clientX,
       y: event.clientY,
-      cover: book.customCoverImage || book.coverUrl || "",
+      cover: book.customCoverImage || shelfCoverSrc(book.coverUrl || ""),
       pending: touch,
       armed: !touch,
       moved: false,
@@ -480,7 +488,7 @@ export function RoomPage() {
             ereaderCover={(() => {
               const reading = books.filter((book) => book.status === "reading");
               const current = reading.find((book) => book.format === "kindle") ?? reading[0];
-              return current?.customCoverImage || current?.coverUrl || "";
+              return current?.customCoverImage || shelfCoverSrc(current?.coverUrl || "");
             })()}
             onMoveDecor={moveDecor}
             onDropSlot={onDropSlot}
@@ -506,7 +514,7 @@ export function RoomPage() {
                   onPointerDown={(event) => beginTrayDrag(event, book)}
                   onClick={() => { if (!trayMoved.current) selectBook(book.itemId); }}
                 >
-                  {book.coverUrl ? <img src={book.coverUrl} alt="" width={28} height={42} loading="lazy" decoding="async" draggable={false} /> : <span>{book.title.slice(0, 1)}</span>}
+                  {book.coverUrl ? <img src={shelfCoverSrc(book.coverUrl)} alt="" width={28} height={42} loading="lazy" decoding="async" draggable={false} /> : <span>{book.title.slice(0, 1)}</span>}
                 </button>
               )) : <span className="muted">Books pushed off a full shelf land here.</span>}
             </div>
@@ -776,7 +784,7 @@ export function RoomPage() {
                 setMoveMode(true);
                 setPanel("none");
               }}>
-                {book.coverUrl && <img src={book.coverUrl} alt="" width={36} height={54} decoding="async" style={{ objectFit: "cover" }} />}
+                {book.coverUrl && <img src={shelfCoverSrc(book.coverUrl)} alt="" width={36} height={54} loading="lazy" decoding="async" style={{ objectFit: "cover" }} />}
                 <span><strong className="serif">{book.title}</strong><br /><span className="muted">{book.authors.join(", ")} · {formatLabel(book.format)}</span></span>
               </button>
             ))}

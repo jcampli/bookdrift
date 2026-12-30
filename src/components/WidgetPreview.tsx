@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import type { WidgetSnapshot } from "@/lib/widget-snapshot";
+import { shelfCoverSrc } from "@/lib/cover-url";
 
 function Cover({ url, title }: { url: string; title: string }) {
-  if (url) return <img src={url} alt="" />;
+  if (url) return <img src={shelfCoverSrc(url)} alt="" loading="lazy" decoding="async" />;
   return <span className="widget-cover-fallback">{title.slice(0, 1)}</span>;
 }
 

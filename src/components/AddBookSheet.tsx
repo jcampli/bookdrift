@@ -6,6 +6,7 @@ import { IsbnScanner } from "./IsbnScanner";
 import { KindleImport } from "./KindleImport";
 import type { BillingState } from "./PlusModal";
 import { BOOK_FORMATS, formatLabel } from "@/lib/book-format";
+import { shelfCoverSrc } from "@/lib/cover-url";
 
 type Hit = {
   title: string;
@@ -174,7 +175,7 @@ export function AddBookSheet({
         <div style={{ display: "grid", gap: 8, marginTop: 12 }}>
           {hits.map((hit) => (
             <div key={`${hit.title}-${hit.isbn13}`} className="card" style={{ display: "flex", gap: 10, padding: 10 }}>
-              {hit.coverUrl && <img src={hit.coverUrl} alt="" width={42} height={64} style={{ objectFit: "cover" }} />}
+              {hit.coverUrl && <img src={shelfCoverSrc(hit.coverUrl)} alt="" width={42} height={64} loading="lazy" decoding="async" style={{ objectFit: "cover" }} />}
               <div style={{ flex: 1 }}>
                 <strong className="serif">{hit.title}</strong>
                 <div className="muted">{hit.authors.join(", ")}</div>

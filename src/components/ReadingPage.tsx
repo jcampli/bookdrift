@@ -6,6 +6,7 @@ import { AppChrome } from "./AppChrome";
 import { BookDetailSheet } from "./BookDetailSheet";
 import { CozyRead } from "./CozyRead";
 import { FocusTimer } from "./FocusTimer";
+import { shelfCoverSrc } from "@/lib/cover-url";
 import type { BillingState } from "./PlusModal";
 import { PlusModal } from "./PlusModal";
 import { ProgressEditor } from "./ProgressEditor";
@@ -66,7 +67,7 @@ export function ReadingPage() {
         {reading.map((book) => (
           <article key={book.itemId} className="card reading-card">
             <button className="reading-cover" onClick={() => setActive(book)}>
-              {book.coverUrl ? <img src={book.coverUrl} alt="" decoding="async" /> : <span style={{ background: book.palette[0] }} />}
+              {book.coverUrl ? <img src={shelfCoverSrc(book.coverUrl)} alt="" loading="lazy" decoding="async" /> : <span style={{ background: book.palette[0] }} />}
             </button>
             <div className="reading-body">
               <button className="reading-title" onClick={() => setActive(book)}>

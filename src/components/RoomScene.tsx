@@ -23,6 +23,7 @@ import {
 } from "@/lib/decor-layout";
 import { BookStack, EdgesBook, FaceBook, SpineBook, shelfSlotFootprint, stackTop, type DragState } from "./shelf-books";
 import { planShelfInsert } from "@/lib/shelf-insert";
+import { shelfCoverSrc } from "@/lib/cover-url";
 import { lightingMode, shelfTone, wallColor } from "@/lib/room-types";
 import { candleGlowPoint, realisticCutout } from "@/lib/realistic";
 import { FLOOR_BOTTOM, ROOM_HEIGHT, ROOM_MIN_X, ROOM_ORIGIN_X, ROOM_ORIGIN_Y, ROOM_WIDTH, toRoomLocal } from "@/lib/room-space";
@@ -332,12 +333,16 @@ export const RoomScene = memo(function RoomScene({
   useEffect(() => {
     setPhotosReady(false);
     let stop = false;
-    const urls = [...new Set(live.current.room ? books.flatMap((book) => [book.coverUrl, book.customCoverImage, book.customSpineImage, book.customEdgesImage].filter(Boolean)) : [])];
+    const urls = [...new Set(live.current.room ? books.flatMap((book) => [
+      book.customCoverImage || shelfCoverSrc(book.coverUrl || ""),
+    ].filter(Boolean)) : [])];
+    const frame = requestAnimationFrame(() => {
+      if (!stop) setPhotosReady(true);
+    });
     const warm = async () => {
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-      for (let index = 0; index < urls.length; index += 2) {
+      for (let index = 0; index < urls.length; index += 3) {
         if (stop) return;
-        await Promise.all(urls.slice(index, index + 2).map((src) => new Promise<void>((resolve) => {
+        await Promise.all(urls.slice(index, index + 3).map((src) => new Promise<void>((resolve) => {
           const image = new Image();
           image.decoding = "async";
           image.onload = () => resolve();
@@ -345,13 +350,12 @@ export const RoomScene = memo(function RoomScene({
           image.src = src;
           if (image.decode) image.decode().then(() => resolve()).catch(() => resolve());
         })));
-        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       }
-      if (!stop) setPhotosReady(true);
     };
     void warm();
     return () => {
       stop = true;
+      cancelAnimationFrame(frame);
     };
   }, [room.id, books.length]);
   const selectDraggedBook = useCallback((book: BookView) => {
@@ -1192,7 +1196,7 @@ export const RoomScene = memo(function RoomScene({
           ereaderCover={ereaderCover ?? (() => {
             const reading = books.filter((book) => book.status === "reading");
             const current = reading.find((book) => book.format === "kindle") ?? reading[0];
-            return current?.customCoverImage || current?.coverUrl || "";
+            return current?.customCoverImage || shelfCoverSrc(current?.coverUrl || "");
           })()}
           onItemPointerDown={beginDecor}
           onItemTap={(id) => {

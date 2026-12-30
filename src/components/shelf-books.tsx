@@ -6,6 +6,7 @@ import { TAB_COLORS, edgeFill, edgePattern } from "@/lib/flair";
 import { hashString, readableInk, spineWidth } from "@/lib/palette";
 import { lightingMode } from "@/lib/room-types";
 import { BOOK_PHOTOS } from "@/lib/realistic";
+import { shelfCoverSrc } from "@/lib/cover-url";
 
 export const STACK_LAYER = 13;
 
@@ -204,7 +205,7 @@ function beginDrag(
     armed: !touch || dropOnly,
     pointerId: event.pointerId,
     color: book.palette[0] ?? "#6d4c3d",
-    cover: book.customCoverImage || book.coverUrl || "",
+    cover: book.customCoverImage || shelfCoverSrc(book.coverUrl || ""),
   };
   props.drag.current = state;
   if (!touch || dropOnly) {
@@ -450,7 +451,7 @@ export const FaceBook = memo(function FaceBook(props: ShelfBookProps & { y: numb
   const { uid, book, x, y, width, height, selected, lighting } = props;
   const edge = Math.max(7, Math.round(width * 0.15));
   const photosReady = props.photosReady !== false;
-  const cover = photosReady ? book.customCoverImage || book.coverUrl : "";
+  const cover = photosReady ? book.customCoverImage || shelfCoverSrc(book.coverUrl || "") : "";
   const light = lightBits(lighting);
   const hardcover = book.format !== "paperback";
   const clipId = photoClipId(uid, book.itemId, "face");
@@ -465,12 +466,12 @@ export const FaceBook = memo(function FaceBook(props: ShelfBookProps & { y: numb
       <clipPath id={clipId}>
         <rect x={x} y={y} width={width} height={height} rx={hardcover ? 0.8 : 0.4} />
       </clipPath>
+      <rect x={x} y={y} width={width} height={height} fill={book.palette[0]} />
       {cover ? (
         <image data-copy-photo={book.customCoverImage ? "cover" : undefined} href={cover} x={x} y={y} width={width} height={height} preserveAspectRatio="xMidYMid slice" clipPath={`url(#${clipId})`} />
       ) : (
-        <rect x={x} y={y} width={width} height={height} fill={book.palette[0]} />
+        <rect x={x} y={y} width={width} height={height} fill={`url(#${textureId(uid, spineMaterial(book))})`} opacity="0.35" />
       )}
-      {!cover && <rect x={x} y={y} width={width} height={height} fill={`url(#${textureId(uid, spineMaterial(book))})`} opacity="0.35" />}
       <rect x={x} y={y} width={width} height={height} fill={`url(#${uid}-sheen)`} opacity={book.format === "paperback" ? 0.45 : 0.8} />
       <rect x={x} y={y} width="2.4" height={height} fill="rgba(28,16,10,0.34)" />
       <rect x={x + 2.4} y={y + 1} width="1" height={height - 2} fill="rgba(255,244,226,0.22)" />

@@ -6,6 +6,7 @@ import { CozyAudioEngine, type SoundId } from "@/lib/cozy-audio";
 import { focusThemeAllowed, FREE_FOCUS_THEMES, PLUS_FOCUS_THEMES, type FocusTheme } from "@/lib/plus-extras";
 import { endFocusActivity, startFocusActivity, updateFocusActivity } from "@/lib/focus-native";
 import { api } from "./api";
+import { shelfCoverSrc } from "@/lib/cover-url";
 
 const SOUNDS: { id: SoundId; label: string }[] = [
   { id: "rain", label: "Rain on Window" },
@@ -217,7 +218,7 @@ export function FocusTimer({
           <button className="chip" onClick={() => { engine.current?.stop(); void endFocusActivity(); onClose(); }}>Close</button>
         </div>
         <div className="focus-book">
-          {book.coverUrl ? <img src={book.coverUrl} alt="" /> : <span className="focus-fallback" style={{ background: book.palette[0] }} />}
+          {book.coverUrl ? <img src={shelfCoverSrc(book.coverUrl)} alt="" decoding="async" /> : <span className="focus-fallback" style={{ background: book.palette[0] }} />}
           <div>
             <strong className="serif">{book.title}</strong>
             <p className="muted">{book.authors.join(", ")}</p>

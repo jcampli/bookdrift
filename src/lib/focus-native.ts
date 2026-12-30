@@ -16,7 +16,7 @@ type FocusPlugin = {
 async function plugin(): Promise<FocusPlugin | null> {
   try {
     const { Capacitor, registerPlugin } = await import("@capacitor/core");
-    if (!Capacitor.isNativePlatform()) return null;
+    if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "ios") return null;
     return registerPlugin<FocusPlugin>("FocusSession");
   } catch {
     return null;

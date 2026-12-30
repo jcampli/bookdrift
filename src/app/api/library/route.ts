@@ -6,10 +6,16 @@ import { materializeHit, type SearchHit } from "@/lib/search";
 import { firstOpenSlot, placeBook } from "@/lib/shelves";
 
 export async function GET() {
+  const started = Date.now();
   try {
     await ensureReady();
     const user = await requireUser();
-    return json({ books: await listLibrary(user.id) });
+    const books = await listLibrary(user.id);
+    return json(
+      { books },
+      200,
+      { "Server-Timing": `library;dur=${Date.now() - started}` },
+    );
   } catch (error) {
     return errorResponse(error);
   }

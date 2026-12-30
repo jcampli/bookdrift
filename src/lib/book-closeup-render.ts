@@ -1,4 +1,5 @@
 import { EDGE_COLORS } from "@/lib/flair";
+import { canvasCoverSrc, closeupCoverUrl } from "@/lib/cover-url";
 
 export type CloseupView = "edge" | "spine" | "ribbon" | "ereader";
 
@@ -62,6 +63,17 @@ const PLATES: Record<string, { src: string; pages?: string; quad: Quad; spine?: 
 
 const imageCache = new Map<string, Promise<HTMLImageElement | null>>();
 
+type RasterImage = HTMLImageElement & { bitmap?: ImageBitmap };
+
+function rasterSource(image: HTMLImageElement): CanvasImageSource {
+  return (image as RasterImage).bitmap ?? image;
+}
+
+function makeCanvas(): HTMLCanvasElement {
+  if (typeof document !== "undefined") return document.createElement("canvas");
+  return new OffscreenCanvas(1, 1) as unknown as HTMLCanvasElement;
+}
+
 type DecodedPlate = {
   plate: ImageData;
   pages: ImageData | null;
@@ -94,45 +106,53 @@ async function decodedPlate(key: string, src: string, pagesSrc?: string): Promis
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   const cached = imageCache.get(src);
   if (cached) return cached;
-  const pending = new Promise<HTMLImageElement | null>((resolve) => {
-    const image = new Image();
-    image.decoding = "async";
-    image.onload = () => {
-      if (!image.decode) {
-        resolve(image);
-        return;
-      }
-      image.decode().then(() => resolve(image)).catch(() => resolve(image));
-    };
-    image.onerror = () => resolve(null);
-    image.src = src;
-  });
+  const pending = typeof Image === "undefined"
+    ? fetch(src, { mode: "cors" }).then(async (response) => {
+      if (!response.ok && response.type !== "opaque") return null;
+      const bitmap = await createImageBitmap(await response.blob());
+      const image = {
+        bitmap,
+        naturalWidth: bitmap.width,
+        naturalHeight: bitmap.height,
+        width: bitmap.width,
+        height: bitmap.height,
+      } as RasterImage;
+      return image;
+    }).catch(() => null)
+    : new Promise<HTMLImageElement | null>((resolve) => {
+      const image = new Image();
+      image.decoding = "async";
+      if (/^https?:/i.test(src)) image.crossOrigin = "anonymous";
+      image.onload = () => {
+        if (!image.decode) {
+          resolve(image);
+          return;
+        }
+        image.decode().then(() => resolve(image)).catch(() => resolve(image));
+      };
+      image.onerror = () => resolve(null);
+      image.src = src;
+    });
   imageCache.set(src, pending);
   return pending;
 }
 
-function proxied(url: string): string {
-  if (!url || url.startsWith("data:") || url.startsWith("/") || url.startsWith("blob:")) return url;
-  return `/api/cover?url=${encodeURIComponent(url)}`;
-}
-
-function googleCover(isbn: string, zoom: number): string {
-  return `https://books.google.com/books/content?vid=ISBN${isbn}&printsec=frontcover&img=1&zoom=${zoom}&fife=w1600`;
-}
-
-function upgradeCover(url: string): string {
-  if (url.includes("covers.openlibrary.org")) return url.replace(/-[SM]\.jpg/i, "-L.jpg");
-  if (url.includes("books.google.com") && !url.includes("fife=")) return `${url}&fife=w1400`;
-  return url;
+async function loadCoverImage(url: string): Promise<HTMLImageElement | null> {
+  if (!url) return null;
+  const direct = canvasCoverSrc(url, "close");
+  const image = await loadImage(direct);
+  if (image) return image;
+  if (direct.startsWith("/api/cover") || url.startsWith("data:") || url.startsWith("/") || url.startsWith("blob:")) return null;
+  return loadImage(`/api/cover?size=close&url=${encodeURIComponent(closeupCoverUrl(url))}`);
 }
 
 function coverStats(image: HTMLImageElement): { chroma: number; lum: number; variance: number } {
-  const canvas = document.createElement("canvas");
+  const canvas = makeCanvas();
   canvas.width = 32;
   canvas.height = 32;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return { chroma: 40, lum: 180, variance: 800 };
-  ctx.drawImage(image, 0, 0, 32, 32);
+  ctx.drawImage(rasterSource(image), 0, 0, 32, 32);
   const data = ctx.getImageData(0, 0, 32, 32).data;
   let chroma = 0;
   let lum = 0;
@@ -161,14 +181,14 @@ function looksLikePlaceholder(image: HTMLImageElement): boolean {
 }
 
 function coverDistance(a: HTMLImageElement, b: HTMLImageElement): number {
-  const canvas = document.createElement("canvas");
+  const canvas = makeCanvas();
   canvas.width = 24;
   canvas.height = 36;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return 999;
-  ctx.drawImage(a, 0, 0, 24, 36);
+  ctx.drawImage(rasterSource(a), 0, 0, 24, 36);
   const left = ctx.getImageData(0, 0, 24, 36).data;
-  ctx.drawImage(b, 0, 0, 24, 36);
+  ctx.drawImage(rasterSource(b), 0, 0, 24, 36);
   const right = ctx.getImageData(0, 0, 24, 36).data;
   let total = 0;
   for (let i = 0; i < left.length; i += 4) {
@@ -198,46 +218,20 @@ async function siblingIsbns(isbn: string): Promise<string[]> {
 export async function loadCloseupCover(book: CloseupBook): Promise<HTMLImageElement | null> {
   const candidates: { url: string; rejectPlaceholder: boolean }[] = [];
   if (book.customCoverImage) candidates.push({ url: book.customCoverImage, rejectPlaceholder: false });
-  if (book.isbn13) {
-    candidates.push({ url: googleCover(book.isbn13, 1), rejectPlaceholder: true });
-    candidates.push({ url: googleCover(book.isbn13, 2), rejectPlaceholder: true });
-    candidates.push({ url: googleCover(book.isbn13, 3), rejectPlaceholder: true });
-    candidates.push({ url: `https://covers.openlibrary.org/b/isbn/${book.isbn13}-L.jpg`, rejectPlaceholder: true });
-    candidates.push({ url: `https://covers.openlibrary.org/b/isbn/${book.isbn13}.jpg`, rejectPlaceholder: true });
-  }
-  if (book.coverUrl) {
-    const upgraded = upgradeCover(book.coverUrl);
-    candidates.push({ url: upgraded, rejectPlaceholder: true });
-    if (upgraded.includes("covers.openlibrary.org")) {
-      candidates.push({ url: upgraded.replace(/-[A-Z]\.jpg$/i, ".jpg"), rejectPlaceholder: false });
-    }
-  }
+  if (book.coverUrl) candidates.push({ url: book.coverUrl, rejectPlaceholder: true });
+  if (book.isbn13) candidates.push({ url: `https://covers.openlibrary.org/b/isbn/${book.isbn13}-L.jpg`, rejectPlaceholder: true });
 
-  let best: HTMLImageElement | null = null;
   let fallback: HTMLImageElement | null = null;
   for (const candidate of candidates) {
-    const image = await loadImage(proxied(candidate.url));
+    const image = await loadCoverImage(candidate.url);
     if (!image) continue;
     if (candidate.rejectPlaceholder && looksLikePlaceholder(image)) {
       fallback ??= image;
       continue;
     }
-    if (!best || image.naturalWidth * image.naturalHeight > best.naturalWidth * best.naturalHeight) best = image;
+    return image;
   }
-  const chosen = best ?? fallback;
-  if (!chosen || !book.isbn13 || Math.max(chosen.naturalWidth, chosen.naturalHeight) >= 900) return chosen;
-
-  const siblings = await siblingIsbns(book.isbn13);
-  let sharper = chosen;
-  for (const isbn of siblings) {
-    const image = await loadImage(proxied(googleCover(isbn, 1)));
-    if (!image || looksLikePlaceholder(image)) continue;
-    if (Math.max(image.naturalWidth, image.naturalHeight) <= Math.max(sharper.naturalWidth, sharper.naturalHeight)) continue;
-    if (coverDistance(chosen, image) > 42) continue;
-    sharper = image;
-    if (Math.max(sharper.naturalWidth, sharper.naturalHeight) >= 1200) break;
-  }
-  return sharper;
+  return fallback;
 }
 
 function solve(src: Point[], dst: Point[]): number[] {
@@ -324,12 +318,12 @@ function yieldToMain() {
 
 async function imageData(image: HTMLImageElement | HTMLCanvasElement): Promise<ImageData> {
   await yieldToMain();
-  const canvas = document.createElement("canvas");
+  const canvas = makeCanvas();
   canvas.width = "naturalWidth" in image ? image.naturalWidth : image.width;
   canvas.height = "naturalHeight" in image ? image.naturalHeight : image.height;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) throw new Error("Canvas unavailable");
-  ctx.drawImage(image, 0, 0);
+  ctx.drawImage("naturalWidth" in image ? rasterSource(image) : image, 0, 0);
   return ctx.getImageData(0, 0, canvas.width, canvas.height);
 }
 
@@ -390,7 +384,7 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: num
 }
 
 async function clothCover(book: CloseupBook): Promise<HTMLCanvasElement> {
-  const canvas = document.createElement("canvas");
+  const canvas = makeCanvas();
   canvas.width = 900;
   canvas.height = 1350;
   const ctx = canvas.getContext("2d");
@@ -398,7 +392,7 @@ async function clothCover(book: CloseupBook): Promise<HTMLCanvasElement> {
   const base = hexToRgb(book.palette[0] || "#2c463c");
   const linen = await loadImage("/realistic/book-linen.webp");
   if (linen) {
-    ctx.drawImage(linen, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(rasterSource(linen), 0, 0, canvas.width, canvas.height);
     const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
     let mean = 0;
     for (let i = 0; i < pixels.data.length; i += 4) mean += (pixels.data[i] + pixels.data[i + 1] + pixels.data[i + 2]) / 3;
@@ -430,7 +424,7 @@ async function clothCover(book: CloseupBook): Promise<HTMLCanvasElement> {
 }
 
 function spineArt(book: CloseupBook, tint: [number, number, number]): HTMLCanvasElement {
-  const canvas = document.createElement("canvas");
+  const canvas = makeCanvas();
   canvas.width = 260;
   canvas.height = 1500;
   const ctx = canvas.getContext("2d");
@@ -530,15 +524,15 @@ export function closeupViews(book: CloseupBook): { id: CloseupView; label: strin
   ];
 }
 
-export async function renderCloseup(canvas: HTMLCanvasElement, book: CloseupBook, view: CloseupView): Promise<void> {
+export async function renderCloseup(canvas: HTMLCanvasElement | OffscreenCanvas, book: CloseupBook, view: CloseupView): Promise<void> {
   const key = plateKey(book, view);
   const plateInfo = PLATES[key];
   const wantsFloral = Boolean(book.sprayedEdge && /floral|botanical|rose/.test(book.sprayedEdge) && !book.customEdgesImage);
   const [decoded, coverImage, spineImage, edgeImage, floralImage] = await Promise.all([
     decodedPlate(key, plateInfo.src, plateInfo.pages),
     loadCloseupCover(book),
-    book.customSpineImage ? loadImage(proxied(book.customSpineImage)) : Promise.resolve(null),
-    book.customEdgesImage ? loadImage(proxied(book.customEdgesImage)) : Promise.resolve(null),
+    book.customSpineImage ? loadCoverImage(book.customSpineImage) : Promise.resolve(null),
+    book.customEdgesImage ? loadCoverImage(book.customEdgesImage) : Promise.resolve(null),
     wantsFloral ? loadImage("/realistic/sprayed-floral.webp") : Promise.resolve(null),
   ]);
   if (!decoded) return;
@@ -857,7 +851,7 @@ export async function renderCloseup(canvas: HTMLCanvasElement, book: CloseupBook
   await cropToBook(canvas);
 }
 
-async function cropToBook(canvas: HTMLCanvasElement) {
+async function cropToBook(canvas: HTMLCanvasElement | OffscreenCanvas) {
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return;
   const { width, height } = canvas;

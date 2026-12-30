@@ -100,7 +100,7 @@ export function ShareStudio({
 async function coverImage(url: string): Promise<HTMLImageElement | null> {
   if (!url) return null;
   try {
-    const src = url.startsWith("http") ? `/api/cover?size=close&url=${encodeURIComponent(url)}` : url;
+    const src = url.startsWith("http") ? `/api/cover.webp?size=close&url=${encodeURIComponent(url)}` : url;
     const image = new Image();
     image.crossOrigin = "anonymous";
     image.src = src;

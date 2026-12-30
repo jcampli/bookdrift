@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { api } from "./api";
 import { FirstRoomOnboarding } from "./FirstRoomOnboarding";
-import { writeAuthCache } from "./shelf-cache";
+import { readAuthCache, writeAuthCache } from "./shelf-cache";
 
 const LINKS = [
   { href: "/", label: "Shelf", icon: "shelf" },
@@ -61,6 +61,10 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [onboarding, setOnboarding] = useState<{ displayName: string } | null>(null);
+
+  useLayoutEffect(() => {
+    if (readAuthCache()) setReady(true);
+  }, []);
 
   useEffect(() => {
     api<{ user: { username: string; displayName: string; onboardingComplete?: boolean } | null }>("/api/auth/me")

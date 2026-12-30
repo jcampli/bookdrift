@@ -42,6 +42,31 @@ export function readAuthCache(): boolean {
   return window.sessionStorage.getItem("bookdrift-authed") === "1";
 }
 
+export async function invalidateShelfDataCache(): Promise<void> {
+  if (typeof navigator !== "undefined" && navigator.serviceWorker?.controller) {
+    navigator.serviceWorker.controller.postMessage("clear-shelf-data");
+  }
+  if (typeof caches === "undefined") return;
+  try {
+    await caches.delete("bookdrift-data-v1");
+  } catch {
+    // Cache storage can be unavailable in private mode.
+  }
+}
+
+export function clearShelfCache(): void {
+  shelfCache = null;
+  authed = false;
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(SHELF_CACHE_KEY);
+    window.sessionStorage.removeItem("bookdrift-authed");
+  } catch {
+    // Storage can be unavailable in private mode.
+  }
+  void invalidateShelfDataCache();
+}
+
 export function writeAuthCache(value: boolean): void {
   authed = value;
   if (typeof window === "undefined") return;

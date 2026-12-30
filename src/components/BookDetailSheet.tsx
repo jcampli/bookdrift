@@ -72,6 +72,7 @@ export function BookDetailSheet({
   const [notice, setNotice] = useState<PlacementNotice | null>(null);
   const [closing, setClosing] = useState(false);
   const [detailsReady, setDetailsReady] = useState(false);
+  const [photoReady, setPhotoReady] = useState(false);
 
   useLayoutEffect(() => {
     onMounted?.();
@@ -88,6 +89,12 @@ export function BookDetailSheet({
       cancelled = true;
       window.cancelAnimationFrame(frame);
     };
+  }, [book.itemId]);
+
+  useEffect(() => {
+    setPhotoReady(false);
+    const timer = window.setTimeout(() => setPhotoReady(true), 1600);
+    return () => window.clearTimeout(timer);
   }, [book.itemId]);
 
   function requestClose() {
@@ -175,7 +182,7 @@ export function BookDetailSheet({
         <FormatBadge format={live.format} />
         {live.seriesName && <span className="badge">{live.seriesName}{live.seriesNumber ? ` · ${live.seriesNumber}` : ""}{live.seriesTotal ? ` of ${live.seriesTotal}` : ""}</span>}
       </div>
-      <BookCloseupPhoto book={previewBook} />
+      <BookCloseupPhoto book={previewBook} onPhoto={() => setPhotoReady(true)} />
       <div className="book-closeup-facts">
         <span>{live.rating ? `${formatRating(live.rating, ratingScale)}${ratingScale === "decimal" ? " / 10" : " stars"}` : "Unrated"}</span>
         <span>{live.progressPercent > 0 ? `${Math.round(live.progressPercent)}% read` : labelFor(live.status)}</span>
@@ -187,6 +194,7 @@ export function BookDetailSheet({
         </div>
       )}
       {book.description && <p className="book-closeup-description">{book.description}</p>}
+      {photoReady ? <>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {["reading", "finished", "want_to_read", "dnf"].map((value) => (
           <button key={value} className={`chip ${status === value ? "on" : ""}`} onClick={() => setStatus(value)}>{labelFor(value)}</button>
@@ -428,6 +436,7 @@ export function BookDetailSheet({
           }}>Return to unplaced</button>
         )}
       </div>
+      </> : null}
       {cozy && <CozyRead book={live} onClose={() => setCozy(false)} onChanged={onChanged} />}
       {focus && <FocusTimer book={live} onClose={() => setFocus(false)} onChanged={onChanged} />}
       {notice && <PlacementToast notice={notice} onClose={() => setNotice(null)} />}

@@ -18,7 +18,7 @@ async function plugin(): Promise<WidgetPlugin | null> {
 async function coverBase64(url: string): Promise<string | null> {
   if (!url) return null;
   try {
-    const proxied = url.startsWith("/") ? url : `/api/cover?size=shelf&url=${encodeURIComponent(url)}`;
+    const proxied = url.startsWith("/") ? url : `/api/cover.webp?size=shelf&url=${encodeURIComponent(url)}`;
     let response = await fetch(proxied);
     if (!response.ok && !url.startsWith("/")) response = await fetch(url);
     if (!response.ok) return null;

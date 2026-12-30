@@ -1,6 +1,19 @@
 import { errorResponse, json } from "@/lib/http";
 
 const ALLOWED = new Set(["covers.openlibrary.org", "books.google.com", "books.googleusercontent.com"]);
+const COVER_CACHE = "public, max-age=31536000, s-maxage=31536000, stale-while-revalidate=86400, immutable";
+
+function coverHeaders(type: string, timing: string): HeadersInit {
+  return {
+    "Content-Type": type,
+    "Cache-Control": COVER_CACHE,
+    "CDN-Cache-Control": "public, s-maxage=31536000, stale-while-revalidate=86400",
+    "Cloudflare-CDN-Cache-Control": "public, s-maxage=31536000",
+    "Surrogate-Control": "public, max-age=31536000",
+    Vary: "Accept-Encoding",
+    "Server-Timing": timing,
+  };
+}
 const CACHE_LIMIT = 48;
 const memory = new Map<string, { type: string; bytes: Buffer; at: number }>();
 
@@ -64,12 +77,7 @@ export async function GET(request: Request) {
     if (cached) {
       return new Response(new Uint8Array(cached.bytes), {
         status: 200,
-        headers: {
-          "Content-Type": cached.type,
-          "Cache-Control": "public, max-age=31536000, immutable",
-          "CDN-Cache-Control": "public, max-age=31536000, immutable",
-          "Server-Timing": `cover;dur=${Date.now() - started};desc="memory"`,
-        },
+        headers: coverHeaders(cached.type, `cover;dur=${Date.now() - started};desc="memory"`),
       });
     }
     const upstreamStarted = Date.now();
@@ -84,12 +92,7 @@ export async function GET(request: Request) {
     cacheSet(key, stored);
     return new Response(new Uint8Array(stored.bytes), {
       status: 200,
-      headers: {
-        "Content-Type": stored.type,
-        "Cache-Control": "public, max-age=31536000, immutable",
-        "CDN-Cache-Control": "public, max-age=31536000, immutable",
-        "Server-Timing": `cover;dur=${Date.now() - started}, upstream;dur=${Date.now() - upstreamStarted}`,
-      },
+      headers: coverHeaders(stored.type, `cover;dur=${Date.now() - started}, upstream;dur=${Date.now() - upstreamStarted}`),
     });
   } catch (error) {
     return errorResponse(error);

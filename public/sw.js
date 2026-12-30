@@ -1,5 +1,6 @@
-const CACHE = "bookdrift-shell-v8";
+const CACHE = "bookdrift-shell-v12";
 const COVERS = "bookdrift-covers-v1";
+const DATA = "bookdrift-data-v1";
 const SHELL = ["/", "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png", "/closeup-worker.js", "/audio/rain.m4a", "/audio/fire.m4a", "/audio/cafe.m4a", "/audio/thunder.m4a"];
 
 function isCoverRequest(url) {
@@ -9,6 +10,14 @@ function isCoverRequest(url) {
     || url.hostname === "books.googleusercontent.com"
     || url.hostname === "archive.org"
     || url.hostname.endsWith(".archive.org");
+}
+
+function isShelfData(url) {
+  return url.origin === self.location.origin && (
+    url.pathname === "/api/rooms"
+    || url.pathname === "/api/library"
+    || url.pathname === "/api/auth/me"
+  );
 }
 
 function isStaticAsset(url) {
@@ -33,14 +42,41 @@ function cacheFirst(request, cacheName) {
   }).catch(() => fetch(request));
 }
 
+let dataGeneration = 0;
+
+function staleWhileRevalidate(request, cacheName) {
+  const generation = dataGeneration;
+  return caches.open(cacheName).then(async (cache) => {
+    const cached = await cache.match(request);
+    const network = fetch(request).then((response) => {
+      if (response && response.ok && generation === dataGeneration) {
+        cache.put(request, response.clone()).catch(() => undefined);
+      }
+      return response;
+    }).catch(() => cached);
+    if (cached) {
+      network.catch(() => undefined);
+      return cached;
+    }
+    return network;
+  }).catch(() => fetch(request));
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE && key !== COVERS).map((key) => caches.delete(key)))).then(() => self.clients.claim()),
+    caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE && key !== COVERS && key !== DATA).map((key) => caches.delete(key)))).then(() => self.clients.claim()),
   );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data === "clear-shelf-data") {
+    dataGeneration += 1;
+    event.waitUntil(caches.delete(DATA));
+  }
 });
 
 self.addEventListener("fetch", (event) => {
@@ -51,9 +87,17 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(cacheFirst(request, COVERS));
     return;
   }
+  if (isShelfData(url)) {
+    event.respondWith(staleWhileRevalidate(request, DATA));
+    return;
+  }
   if (url.pathname.startsWith("/api/")) return;
   if (isStaticAsset(url)) {
     event.respondWith(cacheFirst(request, CACHE));
+    return;
+  }
+  if (request.mode === "navigate") {
+    event.respondWith(staleWhileRevalidate(request, CACHE));
     return;
   }
   event.respondWith(

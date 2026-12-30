@@ -86,7 +86,7 @@
     return GOOGLE_HOSTS.has(hostOf(url));
   }
   function proxiedCoverUrl(url, size) {
-    return `/api/cover?size=${size}&url=${encodeURIComponent(url)}`;
+    return `/api/cover.webp?size=${size}&url=${encodeURIComponent(url)}`;
   }
   function canvasCoverSrc(url, size = "close") {
     if (isLocalCover(url)) return url;
@@ -98,43 +98,53 @@
   // src/lib/book-closeup-render.ts
   var PLATES = {
     edge: {
-      src: "/realistic/closeup-edge.webp",
-      pages: "/realistic/closeup-edge-pages.png",
-      quad: [[168.6, 147], [650.2, 217.2], [649.6, 1043.2], [171.5, 929.8]]
+      src: "/realistic/closeup-edge-phone.webp",
+      pages: "/realistic/closeup-edge-phone-pages.png",
+      quad: [[168.6, 147], [650.2, 217.2], [649.6, 1043.2], [171.5, 929.8]],
+      authoredW: 864
     },
     spine: {
-      src: "/realistic/closeup-spine.webp",
-      pages: "/realistic/closeup-spine-pages.png",
+      src: "/realistic/closeup-spine-phone.webp",
+      pages: "/realistic/closeup-spine-phone-pages.png",
       quad: [[222.1, 217.6], [709.4, 165.4], [700.5, 911.9], [225.6, 1010.6]],
-      spine: [[159.7, 201.2], [215, 193.1], [217, 1025], [163.7, 979.6]]
+      spine: [[159.7, 201.2], [215, 193.1], [217, 1025], [163.7, 979.6]],
+      authoredW: 864
     },
     ribbon: {
-      src: "/realistic/closeup-ribbon.webp",
-      pages: "/realistic/closeup-ribbon-pages.png",
-      quad: [[167.4, 168], [608.3, 263.9], [577.7, 1010.5], [179.6, 859]]
+      src: "/realistic/closeup-ribbon-phone.webp",
+      pages: "/realistic/closeup-ribbon-phone-pages.png",
+      quad: [[167.4, 168], [608.3, 263.9], [577.7, 1010.5], [179.6, 859]],
+      authoredW: 864
     },
     foreedge: {
       src: "/realistic/closeup-foreedge.webp",
       pages: "/realistic/closeup-foreedge-pages.png",
       quad: [[176, 148], [248, 156], [228, 978], [166, 992]],
-      paintCover: false
+      paintCover: false,
+      authoredW: 864
     },
     paperback: {
-      src: "/realistic/closeup-paperback.webp",
-      pages: "/realistic/closeup-paperback-pages.png",
-      quad: [[172, 158], [646, 217], [646, 1006], [174, 898]]
+      src: "/realistic/closeup-paperback-phone.webp",
+      pages: "/realistic/closeup-paperback-phone-pages.png",
+      quad: [[172, 158], [646, 217], [646, 1006], [174, 898]],
+      authoredW: 864
     },
     "paperback-spine": {
-      src: "/realistic/closeup-paperback-spine.webp",
-      pages: "/realistic/closeup-paperback-spine-pages.png",
+      src: "/realistic/closeup-paperback-spine-phone.webp",
+      pages: "/realistic/closeup-paperback-spine-phone-pages.png",
       quad: [[222.1, 217.6], [709.4, 165.4], [700.5, 911.9], [225.6, 1010.6]],
-      spine: [[159.7, 211.4], [215, 204.3], [217, 1026], [163.7, 979.8]]
+      spine: [[159.7, 211.4], [215, 204.3], [217, 1026], [163.7, 979.8]],
+      authoredW: 864
     },
     ereader: {
-      src: "/realistic/ereader-stand.webp",
-      quad: [[175, 70], [552, 74], [516, 620], [132, 600]]
+      src: "/realistic/ereader-stand-phone.webp",
+      quad: [[175, 70], [552, 74], [516, 620], [132, 600]],
+      authoredW: 646
     }
   };
+  function scaleQuad(quad, scale) {
+    return quad.map(([x, y]) => [x * scale, y * scale]);
+  }
   var imageCache = /* @__PURE__ */ new Map();
   function rasterSource(image) {
     return image.bitmap ?? image;
@@ -147,26 +157,189 @@
   async function decodedPlate(key, src, pagesSrc) {
     const cached = plateCache.get(key);
     if (cached) return cached;
+    const pending = decodePlate(key, src, pagesSrc);
+    plateCache.set(key, pending);
+    return pending;
+  }
+  async function decodePlate(_key, src, pagesSrc) {
     const [plateImage, pageImage] = await Promise.all([
-      loadImage(src),
-      pagesSrc ? loadImage(pagesSrc) : Promise.resolve(null)
+      loadPlateImage(src),
+      pagesSrc ? loadPlateImage(pagesSrc) : Promise.resolve(null)
     ]);
     if (!plateImage) return null;
-    const plate = await imageData(plateImage);
-    const pages = pageImage ? await imageData(pageImage) : null;
+    const plate = await imageData(plateImage, 420);
+    const pages = pageImage ? await imageData(pageImage, plate.width) : null;
     const lum = new Float32Array(plate.width * plate.height);
     for (let i = 0, p = 0; i < plate.data.length; i += 4, p += 1) {
       lum[p] = plate.data[i] * 0.3 + plate.data[i + 1] * 0.59 + plate.data[i + 2] * 0.11;
       if (p > 0 && p % (plate.width * 24) === 0) await yieldToMain();
     }
-    const decoded = { plate, pages, lum, soft: await blurLum(lum, plate.width, plate.height) };
-    plateCache.set(key, decoded);
+    const decoded = { plate, pages, lum, soft: await blurLum(lum, plate.width, plate.height), geom: null };
+    decoded.geom = computePlateGeom(_key, decoded);
     return decoded;
+  }
+  function computePlateGeom(key, decoded) {
+    const plateInfo = PLATES[key];
+    const { plate, pages, lum, soft } = decoded;
+    const width = plate.width;
+    const height = plate.height;
+    const plateScale = width / plateInfo.authoredW;
+    const quad = scaleQuad(plateInfo.quad, plateScale);
+    const toUnit = solve(quad, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    const coverWeight = new Float32Array(width * height);
+    let coverLum = 0;
+    let coverCount = 0;
+    let minX = width;
+    let minY = height;
+    let maxX = 0;
+    let maxY = 0;
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const p = y * width + x;
+        if (plate.data[p * 4 + 3] < 12) continue;
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+        if (plate.data[p * 4 + 3] < 16) continue;
+        const [u, v] = mapPoint(toUnit, x + 0.5, y + 0.5);
+        const inset = Math.min(u, 1 - u, v, 1 - v);
+        const weight = clamp(inset / 4e-3 + 0.5, 0, 1);
+        if (weight <= 0) continue;
+        coverWeight[p] = weight;
+        if (weight < 0.5) continue;
+        coverLum += soft[p];
+        coverCount += 1;
+      }
+    }
+    let boardLum = 0;
+    let boardCount = 0;
+    let pageLum = 0;
+    let pageCount = 0;
+    for (let p = 0; p < width * height; p += 1) {
+      if (plate.data[p * 4 + 3] < 16) continue;
+      const page = pages ? pages.data[p * 4] > 36 : false;
+      if (page && (key === "foreedge" || coverWeight[p] < 0.5)) {
+        pageLum += lum[p];
+        pageCount += 1;
+      } else if (coverWeight[p] < 0.5) {
+        boardLum += lum[p];
+        boardCount += 1;
+      }
+    }
+    let clothLum = 0;
+    let clothCount = 0;
+    if (key === "foreedge") {
+      for (let y = 0; y < height; y += 1) {
+        for (let x = 0; x < width; x += 1) {
+          const p = y * width + x;
+          if (plate.data[p * 4 + 3] < 16) continue;
+          if (pages && pages.data[p * 4] > 36) continue;
+          const warm = plate.data[p * 4] - plate.data[p * 4 + 2];
+          if (y > height * 0.8 && warm > 24) continue;
+          clothLum += lum[p];
+          clothCount += 1;
+        }
+      }
+    }
+    let headMinX = width;
+    let headMaxX = 0;
+    let headMinY = height;
+    let headMaxY = 0;
+    let foreMinX = width;
+    let foreMaxX = 0;
+    let foreMinY = height;
+    let foreMaxY = 0;
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const p = y * width + x;
+        if (plate.data[p * 4 + 3] < 16) continue;
+        const pageMask = pages ? pages.data[p * 4] : 0;
+        const warm = plate.data[p * 4] - plate.data[p * 4 + 2];
+        const photoPage = coverWeight[p] < 0.5 && lum[p] > 222 && warm > 5 && warm < 24;
+        if (pageMask <= 36 && !photoPage) continue;
+        if (key === "foreedge" && coverWeight[p] >= 0.5 && pageMask <= 36) continue;
+        const [, v] = mapPoint(toUnit, x + 0.5, y + 0.5);
+        const headBand = key === "foreedge" ? y < 188 : v < 0.035;
+        if (headBand) {
+          headMinX = Math.min(headMinX, x);
+          headMaxX = Math.max(headMaxX, x);
+          headMinY = Math.min(headMinY, y);
+          headMaxY = Math.max(headMaxY, y);
+        } else {
+          foreMinX = Math.min(foreMinX, x);
+          foreMaxX = Math.max(foreMaxX, x);
+          foreMinY = Math.min(foreMinY, y);
+          foreMaxY = Math.max(foreMaxY, y);
+        }
+      }
+    }
+    const pad = 8;
+    const crop = maxX > minX && maxY > minY ? {
+      minX: Math.max(0, minX - pad),
+      minY: Math.max(0, minY - pad),
+      maxX: Math.min(width - 1, maxX + pad),
+      maxY: Math.min(height - 1, maxY + pad)
+    } : null;
+    return {
+      coverWeight,
+      coverMean: coverCount ? coverLum / coverCount : 180,
+      boardMean: key === "foreedge" ? clothCount ? clothLum / clothCount : 150 : boardCount ? boardLum / boardCount : 170,
+      pageMean: pageCount ? pageLum / pageCount : 210,
+      headMinX,
+      headMaxX,
+      headMinY,
+      headMaxY,
+      foreMinX,
+      foreMaxX,
+      foreMinY,
+      foreMaxY,
+      crop
+    };
+  }
+  function warmCloseupPlate(key) {
+    const plate = PLATES[key];
+    return decodedPlate(key, plate.src, plate.pages);
+  }
+  async function warmCloseupPaint() {
+    const canvas = new OffscreenCanvas(1, 1);
+    await renderCloseup(canvas, {
+      title: "Warm",
+      authors: ["Bookdrift"],
+      format: "hardcover",
+      isbn13: null,
+      coverUrl: "",
+      customCoverImage: "",
+      customSpineImage: "",
+      customEdgesImage: "",
+      sprayedEdge: "",
+      sprayedEdgeColor: "",
+      palette: ["#6d6258", "#f4efe6"],
+      editionTag: "standard"
+    }, "edge", "shelf");
+  }
+  function loadPlateImage(src) {
+    if (typeof createImageBitmap !== "function") return loadImage(src);
+    const cached = imageCache.get(src);
+    if (cached) return cached;
+    const pending = fetch(src).then(async (response) => {
+      if (!response.ok) return null;
+      const bitmap = await createImageBitmap(await response.blob(), { resizeWidth: 420, resizeQuality: "medium" });
+      return {
+        bitmap,
+        naturalWidth: bitmap.width,
+        naturalHeight: bitmap.height,
+        width: bitmap.width,
+        height: bitmap.height
+      };
+    }).catch(() => loadImage(src));
+    imageCache.set(src, pending);
+    return pending;
   }
   function loadImage(src) {
     const cached = imageCache.get(src);
     if (cached) return cached;
-    const pending = typeof Image === "undefined" ? fetch(src, { mode: "cors" }).then(async (response) => {
+    const pending = typeof Image === "undefined" ? fetch(src, { mode: "cors", credentials: "omit" }).then(async (response) => {
       if (!response.ok && response.type !== "opaque") return null;
       const bitmap = await createImageBitmap(await response.blob());
       const image = {
@@ -194,13 +367,13 @@
     imageCache.set(src, pending);
     return pending;
   }
-  async function loadCoverImage(url) {
+  async function loadCoverImage(url, size = "close") {
     if (!url) return null;
-    const direct = canvasCoverSrc(url, "close");
-    const image = await loadImage(direct);
-    if (image) return image;
-    if (direct.startsWith("/api/cover") || url.startsWith("data:") || url.startsWith("/") || url.startsWith("blob:")) return null;
-    return loadImage(`/api/cover?size=close&url=${encodeURIComponent(closeupCoverUrl(url))}`);
+    if (url.startsWith("data:") || url.startsWith("/") || url.startsWith("blob:")) return loadImage(url);
+    const sized = size === "shelf" ? shelfCoverUrl(url) : closeupCoverUrl(url);
+    const proxied = await loadImage(`/api/cover.webp?size=${size}&url=${encodeURIComponent(sized)}`);
+    if (proxied) return proxied;
+    return loadImage(canvasCoverSrc(url, size));
   }
   function coverStats(image) {
     const canvas = makeCanvas();
@@ -233,14 +406,30 @@
     if (chroma < 8 && lum > 232) return true;
     return chroma < 24 && lum > 120 && lum < 200 && variance < 220;
   }
-  async function loadCloseupCover(book) {
+  var handedCovers = /* @__PURE__ */ new Map();
+  function rememberCoverBitmap(book, bitmap) {
+    const key = book.customCoverImage || book.coverUrl || book.isbn13 || book.title;
+    handedCovers.set(key, {
+      bitmap,
+      naturalWidth: bitmap.width,
+      naturalHeight: bitmap.height,
+      width: bitmap.width,
+      height: bitmap.height
+    });
+  }
+  async function loadCloseupCover(book, quality = "close") {
+    const handed = handedCovers.get(book.customCoverImage || book.coverUrl || book.isbn13 || book.title);
+    if (handed && quality === "shelf") return handed;
     const candidates = [];
     if (book.customCoverImage) candidates.push({ url: book.customCoverImage, rejectPlaceholder: false });
     if (book.coverUrl) candidates.push({ url: book.coverUrl, rejectPlaceholder: true });
-    if (book.isbn13) candidates.push({ url: `https://covers.openlibrary.org/b/isbn/${book.isbn13}-L.jpg`, rejectPlaceholder: true });
+    if (book.isbn13) {
+      const size = quality === "shelf" ? "M" : "L";
+      candidates.push({ url: `https://covers.openlibrary.org/b/isbn/${book.isbn13}-${size}.jpg`, rejectPlaceholder: true });
+    }
     let fallback = null;
     for (const candidate of candidates) {
-      const image = await loadCoverImage(candidate.url);
+      const image = await loadCoverImage(candidate.url, candidate.url.startsWith("data:") || candidate.url.startsWith("/") ? "close" : quality);
       if (!image) continue;
       if (candidate.rejectPlaceholder && looksLikePlaceholder(image)) {
         fallback ??= image;
@@ -277,9 +466,12 @@
     }
     return b.map((value, index) => value / (a[index][index] || 1e-8));
   }
+  var mappedPoint = [0, 0];
   function mapPoint(h, x, y) {
     const w = h[6] * x + h[7] * y + 1;
-    return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w];
+    mappedPoint[0] = (h[0] * x + h[1] * y + h[2]) / w;
+    mappedPoint[1] = (h[3] * x + h[4] * y + h[5]) / w;
+    return mappedPoint;
   }
   function sampleCover(image, pu, pv, faceW, faceH) {
     const texAspect = image.width / Math.max(image.height, 1);
@@ -295,24 +487,15 @@
     }
     return sample(image.data, image.width, image.height, u * (image.width - 1), v * (image.height - 1));
   }
+  var sampled = [0, 0, 0];
   function sample(data, width, height, x, y) {
     const x0 = Math.max(0, Math.min(width - 1, Math.floor(x)));
     const y0 = Math.max(0, Math.min(height - 1, Math.floor(y)));
-    const x1 = Math.max(0, Math.min(width - 1, x0 + 1));
-    const y1 = Math.max(0, Math.min(height - 1, y0 + 1));
-    const wx = x - Math.floor(x);
-    const wy = y - Math.floor(y);
     const i00 = (y0 * width + x0) * 4;
-    const i10 = (y0 * width + x1) * 4;
-    const i01 = (y1 * width + x0) * 4;
-    const i11 = (y1 * width + x1) * 4;
-    const out = [0, 0, 0];
-    for (let c = 0; c < 3; c += 1) {
-      const top = data[i00 + c] * (1 - wx) + data[i10 + c] * wx;
-      const bot = data[i01 + c] * (1 - wx) + data[i11 + c] * wx;
-      out[c] = top * (1 - wy) + bot * wy;
-    }
-    return out;
+    sampled[0] = data[i00];
+    sampled[1] = data[i00 + 1];
+    sampled[2] = data[i00 + 2];
+    return sampled;
   }
   function yieldToMain() {
     if (typeof document === "undefined") return Promise.resolve();
@@ -322,14 +505,17 @@
       channel.port2.postMessage(0);
     });
   }
-  async function imageData(image) {
+  async function imageData(image, maxWidth) {
     await yieldToMain();
+    const sourceW = "naturalWidth" in image ? image.naturalWidth : image.width;
+    const sourceH = "naturalHeight" in image ? image.naturalHeight : image.height;
+    const scale = maxWidth && sourceW > maxWidth ? maxWidth / sourceW : 1;
     const canvas = makeCanvas();
-    canvas.width = "naturalWidth" in image ? image.naturalWidth : image.width;
-    canvas.height = "naturalHeight" in image ? image.naturalHeight : image.height;
+    canvas.width = Math.max(1, Math.round(sourceW * scale));
+    canvas.height = Math.max(1, Math.round(sourceH * scale));
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) throw new Error("Canvas unavailable");
-    ctx.drawImage("naturalWidth" in image ? rasterSource(image) : image, 0, 0);
+    ctx.drawImage("naturalWidth" in image ? rasterSource(image) : image, 0, 0, canvas.width, canvas.height);
     return ctx.getImageData(0, 0, canvas.width, canvas.height);
   }
   async function blurLum(lum, width, height) {
@@ -385,8 +571,8 @@
   }
   async function clothCover(book) {
     const canvas = makeCanvas();
-    canvas.width = 900;
-    canvas.height = 1350;
+    canvas.width = 400;
+    canvas.height = 600;
     const ctx = canvas.getContext("2d");
     if (!ctx) return canvas;
     const base = hexToRgb(book.palette[0] || "#2c463c");
@@ -411,15 +597,15 @@
     }
     ctx.strokeStyle = "rgba(232, 206, 140, 0.92)";
     ctx.lineWidth = 4;
-    ctx.strokeRect(78, 96, 744, 1158);
-    ctx.strokeRect(92, 110, 716, 1130);
+    ctx.strokeRect(34, 42, 332, 516);
+    ctx.strokeRect(42, 50, 316, 500);
     ctx.fillStyle = "#f0d78c";
     ctx.textAlign = "center";
-    ctx.font = "600 54px Georgia, serif";
-    wrapText(ctx, book.title, 450, 560, 640, 64);
-    ctx.font = "32px Georgia, serif";
+    ctx.font = "600 28px Georgia, serif";
+    wrapText(ctx, book.title, 200, 250, 280, 34);
+    ctx.font = "18px Georgia, serif";
     ctx.fillStyle = "#e7d3a1";
-    wrapText(ctx, book.authors.join(", ") || "Unknown author", 450, 760, 620, 40);
+    wrapText(ctx, book.authors.join(", ") || "Unknown author", 200, 340, 270, 24);
     return canvas;
   }
   function spineArt(book, tint) {
@@ -491,54 +677,50 @@
     if (view === "ribbon" && !paperback) return "foreedge";
     return paperback ? "paperback" : "edge";
   }
-  async function renderCloseup(canvas, book, view) {
+  async function renderCloseup(canvas, book, view, quality = "close") {
     const key = plateKey(book, view);
     const plateInfo = PLATES[key];
     const wantsFloral = Boolean(book.sprayedEdge && /floral|botanical|rose/.test(book.sprayedEdge) && !book.customEdgesImage);
     const [decoded, coverImage, spineImage, edgeImage, floralImage] = await Promise.all([
       decodedPlate(key, plateInfo.src, plateInfo.pages),
-      loadCloseupCover(book),
+      loadCloseupCover(book, quality),
       book.customSpineImage ? loadCoverImage(book.customSpineImage) : Promise.resolve(null),
       book.customEdgesImage ? loadCoverImage(book.customEdgesImage) : Promise.resolve(null),
       wantsFloral ? loadImage("/realistic/sprayed-floral.webp") : Promise.resolve(null)
     ]);
     if (!decoded) return;
-    const { plate, pages, lum, soft } = decoded;
+    const { plate, pages, lum, soft, geom } = decoded;
     const width = plate.width;
     const height = plate.height;
-    canvas.width = width;
-    canvas.height = height;
+    const crop = geom.crop ?? { minX: 0, minY: 0, maxX: width - 1, maxY: height - 1 };
+    const originX = crop.minX;
+    const originY = crop.minY;
+    const outW = crop.maxX - crop.minX + 1;
+    const outH = crop.maxY - crop.minY + 1;
+    canvas.width = outW;
+    canvas.height = outH;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const coverSource = coverImage ?? await clothCover(book);
-    const cover = await imageData(coverSource);
+    const cover = await imageData(coverSource, 420);
     const spinePhoto = spineImage ? await imageData(spineImage) : null;
     const edgePhoto = edgeImage ? await imageData(edgeImage) : null;
     const floral = floralImage ? await imageData(floralImage) : null;
-    const out = ctx.createImageData(width, height);
-    const quad = plateInfo.quad;
+    const out = ctx.createImageData(outW, outH);
+    const plateScale = width / plateInfo.authoredW;
+    const quad = scaleQuad(plateInfo.quad, plateScale);
     const toCover = solve(quad, [[0, 0], [cover.width - 1, 0], [cover.width - 1, cover.height - 1], [0, cover.height - 1]]);
     const toUnit = solve(quad, [[0, 0], [1, 0], [1, 1], [0, 1]]);
-    let coverLum = 0;
-    let coverCount = 0;
+    const { coverWeight, coverMean, boardMean, pageMean } = geom;
     let borderR = 0;
     let borderG = 0;
     let borderB = 0;
     let borderCount = 0;
-    const coverWeight = new Float32Array(width * height);
-    for (let y = 0; y < height; y += 1) {
-      if (y > 0 && y % 8 === 0) await yieldToMain();
-      for (let x = 0; x < width; x += 1) {
+    for (let y = 0; y < height; y += 4) {
+      for (let x = 0; x < width; x += 4) {
         const p = y * width + x;
-        if (plate.data[p * 4 + 3] < 16) continue;
+        if (coverWeight[p] < 0.5) continue;
         const [u, v] = mapPoint(toUnit, x + 0.5, y + 0.5);
-        const inset = Math.min(u, 1 - u, v, 1 - v);
-        const weight = clamp(inset / 4e-3 + 0.5, 0, 1);
-        if (weight <= 0) continue;
-        coverWeight[p] = weight;
-        if (weight < 0.5) continue;
-        coverLum += soft[p];
-        coverCount += 1;
         if (u < 0.06 || u > 0.94 || v < 0.05 || v > 0.95) {
           const [sx, sy] = mapPoint(toCover, x + 0.5, y + 0.5);
           const rgb = sample(cover.data, cover.width, cover.height, sx, sy);
@@ -549,43 +731,8 @@
         }
       }
     }
-    const coverMean = coverCount ? coverLum / coverCount : 180;
     const tint = borderCount ? [borderR / borderCount, borderG / borderCount, borderB / borderCount] : hexToRgb(book.palette[0] || "#6d6258");
-    let boardLum = 0;
-    let boardCount = 0;
-    let pageLum = 0;
-    let pageCount = 0;
-    for (let p = 0; p < width * height; p += 1) {
-      if (p > 0 && p % (width * 16) === 0) await yieldToMain();
-      if (plate.data[p * 4 + 3] < 16) continue;
-      const page = pages ? pages.data[p * 4] > 36 : false;
-      if (page && (key === "foreedge" || coverWeight[p] < 0.5)) {
-        pageLum += lum[p];
-        pageCount += 1;
-      } else if (coverWeight[p] < 0.5) {
-        boardLum += lum[p];
-        boardCount += 1;
-      }
-    }
-    let clothLum = 0;
-    let clothCount = 0;
-    if (key === "foreedge") {
-      for (let y = 0; y < height; y += 1) {
-        if (y > 0 && y % 16 === 0) await yieldToMain();
-        for (let x = 0; x < width; x += 1) {
-          const p = y * width + x;
-          if (plate.data[p * 4 + 3] < 16) continue;
-          if (pages && pages.data[p * 4] > 36) continue;
-          const warm = plate.data[p * 4] - plate.data[p * 4 + 2];
-          if (y > height * 0.8 && warm > 24) continue;
-          clothLum += lum[p];
-          clothCount += 1;
-        }
-      }
-    }
-    const boardMean = key === "foreedge" ? clothCount ? clothLum / clothCount : 150 : boardCount ? boardLum / boardCount : 170;
-    const pageMean = pageCount ? pageLum / pageCount : 210;
-    const spineQuad = plateInfo.spine;
+    const spineQuad = plateInfo.spine ? scaleQuad(plateInfo.spine, plateScale) : void 0;
     const generatedSpine = spineQuad ? spineArt(book, tint) : null;
     const spineSource = spinePhoto ?? (generatedSpine ? await imageData(generatedSpine) : null);
     const toSpine = spineQuad && spineSource ? solve(spineQuad, [[0, 0], [spineSource.width - 1, 0], [spineSource.width - 1, spineSource.height - 1], [0, spineSource.height - 1]]) : null;
@@ -593,46 +740,14 @@
     const ereader = key === "ereader";
     const paintCover = plateInfo.paintCover !== false;
     const lift = luminance(tint) < 52 ? 0.22 : 0.08;
-    let headMinX = width;
-    let headMaxX = 0;
-    let headMinY = height;
-    let headMaxY = 0;
-    let foreMinX = width;
-    let foreMaxX = 0;
-    let foreMinY = height;
-    let foreMaxY = 0;
-    for (let y = 0; y < height; y += 1) {
-      if (y > 0 && y % 8 === 0) await yieldToMain();
-      for (let x = 0; x < width; x += 1) {
-        const p = y * width + x;
-        if (plate.data[p * 4 + 3] < 16) continue;
-        const pageMask = pages ? pages.data[p * 4] : 0;
-        const warm = plate.data[p * 4] - plate.data[p * 4 + 2];
-        const photoPage = coverWeight[p] < 0.5 && lum[p] > 222 && warm > 5 && warm < 24;
-        if (pageMask <= 36 && !photoPage) continue;
-        if (key === "foreedge" && coverWeight[p] >= 0.5 && pageMask <= 36) continue;
-        const [, v] = mapPoint(toUnit, x + 0.5, y + 0.5);
-        const headBand = key === "foreedge" ? y < 188 : v < 0.035;
-        if (headBand) {
-          headMinX = Math.min(headMinX, x);
-          headMaxX = Math.max(headMaxX, x);
-          headMinY = Math.min(headMinY, y);
-          headMaxY = Math.max(headMaxY, y);
-        } else {
-          foreMinX = Math.min(foreMinX, x);
-          foreMaxX = Math.max(foreMaxX, x);
-          foreMinY = Math.min(foreMinY, y);
-          foreMaxY = Math.max(foreMaxY, y);
-        }
-      }
-    }
-    for (let y = 0; y < height; y += 1) {
-      if (y > 0 && y % 6 === 0) await yieldToMain();
-      for (let x = 0; x < width; x += 1) {
+    const { headMinX, headMaxX, headMinY, headMaxY, foreMinX, foreMaxX, foreMinY, foreMaxY } = geom;
+    for (let y = originY; y < originY + outH; y += 1) {
+      for (let x = originX; x < originX + outW; x += 1) {
         const p = y * width + x;
         const i = p * 4;
+        const o = ((y - originY) * outW + (x - originX)) * 4;
         const alpha = plate.data[i + 3];
-        out.data[i + 3] = alpha;
+        out.data[o + 3] = alpha;
         if (alpha < 8) continue;
         const grain = lum[p] - soft[p];
         const warm = plate.data[i] - plate.data[i + 2];
@@ -659,13 +774,13 @@
             b = tint[2] * clothShade * 0.92 + plate.data[i + 2] * 0.08 + grain * 0.2;
           }
         } else if (!ereader && !page && !ribbon && !paperLike && (coverWeight[p] < 0.5 || !paintCover)) {
-          const boardLum2 = key === "foreedge" ? soft[p] : lum[p];
-          const shade = clamp(boardLum2 / Math.max(boardMean, 1), 0.42, 1.28);
+          const boardLum = key === "foreedge" ? soft[p] : lum[p];
+          const shade = clamp(boardLum / Math.max(boardMean, 1), 0.42, 1.28);
           const boardGrain = key === "foreedge" ? grain * 0.18 : grain * 0.55;
           r = tint[0] * (lift + (1 - lift) * shade) + boardGrain;
           g = tint[1] * (lift + (1 - lift) * shade) + boardGrain;
           b = tint[2] * (lift + (1 - lift) * shade) + boardGrain;
-          const highlight = clamp((boardLum2 - (boardMean + 26)) / 36, 0, 1) * (key === "foreedge" ? 0.16 : 0.35);
+          const highlight = clamp((boardLum - (boardMean + 26)) / 36, 0, 1) * (key === "foreedge" ? 0.16 : 0.35);
           r = r * (1 - highlight) + clamp(r + 28, 0, 255) * highlight;
           g = g * (1 - highlight) + clamp(g + 28, 0, 255) * highlight;
           b = b * (1 - highlight) + clamp(b + 28, 0, 255) * highlight;
@@ -768,59 +883,56 @@
           g = g * (1 - weight) + ag * weight;
           b = b * (1 - weight) + ab * weight;
         }
-        out.data[i] = clamp(r, 0, 255);
-        out.data[i + 1] = clamp(g, 0, 255);
-        out.data[i + 2] = clamp(b, 0, 255);
+        out.data[o] = clamp(r, 0, 255);
+        out.data[o + 1] = clamp(g, 0, 255);
+        out.data[o + 2] = clamp(b, 0, 255);
       }
     }
     ctx.putImageData(out, 0, 0);
-    await yieldToMain();
-    await cropToBook(canvas);
-  }
-  async function cropToBook(canvas) {
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx) return;
-    const { width, height } = canvas;
-    const pixels = ctx.getImageData(0, 0, width, height).data;
-    let minX = width;
-    let minY = height;
-    let maxX = 0;
-    let maxY = 0;
-    for (let y = 0; y < height; y += 1) {
-      if (y > 0 && y % 16 === 0) await yieldToMain();
-      for (let x = 0; x < width; x += 1) {
-        if (pixels[(y * width + x) * 4 + 3] < 12) continue;
-        if (x < minX) minX = x;
-        if (y < minY) minY = y;
-        if (x > maxX) maxX = x;
-        if (y > maxY) maxY = y;
-      }
-    }
-    if (maxX <= minX || maxY <= minY) return;
-    const pad = 8;
-    minX = Math.max(0, minX - pad);
-    minY = Math.max(0, minY - pad);
-    maxX = Math.min(width - 1, maxX + pad);
-    maxY = Math.min(height - 1, maxY + pad);
-    const cropW = maxX - minX + 1;
-    const cropH = maxY - minY + 1;
-    const cropped = ctx.getImageData(minX, minY, cropW, cropH);
-    canvas.width = cropW;
-    canvas.height = cropH;
-    ctx.putImageData(cropped, 0, 0);
   }
 
   // src/workers/closeup-worker.ts
   var worker = self;
-  worker.onmessage = (event) => {
-    const { id, book, view } = event.data;
+  var warmStarted = false;
+  function warmInBackground() {
+    if (warmStarted) return;
+    warmStarted = true;
+    void warmCloseupPlate("edge").then(() => warmCloseupPlate("paperback")).then(() => warmCloseupPaint()).catch(() => void 0);
+  }
+  var queue = [];
+  var busy = false;
+  async function runJob(job) {
+    const { id, book, view, quality, cover } = job;
     const canvas = new OffscreenCanvas(1, 1);
-    void renderCloseup(canvas, book, view).then(() => {
+    try {
+      if (cover) rememberCoverBitmap(book, cover);
+      await renderCloseup(canvas, book, view, quality === "shelf" ? "shelf" : "close");
+      const blobTask = canvas.convertToBlob({ type: "image/webp", quality: 0.84 }).catch(() => null);
       const bitmap = canvas.transferToImageBitmap();
       worker.postMessage({ id, bitmap }, [bitmap]);
-    }).catch((error) => {
+      const blob = await blobTask;
+      if (blob) worker.postMessage({ id, blob, cache: true });
+    } catch (error) {
       const message = error instanceof Error ? error.message : "Close-up failed";
       worker.postMessage({ id, error: message });
-    });
+    }
+  }
+  async function pump() {
+    if (busy) return;
+    busy = true;
+    while (queue.length) {
+      const shelfIndex = queue.findIndex((job2) => job2.quality === "shelf");
+      const job = shelfIndex >= 0 ? queue.splice(shelfIndex, 1)[0] : queue.shift();
+      if (job) await runJob(job);
+    }
+    busy = false;
+  }
+  worker.onmessage = (event) => {
+    if (event.data.warm) {
+      warmInBackground();
+      return;
+    }
+    queue.push(event.data);
+    void pump();
   };
 })();

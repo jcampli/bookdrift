@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { AppChrome } from "./AppChrome";
 import { RoomScene } from "./RoomScene";
 import { shelfCoverSrc } from "@/lib/cover-url";
+import { pauseCoverPrefetch, prefetchCoverBlobs, prefetchCoverCors, resumeCoverPrefetch } from "@/lib/cover-prefetch";
 import { InstantBookCloseup } from "./InstantBookCloseup";
 
 const BookDetailSheet = dynamic(() => import("./BookDetailSheet").then((mod) => mod.BookDetailSheet));
@@ -35,6 +36,14 @@ import { readShelfCache, writeShelfCache, type ShelfPayload } from "./shelf-cach
 import { planShelfInsert } from "@/lib/shelf-insert";
 
 type TrinketState = { id: string; name: string; unlocked: boolean; unlock?: string; core: boolean };
+
+function sameJson(left: unknown, right: unknown): boolean {
+  try {
+    return JSON.stringify(left) === JSON.stringify(right);
+  } catch {
+    return false;
+  }
+}
 
 function applyRoomPatch(room: RoomView, patch: Record<string, unknown>): RoomView {
   return {
@@ -67,6 +76,8 @@ export function RoomPage() {
   const [moveMode, setMoveMode] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detailMounted, setDetailMounted] = useState(false);
+  const [sheetReady, setSheetReady] = useState(false);
+  const sheetTimer = useRef(0);
   const [selectedDecorId, setSelectedDecorId] = useState<string | null>(null);
   const selectedRef = useRef<string | null>(null);
   const [panel, setPanel] = useState<"none" | "decor" | "unplaced" | "book" | "trinkets" | "new" | "share" | "add" | "shop" | "plus" | "series" | "rename" | "more" | "bingo">("none");
@@ -89,10 +100,10 @@ export function RoomPage() {
   const reload = useCallback(async () => {
     const data = await api<ShelfPayload & { billing: BillingState }>("/api/rooms");
     writeShelfCache(data);
-    setRooms(data.rooms);
-    setBooks(data.books);
-    setTrinkets(data.trinkets);
-    setBilling(data.billing);
+    setRooms((current) => (sameJson(current, data.rooms) ? current : data.rooms));
+    setBooks((current) => (sameJson(current, data.books) ? current : data.books));
+    setTrinkets((current) => (sameJson(current, data.trinkets) ? current : data.trinkets));
+    setBilling((current) => (sameJson(current, data.billing) ? current : data.billing));
     setRoomId((current) => {
       const next = current && data.rooms.some((room) => room.id === current) ? current : data.rooms[0]?.id ?? null;
       if (next && typeof window !== "undefined") window.sessionStorage.setItem("bookdrift-room", next);
@@ -115,31 +126,56 @@ export function RoomPage() {
   }, [reload]);
 
   useEffect(() => {
+    if (!books.length) return;
+    const urls = books
+      .filter((book) => book.placement && (!roomId || book.placement.roomId === roomId))
+      .map((book) => book.customCoverImage || shelfCoverSrc(book.coverUrl || ""));
+    const timer = window.setTimeout(() => prefetchCoverBlobs(urls), 1600);
+    return () => window.clearTimeout(timer);
+  }, [books, roomId]);
+
+  useEffect(() => {
     void import("./BookDetailSheet");
+    void import("./BookCloseupPhoto");
   }, []);
 
   useEffect(() => {
     const warmWorker = () => {
-      void fetch("/closeup-worker.js", { cache: "force-cache" }).catch(() => undefined);
+      void import("./BookCloseupPhoto").then((mod) => mod.warmCloseupWorker()).catch(() => undefined);
     };
     const warmPlates = () => {
-      for (const src of ["/realistic/closeup-edge.webp", "/realistic/closeup-edge-pages.png"]) {
+      for (const src of ["/realistic/closeup-edge-phone.webp", "/realistic/closeup-edge-phone-pages.png"]) {
         const image = new Image();
         image.decoding = "async";
         image.src = src;
       }
     };
-    const workerTimer = window.setTimeout(warmWorker, 2500);
-    const plateTimer = window.setTimeout(warmPlates, 8000);
+    const workerTimer = window.setTimeout(warmWorker, 400);
+    const plateTimer = window.setTimeout(warmPlates, 700);
     return () => {
       window.clearTimeout(workerTimer);
       window.clearTimeout(plateTimer);
     };
   }, []);
 
+  const closeBook = useCallback(() => {
+    window.clearTimeout(sheetTimer.current);
+    setDetailMounted(false);
+    setSheetReady(false);
+    setPanel("none");
+    resumeCoverPrefetch();
+  }, []);
+
   useEffect(() => {
-    if (panel !== "book") setDetailMounted(false);
-  }, [panel]);
+    if (panel !== "book") {
+      window.clearTimeout(sheetTimer.current);
+      setDetailMounted(false);
+      setSheetReady(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSheetReady(true), 5000);
+    return () => window.clearTimeout(timer);
+  }, [panel, activeBook?.itemId]);
 
   const room = rooms.find((item) => item.id === roomId) ?? rooms[0];
   const shownRoom = previewRoom(room, packPreview);
@@ -309,6 +345,9 @@ export function RoomPage() {
   }, [drop]);
   const onBookTap = useCallback((book: BookView) => {
     void haptic("light");
+    void prefetchCoverCors(book.customCoverImage || shelfCoverSrc(book.coverUrl || ""));
+    void import("./BookCloseupPhoto").then((mod) => mod.primeCloseupPhoto(book));
+    pauseCoverPrefetch();
     setActiveBook(book);
     setPanel("book");
   }, []);
@@ -836,19 +875,25 @@ export function RoomPage() {
           {!detailMounted && (
             <InstantBookCloseup
               book={books.find((book) => book.itemId === activeBook.itemId) ?? activeBook}
-              onClose={() => setPanel("none")}
+              onClose={closeBook}
+              onPhoto={() => {
+                window.clearTimeout(sheetTimer.current);
+                sheetTimer.current = window.setTimeout(() => setSheetReady(true), 240);
+              }}
             />
           )}
-          <Suspense fallback={null}>
-            <BookDetailSheet
-              book={books.find((book) => book.itemId === activeBook.itemId) ?? activeBook}
-              onClose={() => setPanel("none")}
-              onChanged={reload}
-              onMounted={markDetailMounted}
-              showUnplace
-              companions={books.filter((book) => book.owned || book.loved)}
-            />
-          </Suspense>
+          {sheetReady && (
+            <Suspense fallback={null}>
+              <BookDetailSheet
+                book={books.find((book) => book.itemId === activeBook.itemId) ?? activeBook}
+                onClose={closeBook}
+                onChanged={reload}
+                onMounted={markDetailMounted}
+                showUnplace
+                companions={books.filter((book) => book.owned || book.loved)}
+              />
+            </Suspense>
+          )}
         </>
       )}
 

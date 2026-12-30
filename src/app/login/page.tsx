@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/components/api";
 import { WelcomeIntro } from "@/components/WelcomeIntro";
-import { writeAuthCache } from "@/components/shelf-cache";
+import { invalidateShelfDataCache, writeAuthCache } from "@/components/shelf-cache";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -49,6 +49,7 @@ export default function LoginPage() {
     setError("");
     try {
       await api("/api/auth/demo", { method: "POST", body: "{}" });
+      await invalidateShelfDataCache();
       writeAuthCache(true);
       router.replace("/");
     } catch (err) {
@@ -71,6 +72,7 @@ export default function LoginPage() {
           body: JSON.stringify({ email, username, password, displayName, acceptedTerms }),
         });
       }
+      await invalidateShelfDataCache();
       writeAuthCache(true);
       router.replace("/");
     } catch (err) {

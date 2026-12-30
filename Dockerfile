@@ -23,5 +23,6 @@ COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
 COPY --from=build /app/migrations ./migrations
+COPY --from=build /app/strip-cover-vary.cjs ./strip-cover-vary.cjs
 EXPOSE 3000
-CMD ["node", "server.js"]
+CMD ["node", "--require", "./strip-cover-vary.cjs", "server.js"]

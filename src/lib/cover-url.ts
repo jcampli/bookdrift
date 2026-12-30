@@ -52,7 +52,7 @@ export function coverNeedsProxy(url: string): boolean {
 }
 
 export function proxiedCoverUrl(url: string, size: CoverSize): string {
-  return `/api/cover?size=${size}&url=${encodeURIComponent(url)}`;
+  return `/api/cover.webp?size=${size}&url=${encodeURIComponent(url)}`;
 }
 
 export function shelfCoverSrc(url: string): string {

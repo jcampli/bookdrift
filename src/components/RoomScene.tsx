@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as ReactPointerEvent } from "react";
+import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as ReactPointerEvent } from "react";
 import type { BookView } from "@/lib/library";
 import {
   ART_DEFAULT,
@@ -245,6 +245,8 @@ export const RoomScene = memo(function RoomScene({
   const gapTimer = useRef(0);
   const slotHits = useRef<SlotHit[] | null>(null);
   const [photosReady, setPhotosReady] = useState(false);
+  const [decorReady, setDecorReady] = useState(false);
+  const [photoLimit, setPhotoLimit] = useState(0);
   const [heldId, setHeldId] = useState<string | null>(null);
   const pendingMove = useRef<{ x: number; y: number } | null>(null);
   const rafId = useRef(0);
@@ -332,32 +334,43 @@ export const RoomScene = memo(function RoomScene({
 
   useEffect(() => {
     setPhotosReady(false);
+    setDecorReady(false);
+    setPhotoLimit(0);
     let stop = false;
-    const urls = [...new Set(live.current.room ? books.flatMap((book) => [
-      book.customCoverImage || shelfCoverSrc(book.coverUrl || ""),
-    ].filter(Boolean)) : [])];
+    let timer = 0;
     const frame = requestAnimationFrame(() => {
-      if (!stop) setPhotosReady(true);
-    });
-    const warm = async () => {
-      for (let index = 0; index < urls.length; index += 3) {
+      if (stop) return;
+      setPhotosReady(true);
+      setPhotoLimit(6);
+      const step = () => {
         if (stop) return;
-        await Promise.all(urls.slice(index, index + 3).map((src) => new Promise<void>((resolve) => {
-          const image = new Image();
-          image.decoding = "async";
-          image.onload = () => resolve();
-          image.onerror = () => resolve();
-          image.src = src;
-          if (image.decode) image.decode().then(() => resolve()).catch(() => resolve());
-        })));
-      }
-    };
-    void warm();
+        startTransition(() => {
+          setPhotoLimit((current) => {
+            if (drag.current) {
+              timer = window.setTimeout(step, 48);
+              return current;
+            }
+            const next = current + 4;
+            if (next < books.length + 8) timer = window.setTimeout(step, 48);
+            else setDecorReady(true);
+            return next;
+          });
+        });
+      };
+      timer = window.setTimeout(step, 0);
+    });
     return () => {
       stop = true;
       cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
     };
   }, [room.id, books.length]);
+  useLayoutEffect(() => {
+    const gap = gapRef.current;
+    const held = drag.current;
+    if (!gap?.open || !held) return;
+    previewGap(gap.shelfId, gap.slot, held.id);
+  }, [photoLimit, photosReady, decorReady, heldId]);
   const selectDraggedBook = useCallback((book: BookView) => {
     live.current.onSelectBook?.(book);
   }, []);
@@ -742,7 +755,8 @@ export const RoomScene = memo(function RoomScene({
           }
           if (!decorDrag.current && !drag.current) return;
           pendingMove.current = { x: event.clientX, y: event.clientY };
-          if (!rafId.current) rafId.current = requestAnimationFrame(flushMove);
+          if (drag.current) paintBookDrag(event.clientX, event.clientY);
+          else if (!rafId.current) rafId.current = requestAnimationFrame(flushMove);
         }}
         onPointerUp={(event) => {
           pointers.current.delete(event.pointerId);
@@ -783,7 +797,6 @@ export const RoomScene = memo(function RoomScene({
           const current = drag.current;
           if (current.holdTimer) window.clearTimeout(current.holdTimer);
           drag.current = null;
-          pendingMove.current = null;
           if (rafId.current) {
             cancelAnimationFrame(rafId.current);
             rafId.current = 0;
@@ -809,9 +822,13 @@ export const RoomScene = memo(function RoomScene({
             return;
           }
           if (current.moved) {
+            const dropX = pendingMove.current?.x ?? event.clientX;
+            const dropY = pendingMove.current?.y ?? event.clientY;
+            if (svgRef.current) slotHits.current = readSlotHits(svgRef.current);
             const slot = openGap
               ? { shelfId: openGap.shelfId, slotIndex: openGap.slot }
-              : slotAtPoint(svgRef.current, event.clientX, event.clientY, slotHits.current);
+              : slotAtPoint(svgRef.current, dropX, dropY, slotHits.current)
+                ?? slotAtPoint(svgRef.current, event.clientX, event.clientY, slotHits.current);
             slotHits.current = null;
             if (slot && (slot.shelfId !== current.shelfId || slot.slotIndex !== current.slot)) {
               onDropSlot?.(slot.shelfId, slot.slotIndex);
@@ -824,6 +841,7 @@ export const RoomScene = memo(function RoomScene({
             const book = placed.find((item) => item.itemId === current.id);
             if (book) onBookTap?.(book);
           }
+          pendingMove.current = null;
         }}
         onPointerCancel={(event) => {
           pointers.current.delete(event.pointerId);
@@ -859,7 +877,7 @@ export const RoomScene = memo(function RoomScene({
           onSelectDecor?.(null);
         }}
       >
-        <RoomDefs uid={uid} shelf={shelf} shelfStyle={room.shelfStyle} />
+        <RoomDefs uid={uid} shelf={shelf} shelfStyle={room.shelfStyle} photos={decorReady} />
         <rect width={ROOM_WIDTH} height={ROOM_HEIGHT} fill={wall} />
         <rect width={ROOM_WIDTH} height={ROOM_HEIGHT} fill={`url(#${uid}-plaster)`} opacity={room.wall === "ink" ? 0.4 : 0.86} />
         <rect width={ROOM_WIDTH} height={ROOM_HEIGHT} fill={wall} opacity={room.wall === "ink" ? 0.46 : 0.12} />
@@ -967,7 +985,7 @@ export const RoomScene = memo(function RoomScene({
                         moveMode={moveMode}
                         onSelect={selectDraggedBook}
                         drag={drag}
-                      photosReady={photosReady}
+                      photosReady={Boolean(book && photosReady && placed.findIndex((item) => item.itemId === book.itemId) < photoLimit)}
                         shelfId={row.id}
                         slot={slot}
                       />
@@ -985,7 +1003,7 @@ export const RoomScene = memo(function RoomScene({
                         moveMode={moveMode}
                         onSelect={selectDraggedBook}
                         drag={drag}
-                      photosReady={photosReady}
+                      photosReady={Boolean(book && photosReady && placed.findIndex((item) => item.itemId === book.itemId) < photoLimit)}
                         shelfId={row.id}
                         slot={slot}
                       />
@@ -1004,7 +1022,7 @@ export const RoomScene = memo(function RoomScene({
                         moveMode={moveMode}
                         onSelect={selectDraggedBook}
                         drag={drag}
-                      photosReady={photosReady}
+                      photosReady={Boolean(book && photosReady && placed.findIndex((item) => item.itemId === book.itemId) < photoLimit)}
                         shelfId={row.id}
                         slot={slot}
                       />
@@ -1023,7 +1041,7 @@ export const RoomScene = memo(function RoomScene({
                         moveMode={moveMode}
                         onSelect={selectDraggedBook}
                         drag={drag}
-                      photosReady={photosReady}
+                      photosReady={Boolean(book && photosReady && placed.findIndex((item) => item.itemId === book.itemId) < photoLimit)}
                         shelfId={row.id}
                         slot={slot}
                       />
@@ -1079,7 +1097,7 @@ export const RoomScene = memo(function RoomScene({
                       moveMode={moveMode}
                       onSelect={selectDraggedBook}
                       drag={drag}
-                      photosReady={photosReady}
+                      photosReady={Boolean(book && photosReady && placed.findIndex((item) => item.itemId === book.itemId) < photoLimit)}
                       shelfId={ledge.id}
                       slot={slot}
                     />
@@ -1097,7 +1115,7 @@ export const RoomScene = memo(function RoomScene({
                       moveMode={moveMode}
                       onSelect={selectDraggedBook}
                       drag={drag}
-                      photosReady={photosReady}
+                      photosReady={Boolean(book && photosReady && placed.findIndex((item) => item.itemId === book.itemId) < photoLimit)}
                       shelfId={ledge.id}
                       slot={slot}
                     />
@@ -1116,7 +1134,7 @@ export const RoomScene = memo(function RoomScene({
                       moveMode={moveMode}
                       onSelect={selectDraggedBook}
                       drag={drag}
-                      photosReady={photosReady}
+                      photosReady={Boolean(book && photosReady && placed.findIndex((item) => item.itemId === book.itemId) < photoLimit)}
                       shelfId={ledge.id}
                       slot={slot}
                     />
@@ -1135,7 +1153,7 @@ export const RoomScene = memo(function RoomScene({
                       moveMode={moveMode}
                       onSelect={selectDraggedBook}
                       drag={drag}
-                      photosReady={photosReady}
+                      photosReady={Boolean(book && photosReady && placed.findIndex((item) => item.itemId === book.itemId) < photoLimit)}
                       shelfId={ledge.id}
                       slot={slot}
                     />

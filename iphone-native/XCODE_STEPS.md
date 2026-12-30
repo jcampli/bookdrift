@@ -1,6 +1,8 @@
 # iPhone native steps for James
 
-This Linux environment cannot open Xcode, sign an app, or run a Live Activity or Home Screen widget. The Swift sources live in `iphone-native/`. After `npx cap add ios`, run `npx cap sync ios` so `scripts/wire-native.mjs` copies the app-target files.
+Cloud builds no longer need these Xcode clicks. GitHub Actions runs `scripts/prepare-ios.sh`, which copies these sources and creates the widget target, App Group entitlements, Live Activities flag, and `bookdrift` URL scheme. Owner setup is in `docs/IOS_CLOUD_BUILD.md`.
+
+The Swift sources live in `iphone-native/`. After `npx cap add ios`, run `npx cap sync ios` so `scripts/wire-native.mjs` copies the app-target files. The steps below are the same work the configure script performs, kept here as a reference.
 
 ## Focus Live Activity
 

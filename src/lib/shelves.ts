@@ -7,6 +7,7 @@ import { sanitizeDecorLayout, type DecorLayout } from "./decor-layout";
 import { isEreaderCase, sanitizeEreaderStickers } from "./ereader";
 import { isShelfShape, shelfShape } from "./shelf-geometry";
 import { isDisplayMode, type DisplayMode } from "./flair";
+import { planShelfInsert } from "./shelf-insert";
 
 export type ShelfView = {
   id: string;
@@ -245,12 +246,8 @@ export async function placeBook(userId: string, itemId: string, shelfId: string,
     (error as Error & { status: number }).status = 400;
     throw error;
   }
-  const occupant = await queryOne<{ id: string; library_item_id: string; face_out: number; display_mode: string | null }>(
-    "SELECT id, library_item_id, face_out, display_mode FROM placements WHERE shelf_id = ? AND slot_index = ?",
-    [shelfId, slotIndex],
-  );
-  const current = await queryOne<{ id: string; shelf_id: string; slot_index: number; face_out: number; display_mode: string | null }>(
-    "SELECT id, shelf_id, slot_index, face_out, display_mode FROM placements WHERE library_item_id = ?",
+  const current = await queryOne<{ id: string; shelf_id: string; slot_index: number; face_out: number; display_mode: string | null; stacked: number; stack_ids: string }>(
+    "SELECT id, shelf_id, slot_index, face_out, display_mode, stacked, stack_ids FROM placements WHERE library_item_id = ?",
     [itemId],
   );
 
@@ -264,28 +261,44 @@ export async function placeBook(userId: string, itemId: string, shelfId: string,
     : undefined;
   const mode: DisplayMode = requested ?? kept ?? (faceOut || shelf.kind === "ledge" ? "face" : "spine");
   const face = mode === "face" ? 1 : 0;
-  if (occupant && occupant.library_item_id !== itemId) {
-    if (current) {
-      await query("DELETE FROM placements WHERE id = ? OR id = ?", [current.id, occupant.id]);
-      await query(
-        "INSERT INTO placements (id, user_id, library_item_id, shelf_id, slot_index, face_out, display_mode) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        [newId(), userId, itemId, shelfId, slotIndex, face, mode],
-      );
-      const occupantMode = occupant.display_mode === "edges" || occupant.display_mode === "face" || occupant.display_mode === "spine"
-        ? occupant.display_mode
-        : asInt(occupant.face_out) === 1 ? "face" : "spine";
-      await query(
-        "INSERT INTO placements (id, user_id, library_item_id, shelf_id, slot_index, face_out, display_mode) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        [newId(), userId, occupant.library_item_id, current.shelf_id, current.slot_index, occupantMode === "face" ? 1 : 0, occupantMode],
-      );
-    } else {
-      await query("DELETE FROM placements WHERE id = ?", [occupant.id]);
-      await query(
-        "INSERT INTO placements (id, user_id, library_item_id, shelf_id, slot_index, face_out, display_mode) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        [newId(), userId, itemId, shelfId, slotIndex, face, mode],
-      );
-    }
-  } else if (current) {
+  const occupied = await query<{ library_item_id: string; slot_index: number }>(
+    "SELECT library_item_id, slot_index FROM placements WHERE shelf_id = ?",
+    [shelfId],
+  );
+  const moves = planShelfInsert({
+    slotCount: asInt(shelf.slot_count),
+    occupied: occupied.map((row) => ({ itemId: row.library_item_id, slotIndex: asInt(row.slot_index) })),
+    movingId: itemId,
+    targetSlot: slotIndex,
+  });
+  const movingIds = [...new Set(moves.map((move) => move.itemId))];
+  const saved = movingIds.length
+    ? await query<{ library_item_id: string; face_out: number; display_mode: string | null; stacked: number; stack_ids: string }>(
+      `SELECT library_item_id, face_out, display_mode, stacked, stack_ids FROM placements WHERE library_item_id IN (${movingIds.map(() => "?").join(",")})`,
+      movingIds,
+    )
+    : [];
+  const savedById = new Map(saved.map((row) => [row.library_item_id, row]));
+  if (current) await query("DELETE FROM placements WHERE library_item_id = ?", [itemId]);
+  for (const move of moves) {
+    await query("DELETE FROM placements WHERE library_item_id = ?", [move.itemId]);
+  }
+  for (const move of moves) {
+    if (move.slotIndex == null) continue;
+    const previous = savedById.get(move.itemId);
+    const nextMode = move.itemId === itemId
+      ? mode
+      : previous?.display_mode === "edges" || previous?.display_mode === "face" || previous?.display_mode === "spine"
+        ? previous.display_mode
+        : previous && asInt(previous.face_out) === 1 ? "face" : "spine";
+    const stacked = move.itemId === itemId ? 0 : asInt(previous?.stacked);
+    const stackIds = move.itemId === itemId ? "[]" : previous?.stack_ids || "[]";
+    await query(
+      "INSERT INTO placements (id, user_id, library_item_id, shelf_id, slot_index, face_out, display_mode, stacked, stack_ids) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      [newId(), userId, move.itemId, shelfId, move.slotIndex, nextMode === "face" ? 1 : 0, nextMode, stacked, stackIds],
+    );
+  }
+  if (!moves.length && current) {
     await query("UPDATE placements SET shelf_id = ?, slot_index = ?, face_out = ?, display_mode = ?, stacked = 0, stack_ids = '[]' WHERE id = ?", [
       shelfId,
       slotIndex,
@@ -293,13 +306,37 @@ export async function placeBook(userId: string, itemId: string, shelfId: string,
       mode,
       current.id,
     ]);
-  } else {
-    await query(
-      "INSERT INTO placements (id, user_id, library_item_id, shelf_id, slot_index, face_out, display_mode) VALUES (?, ?, ?, ?, ?, ?, ?)",
-      [newId(), userId, itemId, shelfId, slotIndex, face, mode],
-    );
   }
   await refreshUnlocks(userId);
+}
+
+export type PlacementSnapshot = {
+  itemId: string;
+  shelfId: string | null;
+  slotIndex: number | null;
+  displayMode: DisplayMode;
+  stacked: boolean;
+  stackIds: string[];
+};
+
+export async function restorePlacements(userId: string, snapshots: PlacementSnapshot[]): Promise<void> {
+  const ids = [...new Set(snapshots.map((item) => item.itemId))];
+  for (const itemId of ids) {
+    await query("DELETE FROM placements WHERE user_id = ? AND library_item_id = ?", [userId, itemId]);
+  }
+  for (const snapshot of snapshots) {
+    if (!snapshot.shelfId || snapshot.slotIndex == null) continue;
+    const shelf = await queryOne<{ id: string }>(
+      `SELECT shelves.id FROM shelves JOIN rooms ON rooms.id = shelves.room_id WHERE shelves.id = ? AND rooms.user_id = ?`,
+      [snapshot.shelfId, userId],
+    );
+    if (!shelf) continue;
+    const mode = isDisplayMode(snapshot.displayMode) ? snapshot.displayMode : "spine";
+    await query(
+      "INSERT INTO placements (id, user_id, library_item_id, shelf_id, slot_index, face_out, display_mode, stacked, stack_ids) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      [newId(), userId, snapshot.itemId, snapshot.shelfId, snapshot.slotIndex, mode === "face" ? 1 : 0, mode, snapshot.stacked ? 1 : 0, JSON.stringify(snapshot.stackIds ?? [])],
+    );
+  }
 }
 
 export async function setDisplayMode(userId: string, itemId: string, displayMode: string): Promise<void> {

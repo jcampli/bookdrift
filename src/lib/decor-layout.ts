@@ -206,9 +206,23 @@ export function frameSize(art: string, photo = false): { w: number; h: number } 
   return { w: 78, h: 96 };
 }
 
+export function wallArtBottom(shape?: string): number {
+  return Math.min(WALL_BOTTOM, shelfGeometry(shape).caseTop - 8);
+}
+
 export function clampWall(x: number, y: number, size = { w: 78, h: 96 }): DecorPos {
   const maxX = Math.max(WALL_LEFT, WALL_RIGHT - size.w);
   const maxY = Math.max(WALL_TOP, WALL_BOTTOM - size.h);
+  return {
+    x: clamp(x, WALL_LEFT, maxX),
+    y: clamp(y, WALL_TOP, maxY),
+    surface: "wall",
+  };
+}
+
+export function clampWallArt(x: number, y: number, size = { w: 78, h: 96 }, shape?: string): DecorPos {
+  const maxX = Math.max(WALL_LEFT, WALL_RIGHT - size.w);
+  const maxY = Math.max(WALL_TOP, wallArtBottom(shape) - size.h);
   return {
     x: clamp(x, WALL_LEFT, maxX),
     y: clamp(y, WALL_TOP, maxY),
@@ -241,13 +255,10 @@ export function separateFromWindow(
   pos: DecorPos,
   size: { w: number; h: number },
   windowPos: { x: number; y: number } | null,
+  shape?: string,
 ): DecorPos {
-  const placed = clampWall(pos.x, pos.y, size);
+  const placed = clampWallArt(pos.x, pos.y, size, shape);
   if (!windowPos) return placed;
-  if (!overlaps(placed.x, placed.y, size.w, size.h, windowPos.x, windowPos.y, WINDOW_WIDTH, WINDOW_HEIGHT)) {
-    return placed;
-  }
-  const gap = 12;
   const clear = (candidate: DecorPos) => !overlaps(
     candidate.x,
     candidate.y,
@@ -258,16 +269,23 @@ export function separateFromWindow(
     WINDOW_WIDTH,
     WINDOW_HEIGHT,
   );
-  const sides = [
-    clampWall(windowPos.x - size.w - gap, placed.y, size),
-    clampWall(windowPos.x + WINDOW_WIDTH + gap, placed.y, size),
+  if (clear(placed)) return placed;
+  const gap = 12;
+  const candidates: DecorPos[] = [
+    clampWallArt(windowPos.x - size.w - gap, placed.y, size, shape),
+    clampWallArt(windowPos.x + WINDOW_WIDTH + gap, placed.y, size, shape),
+    clampWallArt(placed.x, windowPos.y - size.h - gap, size, shape),
+    clampWallArt(placed.x, windowPos.y + WINDOW_HEIGHT + gap, size, shape),
   ].filter(clear);
-  const stack = [
-    clampWall(placed.x, windowPos.y - size.h - gap, size),
-    clampWall(placed.x, windowPos.y + WINDOW_HEIGHT + gap, size),
-  ].filter((candidate) => clear(candidate) && candidate.y + size.h <= 148);
-  const candidates = sides.length ? sides : stack;
-  if (!candidates.length) return clampWall(ROOM_MIN_X + 10, placed.y, size);
+  const maxX = Math.max(WALL_LEFT, WALL_RIGHT - size.w);
+  const maxY = Math.max(WALL_TOP, wallArtBottom(shape) - size.h);
+  for (let y = WALL_TOP; y <= maxY; y += 8) {
+    for (let x = WALL_LEFT; x <= maxX; x += 8) {
+      const candidate = clampWallArt(x, y, size, shape);
+      if (clear(candidate)) candidates.push(candidate);
+    }
+  }
+  if (!candidates.length) return placed;
   candidates.sort((a, b) => Math.hypot(a.x - placed.x, a.y - placed.y) - Math.hypot(b.x - placed.x, b.y - placed.y));
   return candidates[0];
 }
@@ -304,13 +322,13 @@ export function separateWindowFromArt(
 }
 
 function galleryFrames(
-  room: { gallery?: { id: string; art: string; photo?: string }[]; decorLayout?: DecorLayout },
+  room: { gallery?: { id: string; art: string; photo?: string }[]; decorLayout?: DecorLayout; shelfShape?: string },
   windowPos: { x: number; y: number } | null,
 ): { x: number; y: number; w: number; h: number }[] {
   return (room.gallery ?? []).map((frame) => {
     const size = frameSize(frame.art, Boolean(frame.photo) || frame.art === "photo");
     const saved = room.decorLayout?.[frame.id] ?? (frame.id === "art" ? ART_DEFAULT : frameDefault(frame.id));
-    const pos = separateFromWindow(saved, size, windowPos);
+    const pos = separateFromWindow(saved, size, windowPos, room.shelfShape);
     return { x: pos.x, y: pos.y, w: size.w, h: size.h };
   });
 }
@@ -375,6 +393,7 @@ export function placeDecor(
       { x, y, surface: "wall" },
       frameSize(frame?.art ?? "botanical", Boolean(frame?.photo) || frame?.art === "photo"),
       windowPos,
+      shape,
     );
   }
   if (id === "rug") return { x: clamp(x, ROOM_MIN_X + 150, ROOM_MAX_X - 150), y: clamp(y, 568, FLOOR_BOTTOM - 48), surface: "floor" };
@@ -397,7 +416,7 @@ export function placeDecor(
     const hangY = shelfGeometry(shape).hangY;
     return { x: clamp(x, 36, 354), y: clamp(y, hangY - 28, hangY + 28), surface: "hang" };
   }
-  if (WINDOW_TRINKET_IDS.has(id)) return clampWall(x, y);
+  if (WINDOW_TRINKET_IDS.has(id)) return clampWallArt(x, y, { w: 56, h: 56 }, shape);
   if (isShelfTrinket(id)) {
     if (y >= 545) return settleFloorPet(id, clampFloor(x, y));
     return snapShelf(x, y, shape);

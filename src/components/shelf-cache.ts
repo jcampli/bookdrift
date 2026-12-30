@@ -11,12 +11,29 @@ export type ShelfPayload = {
 let shelfCache: ShelfPayload | null = null;
 let authed = false;
 
+const SHELF_CACHE_KEY = "bookdrift-shelf";
+
 export function readShelfCache(): ShelfPayload | null {
-  return shelfCache;
+  if (shelfCache) return shelfCache;
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(SHELF_CACHE_KEY);
+    if (!raw) return null;
+    shelfCache = JSON.parse(raw) as ShelfPayload;
+    return shelfCache;
+  } catch {
+    return null;
+  }
 }
 
 export function writeShelfCache(data: ShelfPayload): void {
   shelfCache = data;
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(SHELF_CACHE_KEY, JSON.stringify(data));
+  } catch {
+    // Large cover data URLs can exceed the session quota; the in-memory cache still helps this visit.
+  }
 }
 
 export function readAuthCache(): boolean {

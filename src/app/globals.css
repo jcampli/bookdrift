@@ -745,6 +745,29 @@ a { color: inherit; }
   transform: none;
 }
 
+.book-closeup-preview {
+  width: auto;
+  height: auto;
+  max-width: min(72vw, 280px);
+  max-height: min(42dvh, 420px);
+  object-fit: contain;
+  border-radius: 2px;
+  box-shadow: 0 16px 28px rgba(48, 28, 16, 0.22);
+}
+
+.book-closeup-stage:has(canvas.ready) .book-closeup-preview {
+  display: none;
+}
+
+.book-closeup-fallback {
+  min-height: 220px;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: #fff8ee;
+  text-align: center;
+}
+
 .book-closeup-angles { justify-content: center; padding-bottom: 4px; }
 
 .book-closeup-facts {

@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { AppChrome } from "./AppChrome";
 import { RoomScene } from "./RoomScene";
 import { shelfCoverSrc } from "@/lib/cover-url";
+import { InstantBookCloseup } from "./InstantBookCloseup";
 
 const BookDetailSheet = dynamic(() => import("./BookDetailSheet").then((mod) => mod.BookDetailSheet));
 const ShareStudio = dynamic(() => import("./ShareStudio").then((mod) => mod.ShareStudio));
@@ -65,6 +66,7 @@ export function RoomPage() {
   const [roomId, setRoomId] = useState<string | null>(null);
   const [moveMode, setMoveMode] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [detailMounted, setDetailMounted] = useState(false);
   const [selectedDecorId, setSelectedDecorId] = useState<string | null>(null);
   const selectedRef = useRef<string | null>(null);
   const [panel, setPanel] = useState<"none" | "decor" | "unplaced" | "book" | "trinkets" | "new" | "share" | "add" | "shop" | "plus" | "series" | "rename" | "more" | "bingo">("none");
@@ -115,6 +117,33 @@ export function RoomPage() {
   useEffect(() => {
     void import("./BookDetailSheet");
   }, []);
+
+  useEffect(() => {
+    const warm = () => {
+      void fetch("/closeup-worker.js", { cache: "force-cache" }).catch(() => undefined);
+      for (const src of [
+        "/realistic/closeup-edge.webp",
+        "/realistic/closeup-edge-pages.png",
+        "/realistic/closeup-spine.webp",
+        "/realistic/closeup-paperback.webp",
+        "/realistic/closeup-paperback-pages.png",
+      ]) {
+        const image = new Image();
+        image.decoding = "async";
+        image.src = src;
+      }
+    };
+    const idle = window.requestIdleCallback?.(warm, { timeout: 1800 });
+    const timer = idle == null ? window.setTimeout(warm, 900) : 0;
+    return () => {
+      if (idle != null) window.cancelIdleCallback?.(idle);
+      if (timer) window.clearTimeout(timer);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (panel !== "book") setDetailMounted(false);
+  }, [panel]);
 
   const room = rooms.find((item) => item.id === roomId) ?? rooms[0];
   const shownRoom = previewRoom(room, packPreview);
@@ -287,6 +316,7 @@ export function RoomPage() {
     setActiveBook(book);
     setPanel("book");
   }, []);
+  const markDetailMounted = useCallback(() => setDetailMounted(true), []);
 
   const slotAtClient = useCallback((clientX: number, clientY: number) => {
     const svg = document.querySelector(".room-stage svg");
@@ -806,7 +836,22 @@ export function RoomPage() {
       )}
 
       {panel === "book" && activeBook && (
-        <BookDetailSheet book={books.find((book) => book.itemId === activeBook.itemId) ?? activeBook} onClose={() => setPanel("none")} onChanged={reload} showUnplace companions={books.filter((book) => book.owned || book.loved)} />
+        <>
+          {!detailMounted && (
+            <InstantBookCloseup
+              book={books.find((book) => book.itemId === activeBook.itemId) ?? activeBook}
+              onClose={() => setPanel("none")}
+            />
+          )}
+          <BookDetailSheet
+            book={books.find((book) => book.itemId === activeBook.itemId) ?? activeBook}
+            onClose={() => setPanel("none")}
+            onChanged={reload}
+            onMounted={markDetailMounted}
+            showUnplace
+            companions={books.filter((book) => book.owned || book.loved)}
+          />
+        </>
       )}
 
       {panel === "bingo" && <ReadingBingo books={books} onClose={() => setPanel("none")} />}

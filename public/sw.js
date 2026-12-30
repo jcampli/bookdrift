@@ -1,6 +1,6 @@
-const CACHE = "bookdrift-shell-v7";
+const CACHE = "bookdrift-shell-v8";
 const COVERS = "bookdrift-covers-v1";
-const SHELL = ["/", "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png", "/audio/rain.m4a", "/audio/fire.m4a", "/audio/cafe.m4a", "/audio/thunder.m4a"];
+const SHELL = ["/", "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png", "/closeup-worker.js", "/audio/rain.m4a", "/audio/fire.m4a", "/audio/cafe.m4a", "/audio/thunder.m4a"];
 
 function isCoverRequest(url) {
   if (url.pathname.startsWith("/api/cover")) return true;
@@ -9,6 +9,28 @@ function isCoverRequest(url) {
     || url.hostname === "books.googleusercontent.com"
     || url.hostname === "archive.org"
     || url.hostname.endsWith(".archive.org");
+}
+
+function isStaticAsset(url) {
+  return url.origin === self.location.origin && (
+    url.pathname.startsWith("/_next/static/")
+    || url.pathname.startsWith("/realistic/")
+    || url.pathname.startsWith("/icons/")
+    || url.pathname === "/closeup-worker.js"
+    || url.pathname === "/manifest.json"
+  );
+}
+
+function cacheFirst(request, cacheName) {
+  return caches.open(cacheName).then(async (cache) => {
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    const response = await fetch(request);
+    if (response && (response.ok || response.type === "opaque")) {
+      cache.put(request, response.clone()).catch(() => undefined);
+    }
+    return response;
+  }).catch(() => fetch(request));
 }
 
 self.addEventListener("install", (event) => {
@@ -26,28 +48,12 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (isCoverRequest(url)) {
-    event.respondWith(
-      caches.open(COVERS).then(async (cache) => {
-        const cached = await cache.match(request);
-        if (cached) return cached;
-        const response = await fetch(request);
-        if (response && (response.ok || response.type === "opaque")) {
-          cache.put(request, response.clone()).catch(() => undefined);
-        }
-        return response;
-      }).catch(() => fetch(request)),
-    );
+    event.respondWith(cacheFirst(request, COVERS));
     return;
   }
   if (url.pathname.startsWith("/api/")) return;
-  if (url.pathname.startsWith("/realistic/")) {
-    event.respondWith(
-      caches.match(request).then((cached) => cached || fetch(request).then((response) => {
-        const copy = response.clone();
-        caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => undefined);
-        return response;
-      })),
-    );
+  if (isStaticAsset(url)) {
+    event.respondWith(cacheFirst(request, CACHE));
     return;
   }
   event.respondWith(

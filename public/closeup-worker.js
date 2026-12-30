@@ -315,6 +315,7 @@
     return out;
   }
   function yieldToMain() {
+    if (typeof document === "undefined") return Promise.resolve();
     return new Promise((resolve) => {
       const channel = new MessageChannel();
       channel.port1.onmessage = () => resolve();

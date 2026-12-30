@@ -1,7 +1,9 @@
 import { EDGE_COLORS } from "@/lib/flair";
 import { canvasCoverSrc, closeupCoverUrl } from "@/lib/cover-url";
+import type { CloseupView } from "@/lib/closeup-view";
 
-export type CloseupView = "edge" | "spine" | "ribbon" | "ereader";
+export type { CloseupView };
+export { closeupViews, defaultCloseupView } from "@/lib/closeup-view";
 
 export type CloseupBook = {
   title: string;
@@ -309,6 +311,8 @@ function sample(data: Uint8ClampedArray, width: number, height: number, x: numbe
 }
 
 function yieldToMain() {
+  // The close-up renderer runs in a worker. Yielding there only slows the photo.
+  if (typeof document === "undefined") return Promise.resolve();
   return new Promise<void>((resolve) => {
     const channel = new MessageChannel();
     channel.port1.onmessage = () => resolve();
@@ -509,19 +513,6 @@ function plateKey(book: CloseupBook, view: CloseupView): string {
   if (view === "spine") return paperback ? "paperback-spine" : "spine";
   if (view === "ribbon" && !paperback) return "foreedge";
   return paperback ? "paperback" : "edge";
-}
-
-export function defaultCloseupView(book: CloseupBook): CloseupView {
-  if (book.format === "kindle") return "ereader";
-  return "edge";
-}
-
-export function closeupViews(book: CloseupBook): { id: CloseupView; label: string }[] {
-  if (book.format === "kindle") return [{ id: "ereader", label: "E-reader" }];
-  return [
-    { id: "edge", label: "Cover & edges" },
-    { id: "spine", label: "Spine" },
-  ];
 }
 
 export async function renderCloseup(canvas: HTMLCanvasElement | OffscreenCanvas, book: CloseupBook, view: CloseupView): Promise<void> {

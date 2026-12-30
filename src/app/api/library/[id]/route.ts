@@ -7,13 +7,18 @@ import { listQuotes } from "@/lib/quotes";
 import { shelveOwnedBook } from "@/lib/shelves";
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
+  const started = Date.now();
   try {
     await ensureReady();
     const user = await requireUser();
     const { id } = await context.params;
     const book = await getLibraryItem(user.id, id);
     if (!book) return json({ error: "Book not found" }, 404);
-    return json({ book, editions: await editionsForWork(book.workId), quotes: await listQuotes(user.id, id) });
+    return json(
+      { book, editions: await editionsForWork(book.workId), quotes: await listQuotes(user.id, id) },
+      200,
+      { "Server-Timing": `book;dur=${Date.now() - started}` },
+    );
   } catch (error) {
     return errorResponse(error);
   }

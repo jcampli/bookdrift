@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { BookView } from "@/lib/library";
-import { closeupViews, defaultCloseupView, renderCloseup, type CloseupView } from "@/lib/book-closeup-render";
+import { closeupViews, defaultCloseupView, type CloseupView } from "@/lib/closeup-view";
 import { readCloseupFrame, writeCloseupFrame } from "@/lib/closeup-cache";
 import { shelfCoverSrc } from "@/lib/cover-url";
 
@@ -88,6 +88,7 @@ function workerRender(book: BookView, view: CloseupView): Promise<ImageBitmap> {
 async function renderOffThread(book: BookView, view: CloseupView): Promise<HTMLCanvasElement> {
   const scratch = document.createElement("canvas");
   if (typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined") {
+    const { renderCloseup } = await import("@/lib/book-closeup-render");
     await renderCloseup(scratch, book, view);
     return scratch;
   }
@@ -98,6 +99,7 @@ async function renderOffThread(book: BookView, view: CloseupView): Promise<HTMLC
     return scratch;
   } catch (error) {
     if (error instanceof Error && error.message === "Close-up worker timed out") throw error;
+    const { renderCloseup } = await import("@/lib/book-closeup-render");
     await renderCloseup(scratch, book, view);
     return scratch;
   }
@@ -107,7 +109,9 @@ export function BookCloseupPhoto({ book }: { book: BookView }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [view, setView] = useState<CloseupView>(() => defaultCloseupView(book));
   const [ready, setReady] = useState(false);
+  const [photoReady, setPhotoReady] = useState(false);
   const views = closeupViews(book);
+  const previewSrc = book.customCoverImage || shelfCoverSrc(book.coverUrl || "");
 
   useEffect(() => {
     setView(defaultCloseupView(book));
@@ -119,12 +123,14 @@ export function BookCloseupPhoto({ book }: { book: BookView }) {
     let cancelled = false;
     const key = frameKey(book, view);
     setReady(false);
+    setPhotoReady(false);
 
     const cached = frameCache.get(key);
     if (cached) {
       paint(canvas, cached, cached.width, cached.height);
       canvas.dataset.stage = "photo";
       setReady(true);
+      setPhotoReady(true);
       return;
     }
 
@@ -150,6 +156,7 @@ export function BookCloseupPhoto({ book }: { book: BookView }) {
       paint(canvasRef.current, scratch, scratch.width, scratch.height);
       canvasRef.current.dataset.stage = "photo";
       setReady(true);
+      setPhotoReady(true);
     });
 
     const timer = window.setTimeout(() => {
@@ -160,6 +167,7 @@ export function BookCloseupPhoto({ book }: { book: BookView }) {
           paint(canvasRef.current, scratch, scratch.width, scratch.height);
           canvasRef.current.dataset.stage = "photo";
           setReady(true);
+          setPhotoReady(true);
           scratch.toBlob((blob) => {
             if (blob) void writeCloseupFrame(key, blob);
           }, "image/webp", 0.86);
@@ -178,6 +186,7 @@ export function BookCloseupPhoto({ book }: { book: BookView }) {
   return (
     <div className="book-closeup-photo">
       <div className="book-closeup-stage">
+        {previewSrc && !photoReady ? <img className="book-closeup-preview" src={previewSrc} alt="" decoding="async" /> : null}
         <canvas ref={canvasRef} className={ready ? "ready" : ""} aria-label={`${book.title} close-up`} />
       </div>
       {views.length > 1 && (

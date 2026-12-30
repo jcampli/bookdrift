@@ -67,6 +67,7 @@ export async function GET(request: Request) {
         headers: {
           "Content-Type": cached.type,
           "Cache-Control": "public, max-age=31536000, immutable",
+          "CDN-Cache-Control": "public, max-age=31536000, immutable",
           "Server-Timing": `cover;dur=${Date.now() - started};desc="memory"`,
         },
       });
@@ -86,6 +87,7 @@ export async function GET(request: Request) {
       headers: {
         "Content-Type": stored.type,
         "Cache-Control": "public, max-age=31536000, immutable",
+        "CDN-Cache-Control": "public, max-age=31536000, immutable",
         "Server-Timing": `cover;dur=${Date.now() - started}, upstream;dur=${Date.now() - upstreamStarted}`,
       },
     });

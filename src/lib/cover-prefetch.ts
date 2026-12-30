@@ -1,11 +1,14 @@
 import { proxiedCoverUrl, shelfCoverUrl } from "@/lib/cover-url";
 
 const pending = new Map<string, Promise<void>>();
+const background = new Set<AbortController>();
 let paused = false;
 let resumeWaiters: Array<() => void> = [];
 
 export function pauseCoverPrefetch(): void {
   paused = true;
+  for (const controller of background) controller.abort();
+  background.clear();
 }
 
 export function resumeCoverPrefetch(): void {
@@ -31,18 +34,21 @@ function warmUrl(src: string): string {
   return proxiedCoverUrl(shelfCoverUrl(src), "shelf");
 }
 
-export function prefetchCoverCors(src: string): Promise<void> {
+export function prefetchCoverCors(src: string, backgroundFetch = false): Promise<void> {
   if (!src || typeof fetch === "undefined") return Promise.resolve();
   const url = warmUrl(src);
   if (!url || url.startsWith("data:") || url.startsWith("blob:")) return Promise.resolve();
   const existing = pending.get(url);
   if (existing) return existing;
-  const task = fetch(url, { credentials: "omit" })
+  const controller = backgroundFetch ? new AbortController() : null;
+  if (controller) background.add(controller);
+  const task = fetch(url, { credentials: "omit", signal: controller?.signal })
     .then((response) => response.arrayBuffer())
     .then(() => undefined)
     .catch(() => undefined)
     .finally(() => {
       pending.delete(url);
+      if (controller) background.delete(controller);
     });
   pending.set(url, task);
   return task;
@@ -56,7 +62,7 @@ export function prefetchCoverBlobs(srcs: string[]): void {
       await waitIfPaused();
       const src = unique[index];
       index += 1;
-      await prefetchCoverCors(src);
+      await prefetchCoverCors(src, true);
     }
   };
   void Promise.all([run(), run(), run()]);

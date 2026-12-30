@@ -56,10 +56,10 @@ function NavIcon({ name }: { name: (typeof LINKS)[number]["icon"] }) {
   );
 }
 
-export function AppChrome({ children }: { children: React.ReactNode }) {
+export function AppChrome({ children, initialReady = false }: { children: React.ReactNode; initialReady?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(initialReady);
   const [onboarding, setOnboarding] = useState<{ displayName: string } | null>(null);
 
   useLayoutEffect(() => {

@@ -49,6 +49,8 @@ export async function invalidateShelfDataCache(): Promise<void> {
   if (typeof caches === "undefined") return;
   try {
     await caches.delete("bookdrift-data-v1");
+    const shell = await caches.open("bookdrift-shell-v13");
+    await shell.delete("/");
   } catch {
     // Cache storage can be unavailable in private mode.
   }

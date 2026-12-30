@@ -46,6 +46,7 @@ type Props = {
   onBookTap?: (book: BookView) => void;
   ereaderCover?: string;
   zoomable?: boolean;
+  paused?: boolean;
 };
 
 function displayOf(book: BookView): "spine" | "face" | "edges" {
@@ -218,6 +219,7 @@ export const RoomScene = memo(function RoomScene({
   onBookTap,
   ereaderCover,
   zoomable = true,
+  paused = false,
 }: Props) {
   const wall = wallColor(room.wall);
   const shelf = shelfTone(room.shelfStyle);
@@ -268,6 +270,8 @@ export const RoomScene = memo(function RoomScene({
   const glow = lampGlowCenter(room.lamp, lampPos);
   const candleId = room.trinkets.includes("candle") ? "candle" : room.trinkets.includes("black-tapers") ? "black-tapers" : room.trinkets.includes("acorn-lamp") ? "acorn-lamp" : null;
   const candlePos = candleId ? resolvePos(layout, candleId, defaultTrinketPos(candleId, room.trinkets), shape) : null;
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
   const live = useRef({ interactive, moveMode, selectedId, selectedDecorId, room, candleId, stacks, placed, onSelectDecor, onMoveDecor, onDropSlot, onSelectBook, onCancelDrag, onBookTap });
   live.current = { interactive, moveMode, selectedId, selectedDecorId, room, candleId, stacks, placed, onSelectDecor, onMoveDecor, onDropSlot, onSelectBook, onCancelDrag, onBookTap };
   const releaseDrag = useRef<{ el: SVGGElement; glow: SVGElement | null } | null>(null);
@@ -341,17 +345,17 @@ export const RoomScene = memo(function RoomScene({
     const frame = requestAnimationFrame(() => {
       if (stop) return;
       setPhotosReady(true);
-      setPhotoLimit(6);
+      setPhotoLimit(4);
       const step = () => {
         if (stop) return;
         startTransition(() => {
           setPhotoLimit((current) => {
-            if (drag.current) {
-              timer = window.setTimeout(step, 48);
+            if (drag.current || pausedRef.current) {
+              timer = window.setTimeout(step, 64);
               return current;
             }
-            const next = current + 4;
-            if (next < books.length + 8) timer = window.setTimeout(step, 48);
+            const next = current + 2;
+            if (next < books.length + 8) timer = window.setTimeout(step, 64);
             else setDecorReady(true);
             return next;
           });

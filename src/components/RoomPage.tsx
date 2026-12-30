@@ -68,11 +68,11 @@ function applyRoomPatch(room: RoomView, patch: Record<string, unknown>): RoomVie
   };
 }
 
-export function RoomPage() {
-  const [rooms, setRooms] = useState<RoomView[]>([]);
-  const [books, setBooks] = useState<BookView[]>([]);
-  const [trinkets, setTrinkets] = useState<TrinketState[]>([]);
-  const [roomId, setRoomId] = useState<string | null>(null);
+export function RoomPage({ initialShelf = null, initialAuthed = false }: { initialShelf?: (ShelfPayload & { billing: BillingState }) | null; initialAuthed?: boolean }) {
+  const [rooms, setRooms] = useState<RoomView[]>(initialShelf?.rooms ?? []);
+  const [books, setBooks] = useState<BookView[]>(initialShelf?.books ?? []);
+  const [trinkets, setTrinkets] = useState<TrinketState[]>(initialShelf?.trinkets ?? []);
+  const [roomId, setRoomId] = useState<string | null>(initialShelf?.rooms[0]?.id ?? null);
   const [moveMode, setMoveMode] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detailMounted, setDetailMounted] = useState(false);
@@ -81,7 +81,7 @@ export function RoomPage() {
   const [selectedDecorId, setSelectedDecorId] = useState<string | null>(null);
   const selectedRef = useRef<string | null>(null);
   const [panel, setPanel] = useState<"none" | "decor" | "unplaced" | "book" | "trinkets" | "new" | "share" | "add" | "shop" | "plus" | "series" | "rename" | "more" | "bingo">("none");
-  const [billing, setBilling] = useState<BillingState | null>(null);
+  const [billing, setBilling] = useState<BillingState | null>(initialShelf?.billing ?? null);
   const [roomName, setRoomName] = useState("");
   const [renameValue, setRenameValue] = useState("");
   const [templateId, setTemplateId] = useState(TEMPLATES[0].id);
@@ -113,17 +113,32 @@ export function RoomPage() {
 
   useLayoutEffect(() => {
     const cached = readShelfCache();
-    if (!cached) return;
-    setRooms(cached.rooms);
-    setBooks(cached.books);
-    setTrinkets(cached.trinkets);
-    setBilling((cached.billing as BillingState | null) ?? null);
-    setRoomId(cached.rooms[0]?.id ?? null);
-  }, []);
+    if (cached) {
+      setRooms(cached.rooms);
+      setBooks(cached.books);
+      setTrinkets(cached.trinkets);
+      setBilling((cached.billing as BillingState | null) ?? null);
+      setRoomId(cached.rooms[0]?.id ?? null);
+      return;
+    }
+    if (initialShelf) writeShelfCache(initialShelf);
+  }, [initialShelf]);
 
   useEffect(() => {
     reload().catch((err: Error) => setError(err.message));
   }, [reload]);
+
+  useEffect(() => {
+    if (!rooms.length || typeof caches === "undefined") return;
+    const timer = window.setTimeout(() => {
+      void caches.open("bookdrift-shell-v13").then(async (cache) => {
+        if (await cache.match("/")) return;
+        const response = await fetch("/", { credentials: "same-origin" });
+        if (response.ok) await cache.put("/", response);
+      }).catch(() => undefined);
+    }, 1800);
+    return () => window.clearTimeout(timer);
+  }, [rooms.length]);
 
   useEffect(() => {
     if (!books.length) return;
@@ -343,11 +358,12 @@ export function RoomPage() {
     if (!selectedRef.current) return;
     void drop(shelfId, slotIndex);
   }, [drop]);
+  const cancelDrag = useCallback(() => selectBook(null), [selectBook]);
   const onBookTap = useCallback((book: BookView) => {
     void haptic("light");
+    pauseCoverPrefetch();
     void prefetchCoverCors(book.customCoverImage || shelfCoverSrc(book.coverUrl || ""));
     void import("./BookCloseupPhoto").then((mod) => mod.primeCloseupPhoto(book));
-    pauseCoverPrefetch();
     setActiveBook(book);
     setPanel("book");
   }, []);
@@ -489,7 +505,7 @@ export function RoomPage() {
   }, [reload]);
 
   return (
-    <AppChrome>
+    <AppChrome initialReady={initialAuthed}>
       {error && <p>{error}</p>}
       <div className={`shelf-page${moveMode ? " editing" : ""}`}>
         <div className="shelf-toolbar">
@@ -557,8 +573,9 @@ export function RoomPage() {
             })()}
             onMoveDecor={moveDecor}
             onDropSlot={onDropSlot}
-            onCancelDrag={() => selectBook(null)}
+            onCancelDrag={cancelDrag}
             onBookTap={onBookTap}
+            paused={panel === "book"}
           />
         )}
 

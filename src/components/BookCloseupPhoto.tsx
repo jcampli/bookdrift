@@ -112,6 +112,21 @@ function workerRender(book: BookView, view: CloseupView, quality: "shelf" | "clo
   });
 }
 
+async function shelfCoverBitmap(book: BookView): Promise<ImageBitmap | null> {
+  const src = book.customCoverImage || book.coverUrl || "";
+  if (!src || typeof createImageBitmap !== "function") return null;
+  const url = src.startsWith("data:") || src.startsWith("/") || src.startsWith("blob:")
+    ? src
+    : `/api/cover.webp?size=shelf&url=${encodeURIComponent(shelfCoverSrc(src))}`;
+  try {
+    const response = await fetch(url, { credentials: "omit" });
+    if (!response.ok) return null;
+    return await createImageBitmap(await response.blob());
+  } catch {
+    return null;
+  }
+}
+
 async function renderOffThread(book: BookView, view: CloseupView, quality: "shelf" | "close"): Promise<{ canvas: HTMLCanvasElement; blob: Promise<Blob | null> | Blob | null }> {
   const scratch = document.createElement("canvas");
   if (typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined") {
@@ -120,7 +135,8 @@ async function renderOffThread(book: BookView, view: CloseupView, quality: "shel
     return { canvas: scratch, blob: null };
   }
   try {
-    const rendered = await workerRender(book, view, quality, null);
+    const cover = quality === "shelf" ? await shelfCoverBitmap(book) : null;
+    const rendered = await workerRender(book, view, quality, cover);
     paint(scratch, rendered.bitmap, rendered.bitmap.width, rendered.bitmap.height);
     rendered.bitmap.close();
     return { canvas: scratch, blob: rendered.blob };

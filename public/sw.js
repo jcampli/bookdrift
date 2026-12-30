@@ -1,7 +1,7 @@
-const CACHE = "bookdrift-shell-v12";
+const CACHE = "bookdrift-shell-v13";
 const COVERS = "bookdrift-covers-v1";
 const DATA = "bookdrift-data-v1";
-const SHELL = ["/", "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png", "/closeup-worker.js", "/audio/rain.m4a", "/audio/fire.m4a", "/audio/cafe.m4a", "/audio/thunder.m4a"];
+const SHELL = ["/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png", "/closeup-worker.js", "/audio/rain.m4a", "/audio/fire.m4a", "/audio/cafe.m4a", "/audio/thunder.m4a"];
 
 function isCoverRequest(url) {
   if (url.pathname.startsWith("/api/cover")) return true;
@@ -75,7 +75,10 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("message", (event) => {
   if (event.data === "clear-shelf-data") {
     dataGeneration += 1;
-    event.waitUntil(caches.delete(DATA));
+    event.waitUntil(Promise.all([
+      caches.delete(DATA),
+      caches.open(CACHE).then((cache) => cache.delete("/")),
+    ]));
   }
 });
 

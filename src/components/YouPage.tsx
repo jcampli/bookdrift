@@ -101,7 +101,7 @@ export function YouPage() {
           <input className="field" inputMode="numeric" value={goal} onChange={(event) => setGoal(Number(event.target.value) || 1)} />
         </div>
       </div>
-      {stats?.tropes && <ReadingStats stats={stats} onWrapped={() => setWrapped(true)} />}
+      {stats?.tropes && <ReadingStats stats={stats} plus={Boolean(billing?.plus)} onWrapped={() => setWrapped(true)} onUpgrade={() => setPlus(true)} />}
       <div className="you-links">
         <button className="more-row" onClick={() => setBingo(true)}><span>Reading Bingo</span></button>
       </div>
@@ -121,7 +121,7 @@ export function YouPage() {
       </div>
       <div className="card" style={{ padding: 12, marginTop: 14 }}>
         <strong className="serif">{billing?.plan === "lifetime" ? "Bookdrift+ Lifetime" : billing?.plus ? "Bookdrift+" : "Free plan"}</strong>
-        <p className="muted">{billing?.plus ? "Unlimited rooms and every decor pack." : `${billing?.bookCount ?? books.length} books · unlimited on the free plan`}</p>
+        <p className="muted">{billing?.plus ? "Unlimited rooms, every decor pack, and the reading extras." : `${billing?.bookCount ?? books.length} books · unlimited on the free plan`}</p>
         <div className="toolbar-row">
           <button className="btn" onClick={() => setPlus(true)}>Bookdrift+</button>
           <button className="quiet-btn" onClick={() => setShop(true)}>Decor Shop</button>

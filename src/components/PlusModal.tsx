@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { isNativeStore, productIdForCheckout, purchaseNative, restorePurchases } from "@/lib/billing";
 import { FALLBACK_PRICES, IAP_PRODUCTS, NATIVE_BILLING_UNCONFIGURED } from "@/lib/billing/products";
+import { PLUS_BENEFITS } from "@/lib/plus-extras";
 
 export type BillingState = {
   plan: string;
@@ -15,10 +16,15 @@ export type BillingState = {
   packs: string[];
   stripeConfigured: boolean;
   previewMode: boolean;
+  extras?: {
+    deeperStats: boolean;
+    allRecommendationReasons: boolean;
+    extraFocusThemes: boolean;
+  };
 };
 
 const OPTIONS = [
-  { kind: "plus_month", productId: IAP_PRODUCTS.plusMonthly, name: "Monthly", note: "Keep the shelf growing.", action: "Start monthly" },
+  { kind: "plus_month", productId: IAP_PRODUCTS.plusMonthly, name: "Monthly", note: "Rooms, packs, and the extras.", action: "Start monthly" },
   { kind: "plus_year", productId: IAP_PRODUCTS.plusAnnual, name: "Annual", note: "Two months on the house.", action: "Start yearly", badge: "Best Value" },
   { kind: "plus_lifetime", productId: IAP_PRODUCTS.plusLifetime, name: "Lifetime", note: "Pay once, yours forever.", action: "Get lifetime", badge: "Pay Once" },
 ] as const;
@@ -87,8 +93,11 @@ export function PlusModal({ billing, onClose, onChanged }: { billing: BillingSta
       <div className="backdrop" onClick={onClose} />
       <div className="sheet plus-hero">
         <div className="sheet-head"><h2 className="serif">Bookdrift+</h2><button className="chip" onClick={onClose}>Close</button></div>
-        <p>Unlimited rooms and every seasonal decor pack.</p>
-        {!billing.plus && <p className="muted">Books stay unlimited on the free plan. Bookdrift+ is for more rooms and every seasonal pack.</p>}
+        <p>More rooms, every decor pack, and the reading extras.</p>
+        <ul className="plus-benefits">
+          {PLUS_BENEFITS.map((benefit) => <li key={benefit}>{benefit}</li>)}
+        </ul>
+        {!billing.plus && <p className="muted">Books stay unlimited on the free plan. Fandom packs can also be bought on their own for $2.99, and Bookdrift+ already includes them.</p>}
         <p className="muted">
           {native
             ? (configured ? "Billed by the App Store or Google Play." : NATIVE_BILLING_UNCONFIGURED)

@@ -6,7 +6,7 @@ Default hosted URL: `https://bookdrift.onrender.com`
 
 Override it with `CAPACITOR_SERVER_URL` when you need a staging wrapper.
 
-Paid Bookdrift+ subscriptions, Holiday Decor Packs, and Fandom & Fantasy Packs are live in v1. Native apps bill through Apple and Google Play via RevenueCat. The website keeps Preview Mode so the same flows can be tested in a browser. The free plan holds unlimited books. Bookdrift+ is for unlimited rooms and every seasonal decor pack.
+Paid Bookdrift+ subscriptions, Holiday Decor Packs, and Fandom & Fantasy Packs are live in v1. Native apps bill through Apple and Google Play via RevenueCat. The website keeps Preview Mode so the same flows can be tested in a browser. The free plan holds unlimited books. Bookdrift+ adds unlimited rooms, every seasonal decor pack, deeper stats, more For You reasons, and extra Focus themes. Fandom packs stay $2.99 unless the reader already has Bookdrift+.
 
 ## 1. Prerequisites
 

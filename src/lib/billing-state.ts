@@ -32,6 +32,11 @@ export async function billingState(userId: string) {
     packs,
     stripeConfigured: stripeConfigured(),
     previewMode: !stripeConfigured(),
+    extras: {
+      deeperStats: plus,
+      allRecommendationReasons: plus,
+      extraFocusThemes: plus,
+    },
   };
 }
 

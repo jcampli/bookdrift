@@ -744,6 +744,8 @@ a { color: inherit; }
 
 .spoiler-note { color: transparent; background: #e7e0d4; border-radius: 6px; user-select: none; }
 .plus-hero { background: linear-gradient(180deg, #f7efe2, #fbf8f3); }
+.plus-benefits { margin: 10px 0 8px; padding: 0 0 0 18px; display: grid; gap: 6px; }
+.plus-benefits li { line-height: 1.35; }
 .plus-options { display: grid; gap: 8px; margin-top: 12px; }
 .plus-option { display: grid; gap: 2px; text-align: left; width: 100%; padding: 12px; border-radius: 14px; border: 1px solid rgba(140,74,50,0.18); background: #fffdf9; color: inherit; }
 .plus-option.on { border-color: #8c4a32; background: #f7efe2; }

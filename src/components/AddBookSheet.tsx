@@ -86,7 +86,7 @@ export function AddBookSheet({
     }
   }
 
-  const counter = billing?.plus ? "Bookdrift+ · unlimited rooms and every decor pack" : "Free plan · unlimited books";
+  const counter = billing?.plus ? "Bookdrift+ · rooms, packs, and reading extras" : "Free plan · unlimited books";
 
   return (
     <>

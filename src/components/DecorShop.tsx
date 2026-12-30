@@ -206,7 +206,7 @@ export function DecorShop({
       <div className="backdrop" onClick={onClose} />
       <div className="sheet">
         <div className="sheet-head"><h2 className="serif">Decor Shop</h2><button className="chip" onClick={onClose}>Close</button></div>
-        <p className="muted">Core shelf objects stay free. Seasonal packs are $1.99, fantasy packs are $2.99, or included with Bookdrift+.</p>
+        <p className="muted">Core shelf objects stay free. Seasonal packs are $1.99. Fandom packs are $2.99 on their own, or included with Bookdrift+.</p>
         {native && <p className="muted">Packs are billed by the App Store or Google Play.</p>}
         {!native && !billing.stripeConfigured && <p className="muted">Sandbox checkout is on until payments are connected.</p>}
         {notice && <p className="muted">{notice}</p>}

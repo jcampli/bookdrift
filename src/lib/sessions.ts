@@ -179,6 +179,34 @@ export async function readingStats(userId: string) {
     "SELECT COUNT(*) AS n FROM library_items WHERE user_id = ? AND status = 'finished'",
     [userId],
   );
+  const sessionCount = await queryOne<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM reading_sessions WHERE user_id = ?",
+    [userId],
+  );
+  const sessions = asInt(sessionCount?.n);
+  const minutesTotal = asInt(allMinutes?.n);
+  const pagesTotal = asInt(pageTotal?.n);
+  const authorRows = await query<{ authors: string }>(
+    `SELECT works.authors
+     FROM library_items
+     JOIN works ON works.id = library_items.work_id
+     WHERE library_items.user_id = ? AND library_items.status = 'finished'`,
+    [userId],
+  );
+  const authorCounts = new Map<string, number>();
+  for (const row of authorRows) {
+    for (const author of parseJsonAuthors(row.authors)) {
+      authorCounts.set(author, (authorCounts.get(author) ?? 0) + 1);
+    }
+  }
+  const favoriteAuthors = [...authorCounts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 5)
+    .map(([name, count]) => ({ name, count }));
+  const ratingSpread = [1, 2, 3, 4, 5].map((star) => ({
+    star,
+    count: ratings.filter((value) => Math.round(value) === star).length,
+  }));
   return {
     year,
     month,
@@ -204,8 +232,24 @@ export async function readingStats(userId: string) {
     months,
     totalBooks: asInt(finishedAll?.n),
     totalPages: asInt(pageTotal?.n),
-    totalMinutes: asInt(allMinutes?.n),
+    totalMinutes: minutesTotal,
+    deeper: {
+      sessionCount: sessions,
+      averageSessionMinutes: sessions ? Math.round(minutesTotal / sessions) : null,
+      pagesPerHour: minutesTotal > 0 ? Math.round((pagesTotal / minutesTotal) * 60) : null,
+      favoriteAuthors,
+      ratingSpread,
+    },
   };
+}
+
+function parseJsonAuthors(value: string): string[] {
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string" && item.trim().length > 0) : [];
+  } catch {
+    return [];
+  }
 }
 
 function parseTropes(value: string | null): string[] {

@@ -793,6 +793,26 @@ a { color: inherit; }
 .cozy-card .btn.secondary { background: transparent; color: #f7f1e6; border-color: #f7f1e6; }
 .cozy-card .field { background: #2a221c; color: #f7f1e6; border-color: #5a4c40; }
 .cozy-timer { font-size: 64px; text-align: center; margin: 18px 0; letter-spacing: 0.04em; }
+.focus-read { position: fixed; inset: 0; z-index: 55; display: grid; place-items: start center; padding: calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); overflow: auto; color: #f7f1e6; }
+.focus-read.theme-lamplight { background: radial-gradient(circle at 50% 0%, #5a3b28, #1c1612 62%); }
+.focus-read.theme-rain { background: radial-gradient(circle at 50% 0%, #314656, #12181c 64%); }
+.focus-read.theme-library { background: radial-gradient(circle at 50% 0%, #24382c, #101612 64%); }
+.focus-read.theme-hearth { background: radial-gradient(circle at 50% 0%, #6a3424, #1a100c 64%); }
+.focus-read.theme-midnight { background: radial-gradient(circle at 50% 0%, #24243a, #0c0c14 64%); }
+.focus-card { width: min(520px, 100%); }
+.focus-card .sheet-head { background: transparent; }
+.focus-card h2, .focus-card .muted, .focus-card label { color: #f7f1e6; }
+.focus-card .chip { background: transparent; border-color: #c4b6a4; color: #f7f1e6; }
+.focus-card .chip.on { background: #f7f1e6; color: #1c1612; border-color: #f7f1e6; }
+.focus-card .btn { background: #f7f1e6; color: #1c1612; border-color: #f7f1e6; }
+.focus-card .btn.secondary { background: transparent; color: #f7f1e6; border-color: #f7f1e6; }
+.focus-card .field { background: rgba(255,255,255,0.08); color: #f7f1e6; border-color: #5a4c40; }
+.focus-book { display: flex; gap: 12px; align-items: center; margin-top: 8px; }
+.focus-book img, .focus-fallback { width: 64px; height: 96px; object-fit: cover; border-radius: 4px; box-shadow: 0 10px 24px rgba(0,0,0,0.35); }
+.focus-ring { width: 220px; height: 220px; margin: 18px auto 8px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(#f0d7b0 calc(var(--focus-progress) * 360deg), rgba(255,255,255,0.12) 0); }
+.focus-clock { width: 188px; height: 188px; border-radius: 50%; display: grid; place-items: center; background: rgba(16,12,10,0.72); font-size: 52px; letter-spacing: 0.04em; }
+.focus-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 8px 0 12px; }
+.focus-pages { display: grid; gap: 6px; margin-bottom: 12px; }
 .sound-stack { display: grid; gap: 10px; margin-top: 18px; }
 .sound-layer { display: grid; gap: 6px; }
 .sound-layer .chip { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-start; width: fit-content; }

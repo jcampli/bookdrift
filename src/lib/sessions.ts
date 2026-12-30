@@ -9,12 +9,14 @@ function yesterdayStamp(date = new Date()): string {
   return prior.toISOString().slice(0, 10);
 }
 
-export async function saveReadingSession(userId: string, itemId: string | null, minutes: number, startedAt?: string): Promise<{
+export async function saveReadingSession(userId: string, itemId: string | null, minutes: number, startedAt?: string, pagesRead = 0): Promise<{
   minutes: number;
   streak: number;
+  pagesRead: number;
   book: { itemId: string; progressPercent: number; currentPage: number | null; totalPages: number | null } | null;
 }> {
   const mins = Math.max(1, Math.min(12 * 60, Math.round(minutes)));
+  const pages = Math.max(0, Math.min(2000, Math.round(pagesRead) || 0));
   if (itemId) {
     const item = await queryOne<{ id: string }>("SELECT id FROM library_items WHERE id = ? AND user_id = ?", [itemId, userId]);
     if (!item) {
@@ -26,8 +28,8 @@ export async function saveReadingSession(userId: string, itemId: string | null, 
   const ended = nowIso();
   const started = startedAt && !Number.isNaN(Date.parse(startedAt)) ? startedAt : new Date(Date.now() - mins * 60_000).toISOString();
   await query(
-    "INSERT INTO reading_sessions (id, user_id, library_item_id, minutes, started_at, ended_at) VALUES (?, ?, ?, ?, ?, ?)",
-    [newId(), userId, itemId, mins, started, ended],
+    "INSERT INTO reading_sessions (id, user_id, library_item_id, minutes, pages_read, started_at, ended_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    [newId(), userId, itemId, mins, pages, started, ended],
   );
 
   const user = await queryOne<{ reading_streak: number | null; last_read_on: string | null }>(
@@ -57,7 +59,7 @@ export async function saveReadingSession(userId: string, itemId: string | null, 
       };
     }
   }
-  return { minutes: mins, streak, book };
+  return { minutes: mins, streak, pagesRead: pages, book };
 }
 
 export async function readingStats(userId: string) {

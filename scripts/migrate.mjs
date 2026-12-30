@@ -144,6 +144,7 @@ try {
       page INTEGER,
       created_at TEXT NOT NULL
     );
+    ALTER TABLE reading_sessions ADD COLUMN IF NOT EXISTS pages_read INTEGER NOT NULL DEFAULT 0;
     CREATE TABLE IF NOT EXISTS reading_playlists (
       id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL,

@@ -8,6 +8,7 @@ import { FormatBadge } from "./FormatBadge";
 import { DISPLAY_MODES, EDITION_TAGS, FEATURED_SPRAYED_EDGES, PAGE_TABS, TROPES } from "@/lib/flair";
 import { api } from "./api";
 import { CozyRead } from "./CozyRead";
+import { FocusTimer } from "./FocusTimer";
 import { ProgressEditor } from "./ProgressEditor";
 import { BuddyReads } from "./BuddyReads";
 import { ReadingPlaylists } from "./ReadingPlaylists";
@@ -50,6 +51,7 @@ export function BookDetailSheet({
   const [quoteBody, setQuoteBody] = useState("");
   const [quotePage, setQuotePage] = useState("");
   const [cozy, setCozy] = useState(false);
+  const [focus, setFocus] = useState(false);
   const [stackPick, setStackPick] = useState<string[]>(book.placement?.stackIds ?? []);
   const [copied, setCopied] = useState("");
   const [seriesName, setSeriesName] = useState(book.seriesName);
@@ -164,6 +166,7 @@ export function BookDetailSheet({
           else setOwned(false);
         }}>{owned ? "Owned" : "Mark owned"}</button>
         <button className={`chip ${loved ? "on" : ""}`} onClick={() => setLoved((value) => !value)}>{loved ? "Loved" : "Mark loved"}</button>
+        <button className="chip" onClick={() => setFocus(true)}>Focus</button>
         <button className="chip" onClick={() => setCozy(true)}>Cozy Read</button>
         {(status === "reading" || status === "want_to_read") && (
           <button className="quiet-btn" onClick={() => openInKindle(book.title, book.authors, live.asin)}>Open in Kindle</button>
@@ -373,6 +376,7 @@ export function BookDetailSheet({
         )}
       </div>
       {cozy && <CozyRead book={live} onClose={() => setCozy(false)} onChanged={onChanged} />}
+      {focus && <FocusTimer book={live} onClose={() => setFocus(false)} onChanged={onChanged} />}
       {notice && <PlacementToast notice={notice} onClose={() => setNotice(null)} />}
     </div>
     </>

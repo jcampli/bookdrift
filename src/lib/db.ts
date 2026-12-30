@@ -308,6 +308,12 @@ function ensureSqliteLibraryColumns(db: Database.Database): void {
   addSqliteColumns(db, "rooms", ROOM_COLUMNS);
   db.exec(EXTRA_TABLES);
   db.exec(`UPDATE library_items SET stars = rating WHERE stars IS NULL AND rating IS NOT NULL`);
+  const sessionColumns = new Set(
+    (db.prepare("PRAGMA table_info(reading_sessions)").all() as { name: string }[]).map((column) => column.name),
+  );
+  if (sessionColumns.size && !sessionColumns.has("pages_read")) {
+    db.exec("ALTER TABLE reading_sessions ADD COLUMN pages_read INTEGER NOT NULL DEFAULT 0");
+  }
 }
 
 function addSqliteColumns(db: Database.Database, table: string, columns: { name: string; sqlite: string }[]): void {
@@ -346,6 +352,7 @@ async function ensurePostgresLibraryColumns(): Promise<void> {
   }
   await pool.query(EXTRA_TABLES);
   await pool.query(`UPDATE library_items SET stars = rating WHERE stars IS NULL AND rating IS NOT NULL`);
+  await pool.query("ALTER TABLE reading_sessions ADD COLUMN IF NOT EXISTS pages_read INTEGER NOT NULL DEFAULT 0");
 }
 
 export async function ready(): Promise<void> {

@@ -8,10 +8,10 @@ export async function POST(request: Request) {
     assertSameOrigin(request);
     await ensureReady();
     const user = await requireUser();
-    const body = await readJson<{ itemId?: string | null; minutes?: number; startedAt?: string }>(request);
+    const body = await readJson<{ itemId?: string | null; minutes?: number; startedAt?: string; pagesRead?: number }>(request);
     const minutes = Number(body.minutes);
     if (!Number.isFinite(minutes) || minutes < 1) return json({ error: "Read for at least a minute." }, 400);
-    const result = await saveReadingSession(user.id, body.itemId ?? null, minutes, body.startedAt);
+    const result = await saveReadingSession(user.id, body.itemId ?? null, minutes, body.startedAt, Number(body.pagesRead) || 0);
     return json(result);
   } catch (error) {
     return errorResponse(error);

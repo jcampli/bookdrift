@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 import { AppChrome } from "./AppChrome";
 import { BookDetailSheet } from "./BookDetailSheet";
 import { CozyRead } from "./CozyRead";
+import { FocusTimer } from "./FocusTimer";
+import type { BillingState } from "./PlusModal";
+import { PlusModal } from "./PlusModal";
 import { ProgressEditor } from "./ProgressEditor";
 import { ShareStudio } from "./ShareStudio";
 import { api } from "./api";
@@ -14,6 +17,9 @@ export function ReadingPage() {
   const [books, setBooks] = useState<BookView[]>([]);
   const [active, setActive] = useState<BookView | null>(null);
   const [cozy, setCozy] = useState<BookView | null>(null);
+  const [focus, setFocus] = useState<BookView | null>(null);
+  const [plus, setPlus] = useState(false);
+  const [billing, setBilling] = useState<BillingState | null>(null);
   const [share, setShare] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -21,6 +27,8 @@ export function ReadingPage() {
     const data = await api<{ books: BookView[] }>("/api/library");
     setBooks(data.books);
     setActive((current) => data.books.find((book) => book.itemId === current?.itemId) ?? null);
+    const billingData = await api<{ billing: BillingState }>("/api/billing").catch(() => null);
+    if (billingData) setBilling(billingData.billing);
   }
 
   useEffect(() => {
@@ -35,7 +43,8 @@ export function ReadingPage() {
       <p className="muted page-lead">The books open on your table.</p>
       <div className="toolbar-row" style={{ marginBottom: 14 }}>
         <button className="quiet-btn" onClick={() => setShare(true)}>Share card</button>
-        {reading[0] && <button className="btn" onClick={() => setCozy(reading[0])}>Cozy Read</button>}
+        {reading[0] && <button className="btn" onClick={() => setFocus(reading[0])}>Focus</button>}
+        {reading[0] && <button className="quiet-btn" onClick={() => setCozy(reading[0])}>Cozy Read</button>}
       </div>
       {message && <p>{message}</p>}
       <div className="reading-list">
@@ -54,6 +63,7 @@ export function ReadingPage() {
                   {book.tropes.map((trope) => <span key={trope} className="badge">{trope}</span>)}
                 </span>
               </button>
+              <button className="chip" onClick={() => setFocus(book)}>Focus</button>
               <button className="chip" onClick={() => setCozy(book)}>Cozy Read</button>
               <ProgressEditor
                 book={book}
@@ -96,6 +106,8 @@ export function ReadingPage() {
       </div>
       {active && <BookDetailSheet book={active} onClose={() => setActive(null)} onChanged={reload} />}
       {cozy && <CozyRead book={cozy} onClose={() => setCozy(null)} onChanged={reload} />}
+      {focus && <FocusTimer book={focus} plus={Boolean(billing?.plus)} onClose={() => setFocus(null)} onChanged={reload} onUpgrade={() => setPlus(true)} />}
+      {plus && billing && <PlusModal billing={billing} onClose={() => setPlus(false)} onChanged={reload} />}
       {share && <ShareStudio books={books} onClose={() => setShare(false)} />}
     </AppChrome>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { AppChrome } from "./AppChrome";
 import { BookDetailSheet } from "./BookDetailSheet";
 import { CozyRead } from "./CozyRead";
@@ -12,8 +13,10 @@ import { ShareStudio } from "./ShareStudio";
 import { api } from "./api";
 import type { BookView } from "@/lib/library";
 import { FormatBadge } from "./FormatBadge";
+import { publishWidgetSnapshot } from "@/lib/widget-native";
 
 export function ReadingPage() {
+  const params = useSearchParams();
   const [books, setBooks] = useState<BookView[]>([]);
   const [active, setActive] = useState<BookView | null>(null);
   const [cozy, setCozy] = useState<BookView | null>(null);
@@ -27,6 +30,7 @@ export function ReadingPage() {
     const data = await api<{ books: BookView[] }>("/api/library");
     setBooks(data.books);
     setActive((current) => data.books.find((book) => book.itemId === current?.itemId) ?? null);
+    void publishWidgetSnapshot(data.books);
     const billingData = await api<{ billing: BillingState }>("/api/billing").catch(() => null);
     if (billingData) setBilling(billingData.billing);
   }
@@ -34,6 +38,13 @@ export function ReadingPage() {
   useEffect(() => {
     reload().catch((error: Error) => setMessage(error.message));
   }, []);
+
+  useEffect(() => {
+    const itemId = params.get("item");
+    if (!itemId || !books.length) return;
+    const book = books.find((entry) => entry.itemId === itemId);
+    if (book) setActive(book);
+  }, [books, params]);
 
   const reading = books.filter((book) => book.status === "reading");
 

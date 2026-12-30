@@ -71,6 +71,7 @@ try {
     ["decor_packs", "TEXT NOT NULL DEFAULT '[]'"],
     ["password_hash", "TEXT NOT NULL DEFAULT ''"],
     ["onboarding_complete", "INTEGER NOT NULL DEFAULT 1"],
+    ["rating_scale", "TEXT NOT NULL DEFAULT 'half'"],
   ]) {
     await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ${column[0]} ${column[1]}`);
   }

@@ -14,6 +14,7 @@ import { api } from "./api";
 import type { BookView } from "@/lib/library";
 import { FormatBadge } from "./FormatBadge";
 import { publishWidgetSnapshot } from "@/lib/widget-native";
+import { formatRating, type RatingScale } from "@/lib/rating-scale";
 
 export function ReadingPage() {
   const params = useSearchParams();
@@ -25,6 +26,7 @@ export function ReadingPage() {
   const [billing, setBilling] = useState<BillingState | null>(null);
   const [share, setShare] = useState(false);
   const [message, setMessage] = useState("");
+  const [ratingScale, setRatingScale] = useState<RatingScale>("half");
 
   async function reload() {
     const data = await api<{ books: BookView[] }>("/api/library");
@@ -33,6 +35,8 @@ export function ReadingPage() {
     void publishWidgetSnapshot(data.books);
     const billingData = await api<{ billing: BillingState }>("/api/billing").catch(() => null);
     if (billingData) setBilling(billingData.billing);
+    const me = await api<{ user: { ratingScale?: RatingScale } }>("/api/auth/me").catch(() => null);
+    if (me?.user.ratingScale === "decimal") setRatingScale("decimal");
   }
 
   useEffect(() => {
@@ -69,7 +73,7 @@ export function ReadingPage() {
                 <strong className="serif">{book.title}</strong>
                 <span className="muted">{book.authors.join(", ")}</span>
                 <FormatBadge format={book.format} />
-                {book.rating ? <span className="muted">{book.rating}★</span> : null}
+                {book.rating ? <span className="muted">{formatRating(book.rating, ratingScale)}{ratingScale === "decimal" ? "/10" : "★"}</span> : null}
                 <span className="chip-row" style={{ paddingBottom: 0 }}>
                   {book.tropes.map((trope) => <span key={trope} className="badge">{trope}</span>)}
                 </span>

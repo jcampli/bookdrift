@@ -15,6 +15,7 @@ export async function PATCH(request: Request) {
       notifyReleaseDay?: boolean;
       notifyWeeklyDigest?: boolean;
       yearlyGoal?: number;
+      ratingScale?: string;
     }>(request);
     const goal = body.yearlyGoal === undefined ? null : Math.max(1, Math.min(365, Math.round(body.yearlyGoal)));
     await query(
@@ -24,7 +25,8 @@ export async function PATCH(request: Request) {
         profile_public = COALESCE(?, profile_public),
         notify_release_day = COALESCE(?, notify_release_day),
         notify_weekly_digest = COALESCE(?, notify_weekly_digest),
-        yearly_goal = COALESCE(?, yearly_goal)
+        yearly_goal = COALESCE(?, yearly_goal),
+        rating_scale = COALESCE(?, rating_scale)
        WHERE id = ?`,
       [
         body.displayName?.trim().slice(0, 40) ?? null,
@@ -33,6 +35,7 @@ export async function PATCH(request: Request) {
         body.notifyReleaseDay === undefined ? null : body.notifyReleaseDay ? 1 : 0,
         body.notifyWeeklyDigest === undefined ? null : body.notifyWeeklyDigest ? 1 : 0,
         goal,
+        body.ratingScale === "decimal" || body.ratingScale === "half" ? body.ratingScale : null,
         user.id,
       ],
     );

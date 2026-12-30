@@ -1,4 +1,5 @@
 import { asInt, newId, nowIso, query, queryOne } from "./db";
+import { displayRating, normalizeRatingScale } from "./rating-scale";
 
 function dayStamp(date = new Date()): string {
   return date.toISOString().slice(0, 10);
@@ -64,10 +65,11 @@ export async function saveReadingSession(userId: string, itemId: string | null, 
 
 export async function readingStats(userId: string) {
   const year = new Date().getUTCFullYear();
-  const user = await queryOne<{ yearly_goal: number | null; reading_streak: number | null; last_read_on: string | null; display_name: string; username: string }>(
-    "SELECT yearly_goal, reading_streak, last_read_on, display_name, username FROM users WHERE id = ?",
+  const user = await queryOne<{ yearly_goal: number | null; reading_streak: number | null; last_read_on: string | null; display_name: string; username: string; rating_scale: string | null }>(
+    "SELECT yearly_goal, reading_streak, last_read_on, display_name, username, rating_scale FROM users WHERE id = ?",
     [userId],
   );
+  const ratingScale = normalizeRatingScale(user?.rating_scale);
   const finished = await queryOne<{ n: number }>(
     "SELECT COUNT(*) AS n FROM library_items WHERE user_id = ? AND status = 'finished' AND finished_at LIKE ?",
     [userId, `${year}%`],
@@ -77,7 +79,8 @@ export async function readingStats(userId: string) {
     [userId],
   );
   const ratings = rated.map((row) => Number(row.stars ?? row.rating)).filter((value) => Number.isFinite(value) && value > 0);
-  const average = ratings.length ? Math.round((ratings.reduce((sum, value) => sum + value, 0) / ratings.length) * 10) / 10 : null;
+  const averageStars = ratings.length ? ratings.reduce((sum, value) => sum + value, 0) / ratings.length : null;
+  const average = averageStars == null ? null : displayRating(averageStars, ratingScale);
   const top = await queryOne<{ title: string; stars: number | null; rating: number | null; cover_url: string | null }>(
     `SELECT works.title, library_items.stars, library_items.rating, editions.cover_url
      FROM library_items
@@ -98,7 +101,8 @@ export async function readingStats(userId: string) {
     [userId, `${month}%`],
   );
   const monthRatings = monthRated.map((row) => Number(row.stars ?? row.rating)).filter((value) => Number.isFinite(value) && value > 0);
-  const monthAverage = monthRatings.length ? Math.round((monthRatings.reduce((sum, value) => sum + value, 0) / monthRatings.length) * 10) / 10 : null;
+  const monthAverageStars = monthRatings.length ? monthRatings.reduce((sum, value) => sum + value, 0) / monthRatings.length : null;
+  const monthAverage = monthAverageStars == null ? null : displayRating(monthAverageStars, ratingScale);
   const monthTop = await queryOne<{ title: string; stars: number | null; rating: number | null; cover_url: string | null }>(
     `SELECT works.title, library_items.stars, library_items.rating, editions.cover_url
      FROM library_items
@@ -212,15 +216,16 @@ export async function readingStats(userId: string) {
   return {
     year,
     month,
+    ratingScale,
     displayName: user?.display_name ?? "",
     username: user?.username ?? "",
     yearlyGoal: asInt(user?.yearly_goal, 30),
     finishedThisYear: asInt(finished?.n),
     averageRating: average,
-    topBook: top ? { title: top.title, rating: Number(top.stars ?? top.rating ?? 0), coverUrl: top.cover_url ?? "" } : null,
+    topBook: top ? { title: top.title, rating: displayRating(Number(top.stars ?? top.rating ?? 0), ratingScale), coverUrl: top.cover_url ?? "" } : null,
     monthFinished: asInt(monthFinished?.n),
     monthAverage,
-    monthTop: monthTop ? { title: monthTop.title, rating: Number(monthTop.stars ?? monthTop.rating ?? 0), coverUrl: monthTop.cover_url ?? "" } : null,
+    monthTop: monthTop ? { title: monthTop.title, rating: displayRating(Number(monthTop.stars ?? monthTop.rating ?? 0), ratingScale), coverUrl: monthTop.cover_url ?? "" } : null,
     monthMinutes: asInt(monthMinutes?.n),
     yearMinutes: asInt(yearMinutes?.n),
     streak: asInt(user?.reading_streak),

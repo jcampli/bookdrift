@@ -1,0 +1,1 @@
+ALTER TABLE users ADD COLUMN rating_scale TEXT NOT NULL DEFAULT 'half';

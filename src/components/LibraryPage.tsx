@@ -12,6 +12,7 @@ import { PlacementToast, type PlacementNotice } from "./PlacementToast";
 import { KindleImport } from "./KindleImport";
 import { FormatBadge } from "./FormatBadge";
 import { BookDetailSheet } from "./BookDetailSheet";
+import { formatRating, type RatingScale } from "@/lib/rating-scale";
 
 type Hit = {
   title: string;
@@ -41,11 +42,14 @@ export function LibraryPage() {
   const [importOpen, setImportOpen] = useState(false);
   const [formatFilter, setFormatFilter] = useState("");
   const [active, setActive] = useState<BookView | null>(null);
+  const [ratingScale, setRatingScale] = useState<RatingScale>("half");
 
   async function reload() {
     const data = await api<{ books: BookView[] }>("/api/library");
     setBooks(data.books);
     setActive((current) => data.books.find((book) => book.itemId === current?.itemId) ?? null);
+    const me = await api<{ user: { ratingScale?: RatingScale } }>("/api/auth/me").catch(() => null);
+    if (me?.user.ratingScale === "decimal") setRatingScale("decimal");
   }
 
   useEffect(() => {
@@ -139,7 +143,7 @@ export function LibraryPage() {
             {book.coverUrl && <img src={book.coverUrl} alt="" width={42} height={64} style={{ objectFit: "cover" }} />}
             <button className="reading-title" style={{ flex: 1, textAlign: "left" }} onClick={() => setActive(book)}>
               <strong className="serif">{book.title}</strong>
-              <div className="muted">{book.authors.join(", ")}{book.owned ? " · Owned" : ""}{book.rating ? ` · ${book.rating}★` : ""}{book.loanedTo ? ` · Lent to ${book.loanedTo}` : ""}</div>
+              <div className="muted">{book.authors.join(", ")}{book.owned ? " · Owned" : ""}{book.rating ? ` · ${formatRating(book.rating, ratingScale)}${ratingScale === "decimal" ? "/10" : "★"}` : ""}{book.loanedTo ? ` · Lent to ${book.loanedTo}` : ""}</div>
               <FormatBadge format={book.format} />
               {view === "dnf" && <div className="muted">{book.dnfPage ? `Stopped on page ${book.dnfPage}` : "Did not finish"}{book.dnfReason ? ` · ${book.dnfReason}` : ""}</div>}
               <div className="chip-row" style={{ paddingBottom: 0 }}>

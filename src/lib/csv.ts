@@ -1,4 +1,5 @@
 import { isbn13From } from "./library";
+import { starsFromImport } from "./rating-scale";
 
 export type ImportedBook = {
   title: string;
@@ -137,7 +138,7 @@ export function parseLibraryCsv(text: string): { format: string; books: Imported
       title,
       authors: authors.length ? authors : ["Unknown"],
       isbn13: isbn13From(isbnRaw),
-      rating: ratingRaw >= 1 && ratingRaw <= 5 ? Math.round(ratingRaw) : null,
+      rating: starsFromImport(ratingRaw),
       status: mapStatus(cell(row, shelfI)),
       shelves,
       notes: cell(row, notesI).slice(0, 2000),

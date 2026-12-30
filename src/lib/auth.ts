@@ -19,6 +19,7 @@ export type SessionUser = {
   readingStreak: number;
   lastReadOn: string | null;
   onboardingComplete: boolean;
+  ratingScale: "half" | "decimal";
 };
 
 type UserRow = {
@@ -35,6 +36,7 @@ type UserRow = {
   last_read_on: string | null;
   password_hash: string;
   onboarding_complete?: number | null;
+  rating_scale?: string | null;
 };
 
 function mapUser(row: UserRow): SessionUser {
@@ -51,6 +53,7 @@ function mapUser(row: UserRow): SessionUser {
     readingStreak: asInt(row.reading_streak),
     lastReadOn: row.last_read_on,
     onboardingComplete: asInt(row.onboarding_complete, 1) === 1,
+    ratingScale: row.rating_scale === "decimal" ? "decimal" : "half",
   };
 }
 

@@ -16,6 +16,7 @@ import Link from "next/link";
 import { PlacementToast, type PlacementNotice } from "./PlacementToast";
 import { CopyPhotos } from "./CopyPhotos";
 import { BookCloseupPhoto } from "./BookCloseupPhoto";
+import { displayRating, formatRating, storedFromDisplay, type RatingScale } from "@/lib/rating-scale";
 
 type Quote = { id: string; body: string; page: number | null };
 
@@ -34,6 +35,8 @@ export function BookDetailSheet({
 }) {
   const [status, setStatus] = useState(book.status);
   const [rating, setRating] = useState(book.rating ?? 0);
+  const [ratingScale, setRatingScale] = useState<RatingScale>("half");
+  const [decimalDraft, setDecimalDraft] = useState("");
   const [notes, setNotes] = useState(book.notes);
   const [reflection, setReflection] = useState(book.reflection);
   const [owned, setOwned] = useState(book.owned);
@@ -101,6 +104,12 @@ export function BookDetailSheet({
   }, [book]);
 
   useEffect(() => {
+    api<{ user: { ratingScale?: RatingScale } }>("/api/auth/me")
+      .then((data) => setRatingScale(data.user.ratingScale === "decimal" ? "decimal" : "half"))
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
     api<{ notes: { id: string; kind: string; name: string; note: string }[] }>(`/api/notes?itemId=${encodeURIComponent(book.itemId)}`)
       .then((data) => setWorldNotes(data.notes))
       .catch(() => undefined);
@@ -145,7 +154,7 @@ export function BookDetailSheet({
       </div>
       <BookCloseupPhoto book={previewBook} />
       <div className="book-closeup-facts">
-        <span>{live.rating ? `${live.rating} stars` : "Unrated"}</span>
+        <span>{live.rating ? `${formatRating(live.rating, ratingScale)}${ratingScale === "decimal" ? " / 10" : " stars"}` : "Unrated"}</span>
         <span>{live.progressPercent > 0 ? `${Math.round(live.progressPercent)}% read` : labelFor(live.status)}</span>
         {live.currentPage && live.totalPages ? <span>Page {live.currentPage} of {live.totalPages}</span> : null}
       </div>
@@ -238,12 +247,31 @@ export function BookDetailSheet({
         </div>
       )}
       <p className="muted" style={{ marginBottom: 6 }}>Rating</p>
-      <div className="half-stars">
-        {[0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].map((value) => (
-          <button key={value} className={`chip ${rating === value ? "on" : ""}`} onClick={() => setRating(value)}>{value}</button>
-        ))}
-        <button className="chip" onClick={() => setRating(0)}>Clear</button>
-      </div>
+      {ratingScale === "decimal" ? (
+        <div className="decimal-rating">
+          <label className="muted">Precise score, 1.0 to 10.0</label>
+          <input
+            className="field"
+            inputMode="decimal"
+            value={decimalDraft || (rating ? displayRating(rating, "decimal").toFixed(1) : "")}
+            onChange={(event) => {
+              const next = event.target.value;
+              setDecimalDraft(next);
+              const parsed = Number(next);
+              if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 10) setRating(storedFromDisplay(parsed, "decimal"));
+            }}
+            placeholder="8.4"
+          />
+          <button className="chip" onClick={() => { setRating(0); setDecimalDraft(""); }}>Clear</button>
+        </div>
+      ) : (
+        <div className="half-stars">
+          {[0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].map((value) => (
+            <button key={value} className={`chip ${rating === value ? "on" : ""}`} onClick={() => setRating(value)}>{value}</button>
+          ))}
+          <button className="chip" onClick={() => setRating(0)}>Clear</button>
+        </div>
+      )}
       <p className="muted">Moods & tropes</p>
       <div className="chip-row">
         {TROPES.map((trope) => (

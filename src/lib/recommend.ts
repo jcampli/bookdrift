@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { listLibrary, type BookView } from "./library";
 import { nowIso, parseJson, query, queryOne } from "./db";
 import { materializeHit, searchBooks, type SearchHit } from "./search";
+import { formatRating, normalizeRatingScale, type RatingScale } from "./rating-scale";
 
 export type Recommendation = {
   workId: string;
@@ -38,14 +39,17 @@ function ownedTitles(shelf: BookView[]): Set<string> {
   return new Set(shelf.map((book) => book.title.trim().toLowerCase()));
 }
 
-function starsLabel(book: BookView): string {
-  return book.rating ? `${book.rating}` : "";
+function starsLabel(book: BookView, scale: RatingScale): string {
+  const shown = formatRating(book.rating, scale);
+  return scale === "decimal" ? `${shown} out of 10` : `${shown} stars`;
 }
 
 export class ShelfRecommender implements Recommender {
   async recommend(userId: string, limit = 12): Promise<Recommendation[]> {
     const shelf = await listLibrary(userId);
-    const cacheKey = `foryou:${userId}:${fingerprint(shelf)}`;
+    const scaleRow = await queryOne<{ rating_scale: string | null }>("SELECT rating_scale FROM users WHERE id = ?", [userId]);
+    const ratingScale = normalizeRatingScale(scaleRow?.rating_scale);
+    const cacheKey = `foryou:${userId}:${ratingScale}:${fingerprint(shelf)}`;
     const cached = await queryOne<{ payload: string; fetched_at: string }>(
       "SELECT payload, fetched_at FROM book_cache WHERE cache_key = ?",
       [cacheKey],
@@ -58,7 +62,7 @@ export class ShelfRecommender implements Recommender {
       }
     }
 
-    const picks = await buildRecommendations(shelf, limit);
+    const picks = await buildRecommendations(shelf, limit, ratingScale);
     await query(
       `INSERT INTO book_cache (cache_key, payload, fetched_at) VALUES (?, ?, ?)
        ON CONFLICT(cache_key) DO UPDATE SET payload = excluded.payload, fetched_at = excluded.fetched_at`,
@@ -68,7 +72,7 @@ export class ShelfRecommender implements Recommender {
   }
 }
 
-async function buildRecommendations(shelf: BookView[], limit: number): Promise<Recommendation[]> {
+async function buildRecommendations(shelf: BookView[], limit: number, ratingScale: RatingScale): Promise<Recommendation[]> {
   const owned = new Set(shelf.map((book) => book.workId));
   const titles = ownedTitles(shelf);
   const rated = [...shelf].filter((book) => (book.rating ?? 0) >= 4).sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
@@ -89,7 +93,7 @@ async function buildRecommendations(shelf: BookView[], limit: number): Promise<R
     if (owned.has(candidate.id)) continue;
     const authors = parseJson<string[]>(candidate.authors, []);
     const subjects = parseJson<string[]>(candidate.subjects, []);
-    const match = scoreCandidate(candidate.title, authors, subjects, "", seeds, favoriteAuthors, tropes, series);
+    const match = scoreCandidate(candidate.title, authors, subjects, "", seeds, favoriteAuthors, tropes, series, ratingScale);
     if (!match) continue;
     scored.set(candidate.id, {
       workId: candidate.id,
@@ -119,7 +123,7 @@ async function buildRecommendations(shelf: BookView[], limit: number): Promise<R
       if (titles.has(hit.title.trim().toLowerCase())) continue;
       const ids = await materializeHit(hit);
       if (owned.has(ids.workId) || scored.has(ids.workId)) continue;
-      const match = scoreCandidate(hit.title, hit.authors, hit.subjects, item.reasonFrom, seeds, favoriteAuthors, tropes, series);
+      const match = scoreCandidate(hit.title, hit.authors, hit.subjects, item.reasonFrom, seeds, favoriteAuthors, tropes, series, ratingScale);
       scored.set(ids.workId, {
         workId: ids.workId,
         title: hit.title,
@@ -127,7 +131,7 @@ async function buildRecommendations(shelf: BookView[], limit: number): Promise<R
         coverUrl: hit.coverUrl,
         subjects: hit.subjects,
         score: match?.score ?? 4,
-        reason: match?.reason ?? fallbackReason(item.reasonFrom, seeds, favoriteAuthors, tropes, series),
+        reason: match?.reason ?? fallbackReason(item.reasonFrom, seeds, favoriteAuthors, tropes, series, ratingScale),
       });
     }
   }
@@ -166,6 +170,7 @@ function scoreCandidate(
   favoriteAuthors: string[],
   tropes: string[],
   series: string[],
+  ratingScale: RatingScale,
 ): { score: number; reason: string } | null {
   let score = 0;
   let reason = "";
@@ -179,7 +184,7 @@ function scoreCandidate(
       if (next > score) {
         score = next;
         reason = book.rating
-          ? `Because you rated ${book.title} ${starsLabel(book)} stars`
+          ? `Because you rated ${book.title} ${starsLabel(book, ratingScale)}`
           : `Because ${book.title} is by ${sharedAuthor}, a favorite on your shelf`;
       }
     }
@@ -206,15 +211,15 @@ function scoreCandidate(
 
   if (!reason && hint) {
     score = Math.max(score, 3);
-    reason = fallbackReason(hint, seeds, favoriteAuthors, tropes, series);
+    reason = fallbackReason(hint, seeds, favoriteAuthors, tropes, series, ratingScale);
   }
   if (score <= 0) return null;
   return { score, reason };
 }
 
-function fallbackReason(hint: string, seeds: BookView[], favoriteAuthors: string[], tropes: string[], series: string[]): string {
+function fallbackReason(hint: string, seeds: BookView[], favoriteAuthors: string[], tropes: string[], series: string[], ratingScale: RatingScale): string {
   const seed = seeds.find((book) => book.title === hint || book.authors.includes(hint));
-  if (seed?.rating) return `Because you rated ${seed.title} ${starsLabel(seed)} stars`;
+  if (seed?.rating) return `Because you rated ${seed.title} ${starsLabel(seed, ratingScale)}`;
   if (favoriteAuthors.includes(hint)) return `Because ${hint} is one of your favorite authors`;
   if (tropes.includes(hint)) return `Because you keep coming back to ${hint}`;
   if (series.includes(hint)) return `Because you are reading ${hint}`;

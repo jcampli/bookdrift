@@ -756,6 +756,7 @@ a { color: inherit; }
 .community-photo img { width: 72px; height: 96px; object-fit: cover; border-radius: 6px; display: block; background: #efe4d4; }
 .copy-photo-preview { width: 54px; height: 78px; object-fit: cover; border-radius: 4px; background: #efe4d4; }
 .half-stars { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
+.decimal-rating { display: grid; gap: 6px; margin: 0 0 12px; }
 .book-preview { display: flex; gap: 12px; align-items: center; margin: 8px 0 14px; }
 .book-preview-cover { position: relative; width: 84px; height: 124px; border-radius: 3px; overflow: hidden; box-shadow: 4px 8px 16px rgba(40,28,18,0.22); }
 .book-preview-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }

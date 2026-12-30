@@ -7,6 +7,7 @@ import { coverForIsbn } from "./catalog";
 import { fallbackPalette } from "./palette";
 import { refreshUnlocks } from "./milestones";
 import { assertCanAddBook } from "./billing-state";
+import { validStoredRating } from "./rating-scale";
 
 export type BookView = {
   itemId: string;
@@ -457,9 +458,8 @@ export async function updateLibraryItem(
     throw error;
   }
   if (patch.rating !== undefined && patch.rating !== null) {
-    const half = patch.rating * 2;
-    if (patch.rating < 0.5 || patch.rating > 5 || !Number.isInteger(half)) {
-      const error = new Error("Ratings use half stars from 0.5 to 5.");
+    if (!validStoredRating(patch.rating)) {
+      const error = new Error("Ratings stay on a 5-star scale, in half stars or tenths.");
       (error as Error & { status: number }).status = 400;
       throw error;
     }

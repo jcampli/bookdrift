@@ -24,6 +24,7 @@ type User = {
   notifyWeeklyDigest: boolean;
   yearlyGoal: number;
   readingStreak: number;
+  ratingScale?: "half" | "decimal";
 };
 
 type Stats = {
@@ -168,6 +169,15 @@ export function YouPage() {
         <input type="checkbox" checked={user.notifyWeeklyDigest} onChange={(event) => setUser({ ...user, notifyWeeklyDigest: event.target.checked })} />
         Weekly digest
       </label>
+      <label style={{ display: "flex", gap: 8, marginTop: 8 }}>
+        <input
+          type="checkbox"
+          checked={user.ratingScale === "decimal"}
+          onChange={(event) => setUser({ ...user, ratingScale: event.target.checked ? "decimal" : "half" })}
+        />
+        Precise 1.0–10.0 ratings
+      </label>
+      <p className="muted">Half stars stay the default. The precise scale stores the same rating, shown out of 10.</p>
       <button className="btn" style={{ marginTop: 12 }} onClick={async () => {
         await api("/api/settings", { method: "PATCH", body: JSON.stringify({ ...user, yearlyGoal: goal }) });
         setMessage("Saved.");

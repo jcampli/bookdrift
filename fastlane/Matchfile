@@ -1,0 +1,4 @@
+git_url(ENV["MATCH_GIT_URL"]) if ENV["MATCH_GIT_URL"].to_s.strip != ""
+storage_mode("git")
+type("appstore")
+app_identifier(["app.bookdrift", "app.bookdrift.BookdriftWidget"])

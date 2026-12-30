@@ -1,0 +1,242 @@
+# frozen_string_literal: true
+
+require "base64"
+require "shellwords"
+
+default_platform(:ios)
+
+APP_ID = "app.bookdrift"
+WIDGET_ID = "app.bookdrift.BookdriftWidget"
+PROJECT = "ios/App/App.xcodeproj"
+SCHEME = "App"
+DERIVED_DATA = "ios/DerivedData"
+
+def repo_root
+  File.expand_path("..", __dir__)
+end
+
+def prepare_ios
+  Dir.chdir(repo_root) do
+    sh("bash", "scripts/prepare-ios.sh")
+  end
+end
+
+def load_api_key
+  key_id = ENV["ASC_KEY_ID"].to_s.strip
+  issuer_id = ENV["ASC_ISSUER_ID"].to_s.strip
+  p8_base64 = ENV["ASC_KEY_P8_BASE64"].to_s.strip
+  UI.user_error!("ASC_KEY_ID, ASC_ISSUER_ID, and ASC_KEY_P8_BASE64 must be set") if key_id.empty? || issuer_id.empty? || p8_base64.empty?
+
+  app_store_connect_api_key(
+    key_id: key_id,
+    issuer_id: issuer_id,
+    key_content: Base64.decode64(p8_base64),
+    duration: 1200,
+    in_house: false
+  )
+end
+
+def match_git_auth
+  ENV["MATCH_GIT_BASIC_AUTHORIZATION"].to_s.strip
+end
+
+def sync_signing(readonly:)
+  UI.user_error!("MATCH_GIT_URL is not set") if ENV["MATCH_GIT_URL"].to_s.strip.empty?
+  UI.user_error!("MATCH_PASSWORD is not set") if ENV["MATCH_PASSWORD"].to_s.strip.empty?
+
+  match(
+    type: "appstore",
+    app_identifier: [APP_ID, WIDGET_ID],
+    readonly: readonly,
+    git_url: ENV["MATCH_GIT_URL"],
+    git_basic_authorization: match_git_auth.empty? ? nil : match_git_auth,
+    api_key: lane_context[SharedValues::APP_STORE_CONNECT_API_KEY]
+  )
+end
+
+def apply_manual_signing
+  profile_mapping = lane_context[SharedValues::MATCH_PROVISIONING_PROFILE_MAPPING] || {}
+  app_profile = profile_mapping[APP_ID] || ENV["sigh_#{APP_ID}_appstore_profile-name"]
+  widget_profile = profile_mapping[WIDGET_ID] || ENV["sigh_#{WIDGET_ID}_appstore_profile-name"]
+  team_id = ENV["APPLE_TEAM_ID"].to_s.strip
+  UI.user_error!("APPLE_TEAM_ID is not set") if team_id.empty?
+  UI.user_error!("Missing App Store profile for #{APP_ID}") if app_profile.to_s.empty?
+  UI.user_error!("Missing App Store profile for #{WIDGET_ID}") if widget_profile.to_s.empty?
+
+  update_code_signing_settings(
+    path: PROJECT,
+    use_automatic_signing: false,
+    team_id: team_id,
+    bundle_identifier: APP_ID,
+    code_sign_identity: "Apple Distribution",
+    profile_name: app_profile,
+    targets: ["App"],
+    build_configurations: ["Release"]
+  )
+  update_code_signing_settings(
+    path: PROJECT,
+    use_automatic_signing: false,
+    team_id: team_id,
+    bundle_identifier: WIDGET_ID,
+    code_sign_identity: "Apple Distribution",
+    profile_name: widget_profile,
+    targets: ["BookdriftWidget"],
+    build_configurations: ["Release"]
+  )
+end
+
+def bump_build_number(api_key)
+  latest = 0
+  begin
+    latest = latest_testflight_build_number(
+      api_key: api_key,
+      app_identifier: APP_ID,
+      initial_build_number: 0
+    ).to_i
+  rescue StandardError => e
+    UI.important("Could not read the latest TestFlight build number (#{e.message}). Falling back to the Xcode project value.")
+    latest = get_build_number(xcodeproj: PROJECT).to_i
+  end
+
+  next_build = latest + 1
+  increment_build_number(
+    xcodeproj: PROJECT,
+    build_number: next_build
+  )
+  # Keep the widget extension on the same CFBundleVersion as the host app.
+  require "xcodeproj"
+  project = Xcodeproj::Project.open(File.join(repo_root, PROJECT))
+  project.targets.each do |target|
+    target.build_configurations.each do |config|
+      config.build_settings["CURRENT_PROJECT_VERSION"] = next_build.to_s
+    end
+  end
+  project.save
+  UI.success("Build number set to #{next_build}")
+  next_build
+end
+
+platform :ios do
+  before_all do
+    setup_ci if ENV["CI"]
+  end
+
+  desc "Unsigned simulator compile check. Does not need Apple secrets."
+  lane :build do
+    prepare_ios
+    Dir.chdir(repo_root) do
+      sh(
+        "xcodebuild",
+        "-project", PROJECT,
+        "-scheme", SCHEME,
+        "-configuration", "Release",
+        "-destination", "generic/platform=iOS Simulator",
+        "-derivedDataPath", DERIVED_DATA,
+        "-skipPackagePluginValidation",
+        "CODE_SIGNING_ALLOWED=NO",
+        "CODE_SIGNING_REQUIRED=NO",
+        "CODE_SIGN_IDENTITY=-",
+        "DEVELOPMENT_TEAM=",
+        "build"
+      )
+    end
+  end
+
+  desc "Create App IDs, enable capabilities, and mint App Store certificates with match."
+  lane :bootstrap do
+    api_key = load_api_key
+    produce(
+      api_key: api_key,
+      app_identifier: APP_ID,
+      app_name: "Bookdrift",
+      sku: "bookdrift",
+      language: "en-US",
+      skip_itc: false,
+      skip_devcenter: false,
+      enable_services: {
+        app_group: "on",
+        in_app_purchase: "on"
+      }
+    )
+    produce(
+      api_key: api_key,
+      app_identifier: WIDGET_ID,
+      app_name: "Bookdrift Widget",
+      skip_itc: true,
+      skip_devcenter: false,
+      enable_services: {
+        app_group: "on"
+      }
+    )
+    sync_signing(readonly: false)
+  end
+
+  desc "Sign, archive, and upload a build to TestFlight."
+  lane :beta do
+    api_key = load_api_key
+    prepare_ios
+    sync_signing(readonly: true)
+    apply_manual_signing
+    bump_build_number(api_key)
+    gym(
+      project: PROJECT,
+      scheme: SCHEME,
+      configuration: "Release",
+      clean: true,
+      export_method: "app-store",
+      derived_data_path: DERIVED_DATA,
+      output_directory: "build/ios",
+      output_name: "Bookdrift",
+      xcargs: "-skipPackagePluginValidation",
+      export_options: {
+        signingStyle: "manual",
+        teamID: ENV["APPLE_TEAM_ID"],
+        provisioningProfiles: {
+          APP_ID => ENV["sigh_#{APP_ID}_appstore_profile-name"],
+          WIDGET_ID => ENV["sigh_#{WIDGET_ID}_appstore_profile-name"]
+        }
+      }
+    )
+    upload_to_testflight(
+      api_key: api_key,
+      skip_waiting_for_build_processing: true,
+      distribute_external: false
+    )
+  end
+
+  desc "Sign, archive, and upload a build to App Store Connect without submitting for review."
+  lane :release do
+    api_key = load_api_key
+    prepare_ios
+    sync_signing(readonly: true)
+    apply_manual_signing
+    bump_build_number(api_key)
+    gym(
+      project: PROJECT,
+      scheme: SCHEME,
+      configuration: "Release",
+      clean: true,
+      export_method: "app-store",
+      derived_data_path: DERIVED_DATA,
+      output_directory: "build/ios",
+      output_name: "Bookdrift",
+      xcargs: "-skipPackagePluginValidation",
+      export_options: {
+        signingStyle: "manual",
+        teamID: ENV["APPLE_TEAM_ID"],
+        provisioningProfiles: {
+          APP_ID => ENV["sigh_#{APP_ID}_appstore_profile-name"],
+          WIDGET_ID => ENV["sigh_#{WIDGET_ID}_appstore_profile-name"]
+        }
+      }
+    )
+    upload_to_app_store(
+      api_key: api_key,
+      skip_metadata: true,
+      skip_screenshots: true,
+      submit_for_review: false,
+      precheck_include_in_app_purchases: false,
+      force: true
+    )
+  end
+end

@@ -13,6 +13,7 @@ export type ImportedBook = {
   publisher: string;
   year: number | null;
   dateRead: string | null;
+  progress?: number | null;
 };
 
 export function parseCsv(text: string): string[][] {
@@ -77,7 +78,10 @@ function mapStatus(value: string): ImportedBook["status"] {
   const status = value.trim().toLowerCase();
   if (["read", "finished", "completed"].includes(status)) return "finished";
   if (["currently-reading", "currently reading", "reading"].includes(status)) return "reading";
-  if (["did-not-finish", "dnf", "abandoned"].includes(status)) return "dnf";
+  if (["did-not-finish", "dnf", "abandoned", "did not finish"].includes(status)) return "dnf";
+  if (status === "2" || status === "finished") return "finished";
+  if (status === "1") return "reading";
+  if (status === "0") return "want_to_read";
   return "want_to_read";
 }
 
@@ -88,10 +92,13 @@ function splitAuthors(value: string): string[] {
     .filter(Boolean);
 }
 
-export function detectFormat(headers: string[]): "goodreads" | "storygraph" | "unknown" {
+export function detectFormat(headers: string[]): "goodreads" | "storygraph" | "fable" | "kobo" | "unknown" {
   const joined = headers.map((header) => header.trim().toLowerCase());
   if (joined.includes("exclusive shelf") || joined.includes("book id")) return "goodreads";
-  if (joined.includes("read status") || joined.includes("isbn/uid")) return "storygraph";
+  if (joined.includes("isbn/uid")) return "storygraph";
+  if (joined.includes("detailed ratings") || joined.includes("source lists") || joined.includes("emoji reaction") || (joined.includes("reading status") && joined.includes("page count"))) return "fable";
+  if (joined.includes("attribution") || joined.includes("___percentread") || joined.includes("readstatus") || joined.includes("datelastread")) return "kobo";
+  if (joined.includes("read status")) return "storygraph";
   return "unknown";
 }
 
@@ -104,15 +111,16 @@ export function parseLibraryCsv(text: string): { format: string; books: Imported
   let skipped = 0;
 
   const titleI = headerIndex(headers, ["Title"]);
-  const authorI = headerIndex(headers, ["Author", "Authors"]);
+  const authorI = headerIndex(headers, ["Author", "Authors", "Attribution"]);
   const extraI = headerIndex(headers, ["Additional Authors", "Contributors"]);
   const isbn13I = headerIndex(headers, ["ISBN13", "ISBN/UID", "ISBN"]);
   const isbnI = headerIndex(headers, ["ISBN"]);
-  const ratingI = headerIndex(headers, ["My Rating", "Star Rating"]);
-  const shelfI = headerIndex(headers, ["Exclusive Shelf", "Read Status"]);
+  const ratingI = headerIndex(headers, ["My Rating", "Star Rating", "Rating", "Detailed ratings", "Detailed Ratings"]);
+  const shelfI = headerIndex(headers, ["Exclusive Shelf", "Read Status", "Reading status", "Reading Status", "ReadStatus"]);
   const shelvesI = headerIndex(headers, ["Bookshelves", "Tags"]);
-  const notesI = headerIndex(headers, ["Private Notes", "Review", "My Review"]);
-  const pagesI = headerIndex(headers, ["Number of Pages", "Page Count"]);
+  const notesI = headerIndex(headers, ["Private Notes", "Review", "My Review", "Review summary", "Review Summary"]);
+  const pagesI = headerIndex(headers, ["Number of Pages", "Page Count", "___NumPages"]);
+  const progressI = headerIndex(headers, ["___PercentRead", "Percent Read", "PercentRead"]);
   const publisherI = headerIndex(headers, ["Publisher"]);
   const yearI = headerIndex(headers, ["Original Publication Year", "Year Published"]);
   const dateI = headerIndex(headers, ["Date Read", "Last Date Read"]);
@@ -129,6 +137,7 @@ export function parseLibraryCsv(text: string): { format: string; books: Imported
     const isbnRaw = unwrapIsbn(cell(row, isbn13I) || cell(row, isbnI));
     const ratingRaw = Number(cell(row, ratingI));
     const pagesRaw = Number(cell(row, pagesI));
+    const progressRaw = Number(cell(row, progressI));
     const yearRaw = Number(cell(row, yearI));
     const shelves = cell(row, shelvesI)
       .split(",")
@@ -146,8 +155,9 @@ export function parseLibraryCsv(text: string): { format: string; books: Imported
       publisher: cell(row, publisherI),
       year: Number.isFinite(yearRaw) && yearRaw > 0 ? yearRaw : null,
       dateRead: cell(row, dateI) || null,
+      progress: Number.isFinite(progressRaw) && progressRaw > 0 ? Math.max(0, Math.min(100, Math.round(progressRaw))) : null,
     });
-    if (books.length >= 2000) break;
+    if (books.length >= 20000) break;
   }
 
   return { format, books, skipped };

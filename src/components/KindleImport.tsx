@@ -14,15 +14,19 @@ type Summary = {
   books: { title: string; authors: string[]; status: string; highlights: number; notes: number }[];
 };
 
-const SOURCE_LABEL: Record<string, string> = {
-  "goodreads-help": "Goodreads",
+type ImportTab = "goodreads" | "storygraph" | "fable" | "kobo" | "kindle";
+
+const SOURCE_LABEL: Record<ImportTab, string> = {
+  goodreads: "Goodreads",
   storygraph: "StoryGraph",
+  fable: "Fable",
+  kobo: "Kobo",
   kindle: "Kindle",
 };
 
-export function KindleImport({ onImported, initialTab = "kindle" }: { onImported?: () => Promise<void> | void; initialTab?: "goodreads" | "storygraph" | "kindle" }) {
+export function KindleImport({ onImported, initialTab = "kindle" }: { onImported?: () => Promise<void> | void; initialTab?: ImportTab }) {
   const fileRef = useRef<HTMLInputElement>(null);
-  const [tab, setTab] = useState<"goodreads" | "storygraph" | "kindle">(initialTab);
+  const [tab, setTab] = useState<ImportTab>(initialTab);
   const [message, setMessage] = useState("");
   const [summary, setSummary] = useState<Summary | null>(null);
   const [pending, setPending] = useState<File | null>(null);
@@ -57,26 +61,30 @@ export function KindleImport({ onImported, initialTab = "kindle" }: { onImported
 
   return (
     <div className="kindle-import">
-      <div className="segmented" role="tablist" aria-label="Import source" style={{ width: "100%", marginBottom: 10 }}>
-        <button className={tab === "goodreads" ? "on" : ""} onClick={() => { setTab("goodreads"); setSummary(null); }}>Goodreads</button>
-        <button className={tab === "storygraph" ? "on" : ""} onClick={() => { setTab("storygraph"); setSummary(null); }}>StoryGraph</button>
-        <button className={tab === "kindle" ? "on" : ""} onClick={() => { setTab("kindle"); setSummary(null); }}>Kindle</button>
+      <div className="chip-row" role="tablist" aria-label="Import source" style={{ marginBottom: 10 }}>
+        {(Object.keys(SOURCE_LABEL) as ImportTab[]).map((id) => (
+          <button key={id} className={`chip ${tab === id ? "on" : ""}`} onClick={() => { setTab(id); setSummary(null); }}>{SOURCE_LABEL[id]}</button>
+        ))}
       </div>
       {tab === "kindle" ? (
         <div className="muted" style={{ marginBottom: 10 }}>
           <p>Highlights: connect the Kindle to a computer and upload <strong>My Clippings.txt</strong>, or export a notebook from the Kindle app as HTML or CSV.</p>
           <p>Library: request your Amazon data and upload the Kindle library CSV. Books are tagged Kindle and matched to titles already on your shelves.</p>
         </div>
+      ) : tab === "fable" ? (
+        <p className="muted">Fable has no export button. Upload a ShelfBridge or Fable Xport CSV, including the Goodreads-style file or the detailed Fable CSV.</p>
+      ) : tab === "kobo" ? (
+        <p className="muted">Upload a Kobo CSV with Title, Attribution, ISBN, and ReadStatus, or the KoboReader.sqlite file from the hidden .kobo folder.</p>
       ) : (
-        <p className="muted">Upload a {SOURCE_LABEL[tab === "goodreads" ? "goodreads-help" : "storygraph"]} CSV export.</p>
+        <p className="muted">Upload a {SOURCE_LABEL[tab]} CSV export.</p>
       )}
       <button className="quiet-btn" disabled={busy} onClick={() => fileRef.current?.click()}>
-        {tab === "kindle" ? "Choose Kindle file" : "Choose CSV"}
+        {tab === "kindle" ? "Choose Kindle file" : tab === "kobo" ? "Choose Kobo file" : "Choose CSV"}
       </button>
       <input
         ref={fileRef}
         type="file"
-        accept={tab === "kindle" ? ".txt,.csv,.html,.htm,text/plain,text/csv,text/html" : ".csv,text/csv"}
+        accept={tab === "kindle" ? ".txt,.csv,.html,.htm,text/plain,text/csv,text/html" : tab === "kobo" ? ".csv,.sqlite,text/csv,application/vnd.sqlite3,application/x-sqlite3" : ".csv,text/csv"}
         hidden
         onChange={(event) => {
           const file = event.target.files?.[0];

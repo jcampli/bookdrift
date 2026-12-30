@@ -6,8 +6,8 @@ export default function SupportPage() {
       <p>Need a hand with your shelf? These answers cover the most common questions.</p>
       <h2 className="serif">Account help</h2>
       <p>Sign in with the email or username and password you used at signup. If you only want to look around, use Continue as Guest / Demo.</p>
-      <h2 className="serif">Importing from Goodreads or StoryGraph</h2>
-      <p>Export your library as a CSV from Goodreads or StoryGraph, then use Import on the TBR or library screen. Match columns for title, author, ISBN, and exclusive shelf or read status.</p>
+      <h2 className="serif">Importing a library</h2>
+      <p>Use Import on the TBR or library screen. Goodreads and StoryGraph upload a CSV. Fable uploads a ShelfBridge or Fable Xport CSV. Kobo uploads a CSV or the KoboReader.sqlite file from the e-reader. Kindle uploads My Clippings, a notebook export, or the Amazon library CSV. Imports are not capped by the free plan.</p>
       <h2 className="serif">Free plan</h2>
       <p>The free plan holds as many books as you want. Bookdrift+ adds unlimited rooms, every seasonal decor pack, deeper stats, more For You reasons, and extra Focus themes. Fandom packs stay $2.99 on their own, and Bookdrift+ includes them.</p>
       <h2 className="serif">Restoring purchases</h2>

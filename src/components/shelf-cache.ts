@@ -12,6 +12,9 @@ let shelfCache: ShelfPayload | null = null;
 let authed = false;
 
 const SHELF_CACHE_KEY = "bookdrift-shelf";
+const ONBOARDING_CACHE_KEY = "bookdrift-onboarding";
+export const SHELL_CACHE = "bookdrift-shell-v14";
+export const DATA_CACHE = "bookdrift-data-v2";
 
 export function readShelfCache(): ShelfPayload | null {
   if (shelfCache) return shelfCache;
@@ -42,15 +45,45 @@ export function readAuthCache(): boolean {
   return window.sessionStorage.getItem("bookdrift-authed") === "1";
 }
 
+export function readOnboardingDone(userId: string): boolean {
+  if (typeof window === "undefined" || !userId) return false;
+  try {
+    return window.localStorage.getItem(ONBOARDING_CACHE_KEY) === userId;
+  } catch {
+    return false;
+  }
+}
+
+export function writeOnboardingDone(userId: string): void {
+  if (typeof window === "undefined" || !userId) return;
+  try {
+    window.localStorage.setItem(ONBOARDING_CACHE_KEY, userId);
+  } catch {
+    // Storage can be unavailable in private mode.
+  }
+}
+
+export function clearOnboardingDone(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(ONBOARDING_CACHE_KEY);
+  } catch {
+    // Storage can be unavailable in private mode.
+  }
+}
+
 export async function invalidateShelfDataCache(): Promise<void> {
   if (typeof navigator !== "undefined" && navigator.serviceWorker?.controller) {
     navigator.serviceWorker.controller.postMessage("clear-shelf-data");
   }
   if (typeof caches === "undefined") return;
   try {
+    await caches.delete(DATA_CACHE);
     await caches.delete("bookdrift-data-v1");
-    const shell = await caches.open("bookdrift-shell-v13");
+    const shell = await caches.open(SHELL_CACHE);
     await shell.delete("/");
+    const previous = await caches.open("bookdrift-shell-v13");
+    await previous.delete("/");
   } catch {
     // Cache storage can be unavailable in private mode.
   }
@@ -63,6 +96,7 @@ export function clearShelfCache(): void {
   try {
     window.sessionStorage.removeItem(SHELF_CACHE_KEY);
     window.sessionStorage.removeItem("bookdrift-authed");
+    window.localStorage.removeItem(ONBOARDING_CACHE_KEY);
   } catch {
     // Storage can be unavailable in private mode.
   }

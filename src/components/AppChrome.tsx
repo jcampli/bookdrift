@@ -5,7 +5,22 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { api } from "./api";
 import { FirstRoomOnboarding } from "./FirstRoomOnboarding";
-import { readAuthCache, writeAuthCache } from "./shelf-cache";
+import { invalidateShelfDataCache, readAuthCache, readOnboardingDone, writeAuthCache, writeOnboardingDone } from "./shelf-cache";
+
+type SessionUser = {
+  id: string;
+  username: string;
+  displayName: string;
+  onboardingComplete?: boolean;
+  hasRoom?: boolean;
+};
+
+function roomReady(user: SessionUser): boolean {
+  if (user.hasRoom === true) return true;
+  if (readOnboardingDone(user.id)) return true;
+  if (user.hasRoom === false) return false;
+  return user.onboardingComplete !== false;
+}
 
 const LINKS = [
   { href: "/", label: "Shelf", icon: "shelf" },
@@ -56,44 +71,70 @@ function NavIcon({ name }: { name: (typeof LINKS)[number]["icon"] }) {
   );
 }
 
-export function AppChrome({ children, initialReady = false }: { children: React.ReactNode; initialReady?: boolean }) {
+export function AppChrome({
+  children,
+  initialReady = false,
+  initialOnboarding = false,
+  initialDisplayName = "",
+  initialUserId = "",
+}: {
+  children: React.ReactNode;
+  initialReady?: boolean;
+  initialOnboarding?: boolean;
+  initialDisplayName?: string;
+  initialUserId?: string;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const [ready, setReady] = useState(initialReady);
-  const [onboarding, setOnboarding] = useState<{ displayName: string } | null>(null);
+  const [userId, setUserId] = useState(initialUserId);
+  const [onboarding, setOnboarding] = useState<{ displayName: string } | null>(
+    initialOnboarding ? { displayName: initialDisplayName } : null,
+  );
 
   useLayoutEffect(() => {
     if (readAuthCache()) setReady(true);
-  }, []);
+    if (initialUserId && readOnboardingDone(initialUserId)) setOnboarding(null);
+  }, [initialUserId]);
 
   useEffect(() => {
-    api<{ user: { username: string; displayName: string; onboardingComplete?: boolean } | null }>("/api/auth/me")
+    api<{ user: SessionUser | null }>("/api/auth/me", { cache: "no-store" })
       .then((data) => {
         if (!data.user) {
           writeAuthCache(false);
           router.replace("/login");
         } else {
           writeAuthCache(true);
-          if (data.user.onboardingComplete === false) {
-            setOnboarding({ displayName: data.user.displayName });
-          } else {
+          setUserId(data.user.id);
+          if (roomReady(data.user)) {
+            writeOnboardingDone(data.user.id);
             setOnboarding(null);
+          } else {
+            setOnboarding({ displayName: data.user.displayName });
           }
           setReady(true);
         }
       })
       .catch(() => {
+        if (initialUserId && readOnboardingDone(initialUserId)) {
+          setOnboarding(null);
+          setReady(true);
+          return;
+        }
         writeAuthCache(false);
         router.replace("/login");
       });
-  }, [router]);
+  }, [router, initialUserId]);
 
   if (ready && onboarding) {
     return (
       <FirstRoomOnboarding
         displayName={onboarding.displayName}
         onDone={() => {
-          window.location.assign("/");
+          if (userId) writeOnboardingDone(userId);
+          void invalidateShelfDataCache().finally(() => {
+            window.location.assign("/");
+          });
         }}
       />
     );

@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { RoomScene } from "./RoomScene";
-import { api } from "./api";
+import { api, ApiError } from "./api";
 import { LIGHTING, SHELVES, WINDOWS } from "@/lib/rooms";
 import type { RoomView } from "@/lib/shelves";
 
@@ -68,6 +68,7 @@ export function FirstRoomOnboarding({
   const [wall, setWall] = useState("ink");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const submitting = useRef(false);
 
   const room = useMemo(
     () => previewRoom({ name: roomName, wall, windowView, lighting, shelfStyle, fairyLights }),
@@ -87,6 +88,8 @@ export function FirstRoomOnboarding({
   }
 
   async function enterRoom() {
+    if (submitting.current) return;
+    submitting.current = true;
     setSaving(true);
     setError("");
     try {
@@ -103,7 +106,13 @@ export function FirstRoomOnboarding({
       });
       onDone();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save your first room.");
+      const message = err instanceof Error ? err.message : "Could not save your first room.";
+      if (err instanceof ApiError && (err.status === 409 || message.includes("already set up"))) {
+        onDone();
+        return;
+      }
+      setError(message);
+      submitting.current = false;
       setSaving(false);
     }
   }
@@ -171,7 +180,7 @@ export function FirstRoomOnboarding({
               <button className={`chip ${!fairyLights ? "on" : ""}`} onClick={() => setFairyLights(false)}>Off</button>
             </div>
             <div className="onboard-actions">
-              <button className="btn secondary" onClick={() => setStep(1)}>Back</button>
+              <button className="btn secondary" onClick={() => setStep(1)} disabled={saving}>Back</button>
               <button className="btn" onClick={() => void enterRoom()} disabled={saving}>{saving ? "Saving…" : "Enter My Room"}</button>
             </div>
           </>

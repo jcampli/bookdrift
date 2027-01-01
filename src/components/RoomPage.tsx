@@ -68,7 +68,19 @@ function applyRoomPatch(room: RoomView, patch: Record<string, unknown>): RoomVie
   };
 }
 
-export function RoomPage({ initialShelf = null, initialAuthed = false }: { initialShelf?: (ShelfPayload & { billing: BillingState }) | null; initialAuthed?: boolean }) {
+export function RoomPage({
+  initialShelf = null,
+  initialAuthed = false,
+  initialOnboarding = false,
+  initialDisplayName = "",
+  initialUserId = "",
+}: {
+  initialShelf?: (ShelfPayload & { billing: BillingState }) | null;
+  initialAuthed?: boolean;
+  initialOnboarding?: boolean;
+  initialDisplayName?: string;
+  initialUserId?: string;
+}) {
   const [rooms, setRooms] = useState<RoomView[]>(initialShelf?.rooms ?? []);
   const [books, setBooks] = useState<BookView[]>(initialShelf?.books ?? []);
   const [trinkets, setTrinkets] = useState<TrinketState[]>(initialShelf?.trinkets ?? []);
@@ -131,7 +143,7 @@ export function RoomPage({ initialShelf = null, initialAuthed = false }: { initi
   useEffect(() => {
     if (!rooms.length || typeof caches === "undefined") return;
     const timer = window.setTimeout(() => {
-      void caches.open("bookdrift-shell-v13").then(async (cache) => {
+      void caches.open("bookdrift-shell-v14").then(async (cache) => {
         if (await cache.match("/")) return;
         const response = await fetch("/", { credentials: "same-origin" });
         if (response.ok) await cache.put("/", response);
@@ -505,7 +517,12 @@ export function RoomPage({ initialShelf = null, initialAuthed = false }: { initi
   }, [reload]);
 
   return (
-    <AppChrome initialReady={initialAuthed}>
+    <AppChrome
+      initialReady={initialAuthed}
+      initialOnboarding={initialOnboarding}
+      initialDisplayName={initialDisplayName}
+      initialUserId={initialUserId}
+    >
       {error && <p>{error}</p>}
       <div className={`shelf-page${moveMode ? " editing" : ""}`}>
         <div className="shelf-toolbar">

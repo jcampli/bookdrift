@@ -2,7 +2,6 @@ import { createSession, createUser, sessionCookie, validEmail, validUsername, no
 import { ensureReady } from "@/lib/boot";
 import { queryOne } from "@/lib/db";
 import { assertSameOrigin, errorResponse, json, rateLimitRequest, readJson } from "@/lib/http";
-import { createRoomFromTemplate } from "@/lib/shelves";
 
 export async function POST(request: Request) {
   try {
@@ -23,7 +22,6 @@ export async function POST(request: Request) {
     const taken = await queryOne("SELECT id FROM users WHERE email = ? OR username = ?", [email, username]);
     if (taken) return json({ error: "That email or username is already in use." }, 409);
     const user = await createUser({ email, username, displayName, password });
-    await createRoomFromTemplate(user.id, "My shelf", "sunlit-loft");
     const token = await createSession(user.id);
     return json({ user }, 200, { "Set-Cookie": sessionCookie(token) });
   } catch (error) {

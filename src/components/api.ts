@@ -32,7 +32,7 @@ export async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const data = (await response.json().catch(() => ({}))) as T & { error?: string; code?: string; limit?: number };
   if (!response.ok) throw new ApiError(data.error || "Request failed", response.status, data.code, data.limit);
   const method = (init?.method || "GET").toUpperCase();
-  if (method !== "GET" && /^\/api\/(placements|rooms|library)(\/|$)/.test(url)) {
+  if (method !== "GET" && /^\/api\/(placements|rooms|library|onboarding)(\/|$)/.test(url)) {
     const { invalidateShelfDataCache } = await import("./shelf-cache");
     await invalidateShelfDataCache();
   }

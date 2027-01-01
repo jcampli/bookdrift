@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/components/api";
 import { WelcomeIntro } from "@/components/WelcomeIntro";
-import { invalidateShelfDataCache, writeAuthCache } from "@/components/shelf-cache";
+import { clearOnboardingDone, invalidateShelfDataCache, writeAuthCache } from "@/components/shelf-cache";
 
 export default function LoginPage() {
   const [showIntro, setShowIntro] = useState(true);
@@ -48,6 +48,7 @@ export default function LoginPage() {
     try {
       await api("/api/auth/demo", { method: "POST", body: "{}" });
       await invalidateShelfDataCache();
+      clearOnboardingDone();
       writeAuthCache(true);
       window.location.assign("/");
     } catch (err) {
@@ -71,6 +72,7 @@ export default function LoginPage() {
         });
       }
       await invalidateShelfDataCache();
+      clearOnboardingDone();
       writeAuthCache(true);
       window.location.assign("/");
     } catch (err) {

@@ -1,6 +1,6 @@
-const CACHE = "bookdrift-shell-v13";
+const CACHE = "bookdrift-shell-v14";
 const COVERS = "bookdrift-covers-v1";
-const DATA = "bookdrift-data-v1";
+const DATA = "bookdrift-data-v2";
 const SHELL = ["/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png", "/closeup-worker.js", "/audio/rain.m4a", "/audio/fire.m4a", "/audio/cafe.m4a", "/audio/thunder.m4a"];
 
 function isCoverRequest(url) {
@@ -16,8 +16,11 @@ function isShelfData(url) {
   return url.origin === self.location.origin && (
     url.pathname === "/api/rooms"
     || url.pathname === "/api/library"
-    || url.pathname === "/api/auth/me"
   );
+}
+
+function isAuthState(url) {
+  return url.origin === self.location.origin && url.pathname === "/api/auth/me";
 }
 
 function isStaticAsset(url) {
@@ -62,6 +65,23 @@ function staleWhileRevalidate(request, cacheName) {
   }).catch(() => fetch(request));
 }
 
+function networkFirst(request, cacheName) {
+  const generation = dataGeneration;
+  return caches.open(cacheName).then(async (cache) => {
+    try {
+      const response = await fetch(request);
+      if (response && response.ok && generation === dataGeneration) {
+        cache.put(request, response.clone()).catch(() => undefined);
+      }
+      return response;
+    } catch (error) {
+      const cached = await cache.match(request);
+      if (cached) return cached;
+      throw error;
+    }
+  }).catch(() => fetch(request));
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
 });
@@ -77,6 +97,7 @@ self.addEventListener("message", (event) => {
     dataGeneration += 1;
     event.waitUntil(Promise.all([
       caches.delete(DATA),
+      caches.delete("bookdrift-data-v1"),
       caches.open(CACHE).then((cache) => cache.delete("/")),
     ]));
   }
@@ -88,6 +109,10 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (isCoverRequest(url)) {
     event.respondWith(cacheFirst(request, COVERS));
+    return;
+  }
+  if (isAuthState(url)) {
+    event.respondWith(networkFirst(request, DATA));
     return;
   }
   if (isShelfData(url)) {

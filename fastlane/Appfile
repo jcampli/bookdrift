@@ -1,0 +1,3 @@
+app_identifier "app.bookdrift"
+apple_dev_portal_id ENV["APPLE_ID"] if ENV["APPLE_ID"].to_s.strip != ""
+team_id ENV["APPLE_TEAM_ID"] if ENV["APPLE_TEAM_ID"].to_s.strip != ""

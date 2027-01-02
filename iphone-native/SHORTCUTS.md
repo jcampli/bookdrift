@@ -1,6 +1,6 @@
 # Siri and Shortcuts
 
-The App Intents live in `iphone-native/App/`. The Xcode project is not on `main` yet. It is on open pull request #2, branch `cursor/ios-cloud-build-76b3`. Do not copy these files into that branch's generated `ios/` tree by hand if the cloud build is about to regenerate the project. Add them to the App target after that project exists.
+The App Intents live in `iphone-native/App/`. `scripts/wire-native.mjs` copies `BookdriftIntents.swift` and `ShortcutBridgePlugin.swift` into the App target, and `scripts/configure-ios.rb` adds them to the Xcode project. Cloud builds run both scripts, so the shortcuts compile without a manual Xcode step.
 
 ## Add the intents
 
@@ -14,4 +14,4 @@ The App Intents live in `iphone-native/App/`. The Xcode project is not on `main`
    - "Log pages in Bookdrift"
 6. Start reading session opens the Focus timer for the current book and uses the existing Live Activity. Open scanner opens the TBR scanner. Log pages asks for a book and a page count, then opens the log sheet.
 
-`scripts/wire-native.mjs` on `main` does not copy these two files, so this change does not edit the iOS cloud-build scripts on pull request #2. After that pull request merges, copy both Swift files into the App target, or extend the wire script in a follow-up.
+Keep both files on the App target only. The widget extension does not compile them. The App Group `group.app.bookdrift` is already on the App target.

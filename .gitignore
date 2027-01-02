@@ -12,6 +12,21 @@ tsconfig.tsbuildinfo
 .pglite
 .DS_Store
 npm-debug.log*
-ios
 android
 .capacitor
+
+# Capacitor iOS project is committed for cloud builds.
+# Generated artifacts stay ignored via ios/.gitignore.
+ios/DerivedData
+build
+vendor/bundle
+.bundle
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots
+fastlane/test_output
+fastlane/README.md
+*.ipa
+*.dSYM.zip
+AuthKey_*.p8
+*.p8

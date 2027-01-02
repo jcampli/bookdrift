@@ -10,12 +10,14 @@
     "test:e2e": "node tests/shelf-smooth.spec.mjs",
     "seed": "tsx scripts/seed.ts",
     "cap:sync": "npx cap sync && node scripts/wire-native.mjs",
-    "cap:ios": "npx cap sync ios && npx cap open ios",
+    "cap:ios": "npx cap sync ios && node scripts/wire-native.mjs && npx cap open ios",
+    "ios:prepare": "bash scripts/prepare-ios.sh",
     "cap:android": "npx cap sync android && npx cap open android"
   },
   "dependencies": {
     "@capacitor/core": "^8.7.2",
     "@capacitor/haptics": "^8.0.3",
+    "@capacitor/ios": "^8.7.2",
     "@capacitor/keyboard": "^8.0.6",
     "@capacitor/splash-screen": "^8.0.3",
     "@capacitor/status-bar": "^8.0.5",

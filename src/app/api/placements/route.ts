@@ -1,14 +1,18 @@
 import { requireUser } from "@/lib/auth";
 import { ensureReady } from "@/lib/boot";
 import { assertSameOrigin, errorResponse, json, readJson } from "@/lib/http";
-import { placeBook, setDisplayMode, stackBooks, unplaceBook } from "@/lib/shelves";
+import { placeBook, restorePlacements, setDisplayMode, stackBooks, unplaceBook, type PlacementSnapshot } from "@/lib/shelves";
 
 export async function POST(request: Request) {
   try {
     assertSameOrigin(request);
     await ensureReady();
     const user = await requireUser();
-    const body = await readJson<{ itemId?: string; shelfId?: string; slotIndex?: number; faceOut?: boolean; displayMode?: string; unplace?: boolean; stackIds?: string[]; stacked?: boolean }>(request);
+    const body = await readJson<{ itemId?: string; shelfId?: string; slotIndex?: number; faceOut?: boolean; displayMode?: string; unplace?: boolean; stackIds?: string[]; stacked?: boolean; restore?: PlacementSnapshot[] }>(request);
+    if (Array.isArray(body.restore)) {
+      await restorePlacements(user.id, body.restore);
+      return json({ ok: true });
+    }
     if (!body.itemId) return json({ error: "Choose a book." }, 400);
     if (body.unplace) {
       await unplaceBook(user.id, body.itemId);

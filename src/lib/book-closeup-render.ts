@@ -1,6 +1,9 @@
 import { EDGE_COLORS } from "@/lib/flair";
+import { canvasCoverSrc, closeupCoverUrl, shelfCoverUrl } from "@/lib/cover-url";
+import type { CloseupView } from "@/lib/closeup-view";
 
-export type CloseupView = "edge" | "spine" | "ribbon" | "ereader";
+export type { CloseupView };
+export { closeupViews, defaultCloseupView } from "@/lib/closeup-view";
 
 export type CloseupBook = {
   title: string;
@@ -20,112 +23,340 @@ export type CloseupBook = {
 type Point = [number, number];
 type Quad = [Point, Point, Point, Point];
 
-const PLATES: Record<string, { src: string; pages?: string; quad: Quad; spine?: Quad; paintCover?: boolean }> = {
+const PLATES: Record<string, { src: string; pages?: string; quad: Quad; spine?: Quad; paintCover?: boolean; authoredW: number }> = {
   edge: {
-    src: "/realistic/closeup-edge.webp",
-    pages: "/realistic/closeup-edge-pages.png",
+    src: "/realistic/closeup-edge-phone.webp",
+    pages: "/realistic/closeup-edge-phone-pages.png",
     quad: [[168.6, 147.0], [650.2, 217.2], [649.6, 1043.2], [171.5, 929.8]],
+    authoredW: 864,
   },
   spine: {
-    src: "/realistic/closeup-spine.webp",
-    pages: "/realistic/closeup-spine-pages.png",
+    src: "/realistic/closeup-spine-phone.webp",
+    pages: "/realistic/closeup-spine-phone-pages.png",
     quad: [[222.1, 217.6], [709.4, 165.4], [700.5, 911.9], [225.6, 1010.6]],
     spine: [[159.7, 201.2], [215.0, 193.1], [217.0, 1025.0], [163.7, 979.6]],
+    authoredW: 864,
   },
   ribbon: {
-    src: "/realistic/closeup-ribbon.webp",
-    pages: "/realistic/closeup-ribbon-pages.png",
+    src: "/realistic/closeup-ribbon-phone.webp",
+    pages: "/realistic/closeup-ribbon-phone-pages.png",
     quad: [[167.4, 168.0], [608.3, 263.9], [577.7, 1010.5], [179.6, 859.0]],
+    authoredW: 864,
   },
   foreedge: {
     src: "/realistic/closeup-foreedge.webp",
     pages: "/realistic/closeup-foreedge-pages.png",
     quad: [[176.0, 148.0], [248.0, 156.0], [228.0, 978.0], [166.0, 992.0]],
     paintCover: false,
+    authoredW: 864,
   },
   paperback: {
-    src: "/realistic/closeup-paperback.webp",
-    pages: "/realistic/closeup-paperback-pages.png",
+    src: "/realistic/closeup-paperback-phone.webp",
+    pages: "/realistic/closeup-paperback-phone-pages.png",
     quad: [[172.0, 158.0], [646.0, 217.0], [646.0, 1006.0], [174.0, 898.0]],
+    authoredW: 864,
   },
   "paperback-spine": {
-    src: "/realistic/closeup-paperback-spine.webp",
-    pages: "/realistic/closeup-paperback-spine-pages.png",
+    src: "/realistic/closeup-paperback-spine-phone.webp",
+    pages: "/realistic/closeup-paperback-spine-phone-pages.png",
     quad: [[222.1, 217.6], [709.4, 165.4], [700.5, 911.9], [225.6, 1010.6]],
     spine: [[159.7, 211.4], [215.0, 204.3], [217.0, 1026.0], [163.7, 979.8]],
+    authoredW: 864,
   },
   ereader: {
-    src: "/realistic/ereader-stand.webp",
+    src: "/realistic/ereader-stand-phone.webp",
     quad: [[175, 70], [552, 74], [516, 620], [132, 600]],
+    authoredW: 646,
   },
 };
 
+function scaleQuad(quad: Quad, scale: number): Quad {
+  return quad.map(([x, y]) => [x * scale, y * scale]) as Quad;
+}
+
 const imageCache = new Map<string, Promise<HTMLImageElement | null>>();
+
+type RasterImage = HTMLImageElement & { bitmap?: ImageBitmap };
+
+function rasterSource(image: HTMLImageElement): CanvasImageSource {
+  return (image as RasterImage).bitmap ?? image;
+}
+
+function makeCanvas(): HTMLCanvasElement {
+  if (typeof document !== "undefined") return document.createElement("canvas");
+  return new OffscreenCanvas(1, 1) as unknown as HTMLCanvasElement;
+}
+
+type PlateGeom = {
+  coverWeight: Float32Array;
+  coverMean: number;
+  boardMean: number;
+  pageMean: number;
+  headMinX: number;
+  headMaxX: number;
+  headMinY: number;
+  headMaxY: number;
+  foreMinX: number;
+  foreMaxX: number;
+  foreMinY: number;
+  foreMaxY: number;
+  crop: { minX: number; minY: number; maxX: number; maxY: number } | null;
+};
 
 type DecodedPlate = {
   plate: ImageData;
   pages: ImageData | null;
   lum: Float32Array;
   soft: Float32Array;
+  geom: PlateGeom;
 };
 
-const plateCache = new Map<string, DecodedPlate>();
+const plateCache = new Map<string, Promise<DecodedPlate | null>>();
 
 async function decodedPlate(key: string, src: string, pagesSrc?: string): Promise<DecodedPlate | null> {
   const cached = plateCache.get(key);
   if (cached) return cached;
+  const pending = decodePlate(key, src, pagesSrc);
+  plateCache.set(key, pending);
+  return pending;
+}
+
+async function decodePlate(_key: string, src: string, pagesSrc?: string): Promise<DecodedPlate | null> {
   const [plateImage, pageImage] = await Promise.all([
-    loadImage(src),
-    pagesSrc ? loadImage(pagesSrc) : Promise.resolve(null),
+    loadPlateImage(src),
+    pagesSrc ? loadPlateImage(pagesSrc) : Promise.resolve(null),
   ]);
   if (!plateImage) return null;
-  const plate = imageData(plateImage);
-  const pages = pageImage ? imageData(pageImage) : null;
+  const plate = await imageData(plateImage, 420);
+  const pages = pageImage ? await imageData(pageImage, plate.width) : null;
   const lum = new Float32Array(plate.width * plate.height);
   for (let i = 0, p = 0; i < plate.data.length; i += 4, p += 1) {
     lum[p] = plate.data[i] * 0.3 + plate.data[i + 1] * 0.59 + plate.data[i + 2] * 0.11;
+    if (p > 0 && p % (plate.width * 24) === 0) await yieldToMain();
   }
-  const decoded = { plate, pages, lum, soft: blurLum(lum, plate.width, plate.height) };
-  plateCache.set(key, decoded);
+  const decoded = { plate, pages, lum, soft: await blurLum(lum, plate.width, plate.height), geom: null as unknown as PlateGeom };
+  decoded.geom = computePlateGeom(_key, decoded);
   return decoded;
+}
+
+function computePlateGeom(key: string, decoded: Omit<DecodedPlate, "geom">): PlateGeom {
+  const plateInfo = PLATES[key];
+  const { plate, pages, lum, soft } = decoded;
+  const width = plate.width;
+  const height = plate.height;
+  const plateScale = width / plateInfo.authoredW;
+  const quad = scaleQuad(plateInfo.quad, plateScale);
+  const toUnit = solve(quad, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  const coverWeight = new Float32Array(width * height);
+  let coverLum = 0;
+  let coverCount = 0;
+  let minX = width;
+  let minY = height;
+  let maxX = 0;
+  let maxY = 0;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const p = y * width + x;
+      if (plate.data[p * 4 + 3] < 12) continue;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+      if (plate.data[p * 4 + 3] < 16) continue;
+      const [u, v] = mapPoint(toUnit, x + 0.5, y + 0.5);
+      const inset = Math.min(u, 1 - u, v, 1 - v);
+      const weight = clamp(inset / 0.004 + 0.5, 0, 1);
+      if (weight <= 0) continue;
+      coverWeight[p] = weight;
+      if (weight < 0.5) continue;
+      coverLum += soft[p];
+      coverCount += 1;
+    }
+  }
+  let boardLum = 0;
+  let boardCount = 0;
+  let pageLum = 0;
+  let pageCount = 0;
+  for (let p = 0; p < width * height; p += 1) {
+    if (plate.data[p * 4 + 3] < 16) continue;
+    const page = pages ? pages.data[p * 4] > 36 : false;
+    if (page && (key === "foreedge" || coverWeight[p] < 0.5)) {
+      pageLum += lum[p];
+      pageCount += 1;
+    } else if (coverWeight[p] < 0.5) {
+      boardLum += lum[p];
+      boardCount += 1;
+    }
+  }
+  let clothLum = 0;
+  let clothCount = 0;
+  if (key === "foreedge") {
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const p = y * width + x;
+        if (plate.data[p * 4 + 3] < 16) continue;
+        if (pages && pages.data[p * 4] > 36) continue;
+        const warm = plate.data[p * 4] - plate.data[p * 4 + 2];
+        if (y > height * 0.8 && warm > 24) continue;
+        clothLum += lum[p];
+        clothCount += 1;
+      }
+    }
+  }
+  let headMinX = width;
+  let headMaxX = 0;
+  let headMinY = height;
+  let headMaxY = 0;
+  let foreMinX = width;
+  let foreMaxX = 0;
+  let foreMinY = height;
+  let foreMaxY = 0;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const p = y * width + x;
+      if (plate.data[p * 4 + 3] < 16) continue;
+      const pageMask = pages ? pages.data[p * 4] : 0;
+      const warm = plate.data[p * 4] - plate.data[p * 4 + 2];
+      const photoPage = coverWeight[p] < 0.5 && lum[p] > 222 && warm > 5 && warm < 24;
+      if (pageMask <= 36 && !photoPage) continue;
+      if (key === "foreedge" && coverWeight[p] >= 0.5 && pageMask <= 36) continue;
+      const [, v] = mapPoint(toUnit, x + 0.5, y + 0.5);
+      const headBand = key === "foreedge" ? y < 188 : v < 0.035;
+      if (headBand) {
+        headMinX = Math.min(headMinX, x);
+        headMaxX = Math.max(headMaxX, x);
+        headMinY = Math.min(headMinY, y);
+        headMaxY = Math.max(headMaxY, y);
+      } else {
+        foreMinX = Math.min(foreMinX, x);
+        foreMaxX = Math.max(foreMaxX, x);
+        foreMinY = Math.min(foreMinY, y);
+        foreMaxY = Math.max(foreMaxY, y);
+      }
+    }
+  }
+  const pad = 8;
+  const crop = maxX > minX && maxY > minY
+    ? {
+      minX: Math.max(0, minX - pad),
+      minY: Math.max(0, minY - pad),
+      maxX: Math.min(width - 1, maxX + pad),
+      maxY: Math.min(height - 1, maxY + pad),
+    }
+    : null;
+  return {
+    coverWeight,
+    coverMean: coverCount ? coverLum / coverCount : 180,
+    boardMean: key === "foreedge" ? (clothCount ? clothLum / clothCount : 150) : (boardCount ? boardLum / boardCount : 170),
+    pageMean: pageCount ? pageLum / pageCount : 210,
+    headMinX,
+    headMaxX,
+    headMinY,
+    headMaxY,
+    foreMinX,
+    foreMaxX,
+    foreMinY,
+    foreMaxY,
+    crop,
+  };
+}
+
+export function warmCloseupPlate(key: "edge" | "paperback"): Promise<unknown> {
+  const plate = PLATES[key];
+  return decodedPlate(key, plate.src, plate.pages);
+}
+
+export async function warmCloseupPaint(): Promise<void> {
+  const canvas = new OffscreenCanvas(1, 1);
+  await renderCloseup(canvas, {
+    title: "Warm",
+    authors: ["Bookdrift"],
+    format: "hardcover",
+    isbn13: null,
+    coverUrl: "",
+    customCoverImage: "",
+    customSpineImage: "",
+    customEdgesImage: "",
+    sprayedEdge: "",
+    sprayedEdgeColor: "",
+    palette: ["#6d6258", "#f4efe6"],
+    editionTag: "standard",
+  }, "edge", "shelf");
+}
+
+export function warmCloseupPlates(): Promise<unknown> {
+  return warmCloseupPlate("edge").then(() => warmCloseupPlate("paperback"));
+}
+
+function loadPlateImage(src: string): Promise<HTMLImageElement | null> {
+  if (typeof createImageBitmap !== "function") return loadImage(src);
+  const cached = imageCache.get(src);
+  if (cached) return cached;
+  const pending = fetch(src).then(async (response) => {
+    if (!response.ok) return null;
+    const bitmap = await createImageBitmap(await response.blob(), { resizeWidth: 420, resizeQuality: "medium" });
+    return {
+      bitmap,
+      naturalWidth: bitmap.width,
+      naturalHeight: bitmap.height,
+      width: bitmap.width,
+      height: bitmap.height,
+    } as RasterImage;
+  }).catch(() => loadImage(src));
+  imageCache.set(src, pending);
+  return pending;
 }
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   const cached = imageCache.get(src);
   if (cached) return cached;
-  const pending = new Promise<HTMLImageElement | null>((resolve) => {
-    const image = new Image();
-    image.decoding = "async";
-    image.onload = () => resolve(image);
-    image.onerror = () => resolve(null);
-    image.src = src;
-  });
+  const pending = typeof Image === "undefined"
+    ? fetch(src, { mode: "cors", credentials: "omit" }).then(async (response) => {
+      if (!response.ok && response.type !== "opaque") return null;
+      const bitmap = await createImageBitmap(await response.blob());
+      const image = {
+        bitmap,
+        naturalWidth: bitmap.width,
+        naturalHeight: bitmap.height,
+        width: bitmap.width,
+        height: bitmap.height,
+      } as RasterImage;
+      return image;
+    }).catch(() => null)
+    : new Promise<HTMLImageElement | null>((resolve) => {
+      const image = new Image();
+      image.decoding = "async";
+      if (/^https?:/i.test(src)) image.crossOrigin = "anonymous";
+      image.onload = () => {
+        if (!image.decode) {
+          resolve(image);
+          return;
+        }
+        image.decode().then(() => resolve(image)).catch(() => resolve(image));
+      };
+      image.onerror = () => resolve(null);
+      image.src = src;
+    });
   imageCache.set(src, pending);
   return pending;
 }
 
-function proxied(url: string): string {
-  if (!url || url.startsWith("data:") || url.startsWith("/") || url.startsWith("blob:")) return url;
-  return `/api/cover?url=${encodeURIComponent(url)}`;
-}
-
-function googleCover(isbn: string, zoom: number): string {
-  return `https://books.google.com/books/content?vid=ISBN${isbn}&printsec=frontcover&img=1&zoom=${zoom}&fife=w1600`;
-}
-
-function upgradeCover(url: string): string {
-  if (url.includes("covers.openlibrary.org")) return url.replace(/-[SM]\.jpg/i, "-L.jpg");
-  if (url.includes("books.google.com") && !url.includes("fife=")) return `${url}&fife=w1400`;
-  return url;
+async function loadCoverImage(url: string, size: "shelf" | "close" = "close"): Promise<HTMLImageElement | null> {
+  if (!url) return null;
+  if (url.startsWith("data:") || url.startsWith("/") || url.startsWith("blob:")) return loadImage(url);
+  const sized = size === "shelf" ? shelfCoverUrl(url) : closeupCoverUrl(url);
+  const proxied = await loadImage(`/api/cover.webp?size=${size}&url=${encodeURIComponent(sized)}`);
+  if (proxied) return proxied;
+  return loadImage(canvasCoverSrc(url, size));
 }
 
 function coverStats(image: HTMLImageElement): { chroma: number; lum: number; variance: number } {
-  const canvas = document.createElement("canvas");
+  const canvas = makeCanvas();
   canvas.width = 32;
   canvas.height = 32;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return { chroma: 40, lum: 180, variance: 800 };
-  ctx.drawImage(image, 0, 0, 32, 32);
+  ctx.drawImage(rasterSource(image), 0, 0, 32, 32);
   const data = ctx.getImageData(0, 0, 32, 32).data;
   let chroma = 0;
   let lum = 0;
@@ -154,14 +385,14 @@ function looksLikePlaceholder(image: HTMLImageElement): boolean {
 }
 
 function coverDistance(a: HTMLImageElement, b: HTMLImageElement): number {
-  const canvas = document.createElement("canvas");
+  const canvas = makeCanvas();
   canvas.width = 24;
   canvas.height = 36;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return 999;
-  ctx.drawImage(a, 0, 0, 24, 36);
+  ctx.drawImage(rasterSource(a), 0, 0, 24, 36);
   const left = ctx.getImageData(0, 0, 24, 36).data;
-  ctx.drawImage(b, 0, 0, 24, 36);
+  ctx.drawImage(rasterSource(b), 0, 0, 24, 36);
   const right = ctx.getImageData(0, 0, 24, 36).data;
   let total = 0;
   for (let i = 0; i < left.length; i += 4) {
@@ -188,49 +419,41 @@ async function siblingIsbns(isbn: string): Promise<string[]> {
   }
 }
 
-export async function loadCloseupCover(book: CloseupBook): Promise<HTMLImageElement | null> {
+const handedCovers = new Map<string, HTMLImageElement>();
+
+export function rememberCoverBitmap(book: CloseupBook, bitmap: ImageBitmap): void {
+  const key = book.customCoverImage || book.coverUrl || book.isbn13 || book.title;
+  handedCovers.set(key, {
+    bitmap,
+    naturalWidth: bitmap.width,
+    naturalHeight: bitmap.height,
+    width: bitmap.width,
+    height: bitmap.height,
+  } as RasterImage);
+}
+
+export async function loadCloseupCover(book: CloseupBook, quality: "shelf" | "close" = "close"): Promise<HTMLImageElement | null> {
+  const handed = handedCovers.get(book.customCoverImage || book.coverUrl || book.isbn13 || book.title);
+  if (handed && quality === "shelf") return handed;
   const candidates: { url: string; rejectPlaceholder: boolean }[] = [];
   if (book.customCoverImage) candidates.push({ url: book.customCoverImage, rejectPlaceholder: false });
+  if (book.coverUrl) candidates.push({ url: book.coverUrl, rejectPlaceholder: true });
   if (book.isbn13) {
-    candidates.push({ url: googleCover(book.isbn13, 1), rejectPlaceholder: true });
-    candidates.push({ url: googleCover(book.isbn13, 2), rejectPlaceholder: true });
-    candidates.push({ url: googleCover(book.isbn13, 3), rejectPlaceholder: true });
-    candidates.push({ url: `https://covers.openlibrary.org/b/isbn/${book.isbn13}-L.jpg`, rejectPlaceholder: true });
-    candidates.push({ url: `https://covers.openlibrary.org/b/isbn/${book.isbn13}.jpg`, rejectPlaceholder: true });
-  }
-  if (book.coverUrl) {
-    const upgraded = upgradeCover(book.coverUrl);
-    candidates.push({ url: upgraded, rejectPlaceholder: true });
-    if (upgraded.includes("covers.openlibrary.org")) {
-      candidates.push({ url: upgraded.replace(/-[A-Z]\.jpg$/i, ".jpg"), rejectPlaceholder: false });
-    }
+    const size = quality === "shelf" ? "M" : "L";
+    candidates.push({ url: `https://covers.openlibrary.org/b/isbn/${book.isbn13}-${size}.jpg`, rejectPlaceholder: true });
   }
 
-  let best: HTMLImageElement | null = null;
   let fallback: HTMLImageElement | null = null;
   for (const candidate of candidates) {
-    const image = await loadImage(proxied(candidate.url));
+    const image = await loadCoverImage(candidate.url, candidate.url.startsWith("data:") || candidate.url.startsWith("/") ? "close" : quality);
     if (!image) continue;
     if (candidate.rejectPlaceholder && looksLikePlaceholder(image)) {
       fallback ??= image;
       continue;
     }
-    if (!best || image.naturalWidth * image.naturalHeight > best.naturalWidth * best.naturalHeight) best = image;
+    return image;
   }
-  const chosen = best ?? fallback;
-  if (!chosen || !book.isbn13 || Math.max(chosen.naturalWidth, chosen.naturalHeight) >= 900) return chosen;
-
-  const siblings = await siblingIsbns(book.isbn13);
-  let sharper = chosen;
-  for (const isbn of siblings) {
-    const image = await loadImage(proxied(googleCover(isbn, 1)));
-    if (!image || looksLikePlaceholder(image)) continue;
-    if (Math.max(image.naturalWidth, image.naturalHeight) <= Math.max(sharper.naturalWidth, sharper.naturalHeight)) continue;
-    if (coverDistance(chosen, image) > 42) continue;
-    sharper = image;
-    if (Math.max(sharper.naturalWidth, sharper.naturalHeight) >= 1200) break;
-  }
-  return sharper;
+  return fallback;
 }
 
 function solve(src: Point[], dst: Point[]): number[] {
@@ -261,9 +484,13 @@ function solve(src: Point[], dst: Point[]): number[] {
   return b.map((value, index) => value / (a[index][index] || 1e-8));
 }
 
+const mappedPoint: Point = [0, 0];
+
 function mapPoint(h: number[], x: number, y: number): Point {
   const w = h[6] * x + h[7] * y + 1;
-  return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w];
+  mappedPoint[0] = (h[0] * x + h[1] * y + h[2]) / w;
+  mappedPoint[1] = (h[3] * x + h[4] * y + h[5]) / w;
+  return mappedPoint;
 }
 
 function sampleCover(
@@ -287,27 +514,21 @@ function sampleCover(
   return sample(image.data, image.width, image.height, u * (image.width - 1), v * (image.height - 1));
 }
 
+const sampled: [number, number, number] = [0, 0, 0];
+
 function sample(data: Uint8ClampedArray, width: number, height: number, x: number, y: number): [number, number, number] {
   const x0 = Math.max(0, Math.min(width - 1, Math.floor(x)));
   const y0 = Math.max(0, Math.min(height - 1, Math.floor(y)));
-  const x1 = Math.max(0, Math.min(width - 1, x0 + 1));
-  const y1 = Math.max(0, Math.min(height - 1, y0 + 1));
-  const wx = x - Math.floor(x);
-  const wy = y - Math.floor(y);
   const i00 = (y0 * width + x0) * 4;
-  const i10 = (y0 * width + x1) * 4;
-  const i01 = (y1 * width + x0) * 4;
-  const i11 = (y1 * width + x1) * 4;
-  const out: [number, number, number] = [0, 0, 0];
-  for (let c = 0; c < 3; c += 1) {
-    const top = data[i00 + c] * (1 - wx) + data[i10 + c] * wx;
-    const bot = data[i01 + c] * (1 - wx) + data[i11 + c] * wx;
-    out[c] = top * (1 - wy) + bot * wy;
-  }
-  return out;
+  sampled[0] = data[i00];
+  sampled[1] = data[i00 + 1];
+  sampled[2] = data[i00 + 2];
+  return sampled;
 }
 
 function yieldToMain() {
+  // The close-up renderer runs in a worker. Yielding there only slows the photo.
+  if (typeof document === "undefined") return Promise.resolve();
   return new Promise<void>((resolve) => {
     const channel = new MessageChannel();
     channel.port1.onmessage = () => resolve();
@@ -315,20 +536,25 @@ function yieldToMain() {
   });
 }
 
-function imageData(image: HTMLImageElement | HTMLCanvasElement): ImageData {
-  const canvas = document.createElement("canvas");
-  canvas.width = "naturalWidth" in image ? image.naturalWidth : image.width;
-  canvas.height = "naturalHeight" in image ? image.naturalHeight : image.height;
+async function imageData(image: HTMLImageElement | HTMLCanvasElement, maxWidth?: number): Promise<ImageData> {
+  await yieldToMain();
+  const sourceW = "naturalWidth" in image ? image.naturalWidth : image.width;
+  const sourceH = "naturalHeight" in image ? image.naturalHeight : image.height;
+  const scale = maxWidth && sourceW > maxWidth ? maxWidth / sourceW : 1;
+  const canvas = makeCanvas();
+  canvas.width = Math.max(1, Math.round(sourceW * scale));
+  canvas.height = Math.max(1, Math.round(sourceH * scale));
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) throw new Error("Canvas unavailable");
-  ctx.drawImage(image, 0, 0);
+  ctx.drawImage("naturalWidth" in image ? rasterSource(image) : image, 0, 0, canvas.width, canvas.height);
   return ctx.getImageData(0, 0, canvas.width, canvas.height);
 }
 
-function blurLum(lum: Float32Array, width: number, height: number): Float32Array {
+async function blurLum(lum: Float32Array, width: number, height: number): Promise<Float32Array> {
   const tmp = new Float32Array(lum.length);
   const out = new Float32Array(lum.length);
   for (let y = 0; y < height; y += 1) {
+    if (y > 0 && y % 24 === 0) await yieldToMain();
     for (let x = 0; x < width; x += 1) {
       const left = lum[y * width + Math.max(0, x - 1)];
       const mid = lum[y * width + x];
@@ -337,6 +563,7 @@ function blurLum(lum: Float32Array, width: number, height: number): Float32Array
     }
   }
   for (let y = 0; y < height; y += 1) {
+    if (y > 0 && y % 24 === 0) await yieldToMain();
     for (let x = 0; x < width; x += 1) {
       const up = tmp[Math.max(0, y - 1) * width + x];
       const mid = tmp[y * width + x];
@@ -380,15 +607,15 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: num
 }
 
 async function clothCover(book: CloseupBook): Promise<HTMLCanvasElement> {
-  const canvas = document.createElement("canvas");
-  canvas.width = 900;
-  canvas.height = 1350;
+  const canvas = makeCanvas();
+  canvas.width = 400;
+  canvas.height = 600;
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
   const base = hexToRgb(book.palette[0] || "#2c463c");
   const linen = await loadImage("/realistic/book-linen.webp");
   if (linen) {
-    ctx.drawImage(linen, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(rasterSource(linen), 0, 0, canvas.width, canvas.height);
     const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
     let mean = 0;
     for (let i = 0; i < pixels.data.length; i += 4) mean += (pixels.data[i] + pixels.data[i + 1] + pixels.data[i + 2]) / 3;
@@ -407,20 +634,20 @@ async function clothCover(book: CloseupBook): Promise<HTMLCanvasElement> {
   }
   ctx.strokeStyle = "rgba(232, 206, 140, 0.92)";
   ctx.lineWidth = 4;
-  ctx.strokeRect(78, 96, 744, 1158);
-  ctx.strokeRect(92, 110, 716, 1130);
+  ctx.strokeRect(34, 42, 332, 516);
+  ctx.strokeRect(42, 50, 316, 500);
   ctx.fillStyle = "#f0d78c";
   ctx.textAlign = "center";
-  ctx.font = "600 54px Georgia, serif";
-  wrapText(ctx, book.title, 450, 560, 640, 64);
-  ctx.font = "32px Georgia, serif";
+  ctx.font = "600 28px Georgia, serif";
+  wrapText(ctx, book.title, 200, 250, 280, 34);
+  ctx.font = "18px Georgia, serif";
   ctx.fillStyle = "#e7d3a1";
-  wrapText(ctx, book.authors.join(", ") || "Unknown author", 450, 760, 620, 40);
+  wrapText(ctx, book.authors.join(", ") || "Unknown author", 200, 340, 270, 24);
   return canvas;
 }
 
 function spineArt(book: CloseupBook, tint: [number, number, number]): HTMLCanvasElement {
-  const canvas = document.createElement("canvas");
+  const canvas = makeCanvas();
   canvas.width = 260;
   canvas.height = 1500;
   const ctx = canvas.getContext("2d");
@@ -507,71 +734,54 @@ function plateKey(book: CloseupBook, view: CloseupView): string {
   return paperback ? "paperback" : "edge";
 }
 
-export function defaultCloseupView(book: CloseupBook): CloseupView {
-  if (book.format === "kindle") return "ereader";
-  return "edge";
-}
-
-export function closeupViews(book: CloseupBook): { id: CloseupView; label: string }[] {
-  if (book.format === "kindle") return [{ id: "ereader", label: "E-reader" }];
-  return [
-    { id: "edge", label: "Cover & edges" },
-    { id: "spine", label: "Spine" },
-  ];
-}
-
-export async function renderCloseup(canvas: HTMLCanvasElement, book: CloseupBook, view: CloseupView): Promise<void> {
+export async function renderCloseup(canvas: HTMLCanvasElement | OffscreenCanvas, book: CloseupBook, view: CloseupView, quality: "shelf" | "close" = "close"): Promise<void> {
   const key = plateKey(book, view);
   const plateInfo = PLATES[key];
   const wantsFloral = Boolean(book.sprayedEdge && /floral|botanical|rose/.test(book.sprayedEdge) && !book.customEdgesImage);
   const [decoded, coverImage, spineImage, edgeImage, floralImage] = await Promise.all([
     decodedPlate(key, plateInfo.src, plateInfo.pages),
-    loadCloseupCover(book),
-    book.customSpineImage ? loadImage(proxied(book.customSpineImage)) : Promise.resolve(null),
-    book.customEdgesImage ? loadImage(proxied(book.customEdgesImage)) : Promise.resolve(null),
+    loadCloseupCover(book, quality),
+    book.customSpineImage ? loadCoverImage(book.customSpineImage) : Promise.resolve(null),
+    book.customEdgesImage ? loadCoverImage(book.customEdgesImage) : Promise.resolve(null),
     wantsFloral ? loadImage("/realistic/sprayed-floral.webp") : Promise.resolve(null),
   ]);
   if (!decoded) return;
 
-  const { plate, pages, lum, soft } = decoded;
+  const { plate, pages, lum, soft, geom } = decoded;
   const width = plate.width;
   const height = plate.height;
-  canvas.width = width;
-  canvas.height = height;
+  const crop = geom.crop ?? { minX: 0, minY: 0, maxX: width - 1, maxY: height - 1 };
+  const originX = crop.minX;
+  const originY = crop.minY;
+  const outW = crop.maxX - crop.minX + 1;
+  const outH = crop.maxY - crop.minY + 1;
+  canvas.width = outW;
+  canvas.height = outH;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
   const coverSource = coverImage ?? await clothCover(book);
-  const cover = imageData(coverSource);
-  const spinePhoto = spineImage ? imageData(spineImage) : null;
-  const edgePhoto = edgeImage ? imageData(edgeImage) : null;
-  const floral = floralImage ? imageData(floralImage) : null;
+  const cover = await imageData(coverSource, 420);
+  const spinePhoto = spineImage ? await imageData(spineImage) : null;
+  const edgePhoto = edgeImage ? await imageData(edgeImage) : null;
+  const floral = floralImage ? await imageData(floralImage) : null;
 
-  const out = ctx.createImageData(width, height);
-  const quad = plateInfo.quad;
+  const out = ctx.createImageData(outW, outH);
+  const plateScale = width / plateInfo.authoredW;
+  const quad = scaleQuad(plateInfo.quad, plateScale);
   const toCover = solve(quad, [[0, 0], [cover.width - 1, 0], [cover.width - 1, cover.height - 1], [0, cover.height - 1]]);
   const toUnit = solve(quad, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  const { coverWeight, coverMean, boardMean, pageMean } = geom;
 
-  let coverLum = 0;
-  let coverCount = 0;
   let borderR = 0;
   let borderG = 0;
   let borderB = 0;
   let borderCount = 0;
-  const coverWeight = new Float32Array(width * height);
-
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
+  for (let y = 0; y < height; y += 4) {
+    for (let x = 0; x < width; x += 4) {
       const p = y * width + x;
-      if (plate.data[p * 4 + 3] < 16) continue;
+      if (coverWeight[p] < 0.5) continue;
       const [u, v] = mapPoint(toUnit, x + 0.5, y + 0.5);
-      const inset = Math.min(u, 1 - u, v, 1 - v);
-      const weight = clamp(inset / 0.004 + 0.5, 0, 1);
-      if (weight <= 0) continue;
-      coverWeight[p] = weight;
-      if (weight < 0.5) continue;
-      coverLum += soft[p];
-      coverCount += 1;
       if (u < 0.06 || u > 0.94 || v < 0.05 || v > 0.95) {
         const [sx, sy] = mapPoint(toCover, x + 0.5, y + 0.5);
         const rgb = sample(cover.data, cover.width, cover.height, sx, sy);
@@ -583,49 +793,13 @@ export async function renderCloseup(canvas: HTMLCanvasElement, book: CloseupBook
     }
   }
 
-  const coverMean = coverCount ? coverLum / coverCount : 180;
   const tint: [number, number, number] = borderCount
     ? [borderR / borderCount, borderG / borderCount, borderB / borderCount]
     : hexToRgb(book.palette[0] || "#6d6258");
 
-  let boardLum = 0;
-  let boardCount = 0;
-  let pageLum = 0;
-  let pageCount = 0;
-  for (let p = 0; p < width * height; p += 1) {
-    if (plate.data[p * 4 + 3] < 16) continue;
-    const page = pages ? pages.data[p * 4] > 36 : false;
-    if (page && (key === "foreedge" || coverWeight[p] < 0.5)) {
-      pageLum += lum[p];
-      pageCount += 1;
-    } else if (coverWeight[p] < 0.5) {
-      boardLum += lum[p];
-      boardCount += 1;
-    }
-  }
-  let clothLum = 0;
-  let clothCount = 0;
-  if (key === "foreedge") {
-    for (let y = 0; y < height; y += 1) {
-      for (let x = 0; x < width; x += 1) {
-        const p = y * width + x;
-        if (plate.data[p * 4 + 3] < 16) continue;
-        if (pages && pages.data[p * 4] > 36) continue;
-        const warm = plate.data[p * 4] - plate.data[p * 4 + 2];
-        if (y > height * 0.8 && warm > 24) continue;
-        clothLum += lum[p];
-        clothCount += 1;
-      }
-    }
-  }
-  const boardMean = key === "foreedge"
-    ? (clothCount ? clothLum / clothCount : 150)
-    : (boardCount ? boardLum / boardCount : 170);
-  const pageMean = pageCount ? pageLum / pageCount : 210;
-
-  const spineQuad = plateInfo.spine;
+  const spineQuad = plateInfo.spine ? scaleQuad(plateInfo.spine, plateScale) : undefined;
   const generatedSpine = spineQuad ? spineArt(book, tint) : null;
-  const spineSource = spinePhoto ?? (generatedSpine ? imageData(generatedSpine) : null);
+  const spineSource = spinePhoto ?? (generatedSpine ? await imageData(generatedSpine) : null);
   const toSpine = spineQuad && spineSource
     ? solve(spineQuad, [[0, 0], [spineSource.width - 1, 0], [spineSource.width - 1, spineSource.height - 1], [0, spineSource.height - 1]])
     : null;
@@ -634,46 +808,15 @@ export async function renderCloseup(canvas: HTMLCanvasElement, book: CloseupBook
   const paintCover = plateInfo.paintCover !== false;
   const lift = luminance(tint) < 52 ? 0.22 : 0.08;
 
-  let headMinX = width;
-  let headMaxX = 0;
-  let headMinY = height;
-  let headMaxY = 0;
-  let foreMinX = width;
-  let foreMaxX = 0;
-  let foreMinY = height;
-  let foreMaxY = 0;
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      const p = y * width + x;
-      if (plate.data[p * 4 + 3] < 16) continue;
-      const pageMask = pages ? pages.data[p * 4] : 0;
-      const warm = plate.data[p * 4] - plate.data[p * 4 + 2];
-      const photoPage = coverWeight[p] < 0.5 && lum[p] > 222 && warm > 5 && warm < 24;
-      if (pageMask <= 36 && !photoPage) continue;
-      if (key === "foreedge" && coverWeight[p] >= 0.5 && pageMask <= 36) continue;
-      const [, v] = mapPoint(toUnit, x + 0.5, y + 0.5);
-      const headBand = key === "foreedge" ? y < 188 : v < 0.035;
-      if (headBand) {
-        headMinX = Math.min(headMinX, x);
-        headMaxX = Math.max(headMaxX, x);
-        headMinY = Math.min(headMinY, y);
-        headMaxY = Math.max(headMaxY, y);
-      } else {
-        foreMinX = Math.min(foreMinX, x);
-        foreMaxX = Math.max(foreMaxX, x);
-        foreMinY = Math.min(foreMinY, y);
-        foreMaxY = Math.max(foreMaxY, y);
-      }
-    }
-  }
+  const { headMinX, headMaxX, headMinY, headMaxY, foreMinX, foreMaxX, foreMinY, foreMaxY } = geom;
 
-  for (let y = 0; y < height; y += 1) {
-    if (y > 0 && y % 40 === 0) await yieldToMain();
-    for (let x = 0; x < width; x += 1) {
+  for (let y = originY; y < originY + outH; y += 1) {
+    for (let x = originX; x < originX + outW; x += 1) {
       const p = y * width + x;
       const i = p * 4;
+      const o = ((y - originY) * outW + (x - originX)) * 4;
       const alpha = plate.data[i + 3];
-      out.data[i + 3] = alpha;
+      out.data[o + 3] = alpha;
       if (alpha < 8) continue;
 
       const grain = lum[p] - soft[p];
@@ -832,45 +975,11 @@ export async function renderCloseup(canvas: HTMLCanvasElement, book: CloseupBook
         b = b * (1 - weight) + ab * weight;
       }
 
-      out.data[i] = clamp(r, 0, 255);
-      out.data[i + 1] = clamp(g, 0, 255);
-      out.data[i + 2] = clamp(b, 0, 255);
+      out.data[o] = clamp(r, 0, 255);
+      out.data[o + 1] = clamp(g, 0, 255);
+      out.data[o + 2] = clamp(b, 0, 255);
     }
   }
 
   ctx.putImageData(out, 0, 0);
-  await yieldToMain();
-  cropToBook(canvas);
-}
-
-function cropToBook(canvas: HTMLCanvasElement) {
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return;
-  const { width, height } = canvas;
-  const pixels = ctx.getImageData(0, 0, width, height).data;
-  let minX = width;
-  let minY = height;
-  let maxX = 0;
-  let maxY = 0;
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      if (pixels[(y * width + x) * 4 + 3] < 12) continue;
-      if (x < minX) minX = x;
-      if (y < minY) minY = y;
-      if (x > maxX) maxX = x;
-      if (y > maxY) maxY = y;
-    }
-  }
-  if (maxX <= minX || maxY <= minY) return;
-  const pad = 8;
-  minX = Math.max(0, minX - pad);
-  minY = Math.max(0, minY - pad);
-  maxX = Math.min(width - 1, maxX + pad);
-  maxY = Math.min(height - 1, maxY + pad);
-  const cropW = maxX - minX + 1;
-  const cropH = maxY - minY + 1;
-  const cropped = ctx.getImageData(minX, minY, cropW, cropH);
-  canvas.width = cropW;
-  canvas.height = cropH;
-  ctx.putImageData(cropped, 0, 0);
 }

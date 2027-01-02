@@ -227,6 +227,8 @@ export function YouPage() {
         const { logOutRevenueCat } = await import("@/lib/billing/revenuecat");
         await logOutRevenueCat().catch(() => undefined);
         await api("/api/auth/logout", { method: "POST", body: "{}" });
+        const { clearShelfCache } = await import("./shelf-cache");
+        clearShelfCache();
         router.replace("/login");
       }}>Sign out</button>
       {deleteOpen && (

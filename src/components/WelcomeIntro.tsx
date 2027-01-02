@@ -14,6 +14,7 @@ export function WelcomeIntro({
   guestBusy?: boolean;
 }) {
   const [settled, setSettled] = useState(false);
+  const [heroReady, setHeroReady] = useState(false);
 
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -23,6 +24,11 @@ export function WelcomeIntro({
     }
     const timer = window.setTimeout(() => setSettled(true), 1400);
     return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setHeroReady(true));
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   return (
@@ -35,7 +41,7 @@ export function WelcomeIntro({
       }}
     >
       <div className="welcome-sky" aria-hidden="true">
-        <img src="/realistic/intro-library-hero.webp" alt="" />
+        {heroReady && <img src="/realistic/intro-library-hero.webp" alt="" decoding="async" />}
       </div>
       <div className="welcome-vignette" aria-hidden="true" />
       <div className="welcome-copy">

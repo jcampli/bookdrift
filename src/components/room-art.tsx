@@ -117,8 +117,8 @@ function MaterialDefs({ uid }: { uid: string }) {
   );
 }
 
-export function RoomDefs({ uid, shelf, shelfStyle = "oak" }: { uid: string; shelf: { color: string; edge: string; grain: string; recess: string }; shelfStyle?: string }) {
-  const wood = woodTexture(shelfStyle);
+export function RoomDefs({ uid, shelf, shelfStyle = "oak", photos = true }: { uid: string; shelf: { color: string; edge: string; grain: string; recess: string }; shelfStyle?: string; photos?: boolean }) {
+  const wood = photos ? woodTexture(shelfStyle) : "";
   return (
     <defs>
       <filter id={`${uid}-wood`} x="-10%" y="-10%" width="120%" height="120%">
@@ -180,10 +180,10 @@ export function RoomDefs({ uid, shelf, shelfStyle = "oak" }: { uid: string; shel
         <stop offset="1" stopColor="#fff6d2" stopOpacity="0.0" />
       </linearGradient>
       <pattern id={`${uid}-plaster`} width="160" height="160" patternUnits="userSpaceOnUse">
-        <image href={WALL_PLASTER} width="160" height="160" preserveAspectRatio="xMidYMid slice" />
+        {photos ? <image href={WALL_PLASTER} width="160" height="160" preserveAspectRatio="xMidYMid slice" /> : <rect width="160" height="160" fill="#efe6d6" />}
       </pattern>
       <pattern id={`${uid}-floor`} width="220" height="220" patternUnits="userSpaceOnUse">
-        <image href={FLOOR_HARDWOOD} width="220" height="220" preserveAspectRatio="xMidYMid slice" />
+        {photos ? <image href={FLOOR_HARDWOOD} width="220" height="220" preserveAspectRatio="xMidYMid slice" /> : <rect width="220" height="220" fill="#c4a882" />}
       </pattern>
       <pattern id={`${uid}-weave`} width="4" height="4" patternUnits="userSpaceOnUse">
         <path d="M0 1 H4 M0 3 H4" stroke="rgba(255,255,255,0.10)" strokeWidth="0.6" />

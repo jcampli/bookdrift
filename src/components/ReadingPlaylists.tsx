@@ -35,7 +35,7 @@ export function ReadingPlaylists({
     const query = bookItemId ? `?bookItemId=${encodeURIComponent(bookItemId)}` : "";
     const data = await api<{ playlists: ReadingPlaylist[] }>(`/api/playlists${query}`);
     setPlaylists(data.playlists);
-    setSelectedId((current) => preferId ?? current ?? data.playlists[0]?.id ?? null);
+    setSelectedId((current) => preferId ?? current);
   }
 
   useEffect(() => {
@@ -43,7 +43,7 @@ export function ReadingPlaylists({
   }, [bookItemId]);
 
   const selected = useMemo(
-    () => playlists.find((playlist) => playlist.id === selectedId) ?? playlists[0] ?? null,
+    () => playlists.find((playlist) => playlist.id === selectedId) ?? null,
     [playlists, selectedId],
   );
 

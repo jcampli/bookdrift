@@ -8,6 +8,7 @@ import { templateById } from "@/lib/rooms";
 import { createRoomFromTemplate, listRooms } from "@/lib/shelves";
 
 export async function GET() {
+  const started = Date.now();
   try {
     await ensureReady();
     const user = await requireUser();
@@ -17,7 +18,7 @@ export async function GET() {
       listUnlocks(user.id),
       billingState(user.id),
     ]);
-    return json({ rooms, books, trinkets, billing });
+    return json({ rooms, books, trinkets, billing }, 200, { "Server-Timing": `rooms;dur=${Date.now() - started}` });
   } catch (error) {
     return errorResponse(error);
   }

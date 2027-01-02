@@ -138,6 +138,7 @@ const LIBRARY_COLUMNS: { name: string; sqlite: string; postgres: string }[] = [
   { name: "custom_edges_image", sqlite: "TEXT NOT NULL DEFAULT ''", postgres: "TEXT NOT NULL DEFAULT ''" },
   { name: "custom_cover_image", sqlite: "TEXT NOT NULL DEFAULT ''", postgres: "TEXT NOT NULL DEFAULT ''" },
   { name: "asin", sqlite: "TEXT NOT NULL DEFAULT ''", postgres: "TEXT NOT NULL DEFAULT ''" },
+  { name: "current_chapter", sqlite: "INTEGER", postgres: "INTEGER" },
 ];
 
 const USER_COLUMNS: { name: string; sqlite: string; postgres: string }[] = [
@@ -284,6 +285,34 @@ CREATE TABLE IF NOT EXISTS community_book_photos (
 );
 CREATE INDEX IF NOT EXISTS idx_community_book_photos_key ON community_book_photos (book_key, kind);
 CREATE INDEX IF NOT EXISTS idx_community_book_photos_uploader ON community_book_photos (uploader_user_id);
+CREATE TABLE IF NOT EXISTS buddy_read_invites (
+  id TEXT PRIMARY KEY,
+  buddy_read_id TEXT NOT NULL,
+  inviter_id TEXT NOT NULL,
+  invitee_id TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at TEXT NOT NULL,
+  UNIQUE (buddy_read_id, invitee_id)
+);
+CREATE TABLE IF NOT EXISTS buddy_read_reactions (
+  note_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  emoji TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (note_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS app_notifications (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  href TEXT NOT NULL DEFAULT '',
+  read_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_app_notifications_user ON app_notifications (user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_buddy_read_invites_invitee ON buddy_read_invites (invitee_id, status);
 `;
 
 function ensureSqliteLibraryColumns(db: Database.Database): void {
@@ -315,6 +344,11 @@ function ensureSqliteLibraryColumns(db: Database.Database): void {
   if (sessionColumns.size && !sessionColumns.has("pages_read")) {
     db.exec("ALTER TABLE reading_sessions ADD COLUMN pages_read INTEGER NOT NULL DEFAULT 0");
   }
+  const noteColumns = new Set(
+    (db.prepare("PRAGMA table_info(buddy_read_notes)").all() as { name: string }[]).map((column) => column.name),
+  );
+  if (noteColumns.size && !noteColumns.has("chapter")) db.exec("ALTER TABLE buddy_read_notes ADD COLUMN chapter INTEGER");
+  if (noteColumns.size && !noteColumns.has("parent_id")) db.exec("ALTER TABLE buddy_read_notes ADD COLUMN parent_id TEXT");
 }
 
 function addSqliteColumns(db: Database.Database, table: string, columns: { name: string; sqlite: string }[]): void {
@@ -354,6 +388,8 @@ async function ensurePostgresLibraryColumns(): Promise<void> {
   await pool.query(EXTRA_TABLES);
   await pool.query(`UPDATE library_items SET stars = rating WHERE stars IS NULL AND rating IS NOT NULL`);
   await pool.query("ALTER TABLE reading_sessions ADD COLUMN IF NOT EXISTS pages_read INTEGER NOT NULL DEFAULT 0");
+  await pool.query("ALTER TABLE buddy_read_notes ADD COLUMN IF NOT EXISTS chapter INTEGER");
+  await pool.query("ALTER TABLE buddy_read_notes ADD COLUMN IF NOT EXISTS parent_id TEXT");
 }
 
 export async function ready(): Promise<void> {

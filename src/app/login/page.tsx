@@ -1,14 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/components/api";
 import { WelcomeIntro } from "@/components/WelcomeIntro";
-import { writeAuthCache } from "@/components/shelf-cache";
+import { clearOnboardingDone, invalidateShelfDataCache, writeAuthCache } from "@/components/shelf-cache";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [showIntro, setShowIntro] = useState(true);
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [login, setLogin] = useState("");
@@ -31,11 +29,11 @@ export default function LoginPage() {
       .then((data) => {
         if (data.user) {
           writeAuthCache(true);
-          router.replace("/");
+          window.location.assign("/");
         }
       })
       .catch(() => undefined);
-  }, [router]);
+  }, []);
 
   function openAccount(next: "login" | "signup") {
     setMode(next);
@@ -49,8 +47,10 @@ export default function LoginPage() {
     setError("");
     try {
       await api("/api/auth/demo", { method: "POST", body: "{}" });
+      await invalidateShelfDataCache();
+      clearOnboardingDone();
       writeAuthCache(true);
-      router.replace("/");
+      window.location.assign("/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not open the guest shelf");
       setGuestBusy(false);
@@ -71,8 +71,10 @@ export default function LoginPage() {
           body: JSON.stringify({ email, username, password, displayName, acceptedTerms }),
         });
       }
+      await invalidateShelfDataCache();
+      clearOnboardingDone();
       writeAuthCache(true);
-      router.replace("/");
+      window.location.assign("/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not sign in");
     }

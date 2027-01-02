@@ -6,6 +6,7 @@ import { AppChrome } from "./AppChrome";
 import { RoomScene } from "./RoomScene";
 import { api } from "./api";
 import type { BookView } from "@/lib/library";
+import { shelfCoverSrc } from "@/lib/cover-url";
 import type { RoomView } from "@/lib/shelves";
 import { BuddyReads } from "./BuddyReads";
 import { SafetyMenu } from "./SafetyMenu";
@@ -105,7 +106,7 @@ export function DiscoverPage() {
         <div style={{ display: "grid", gap: 8 }}>
           {data?.recommendations.map((item) => (
             <div key={item.workId} className="card" style={{ display: "flex", gap: 10, padding: 10 }}>
-              {item.coverUrl && <img src={item.coverUrl} alt="" width={42} height={64} style={{ objectFit: "cover" }} />}
+              {item.coverUrl && <img src={shelfCoverSrc(item.coverUrl)} alt="" width={42} height={64} loading="lazy" decoding="async" style={{ objectFit: "cover" }} />}
               <div style={{ flex: 1 }}>
                 <strong className="serif">{item.title}</strong>
                 <div className="muted">{item.reasonLocked ? "Bookdrift+ shows why this was picked." : item.reason}</div>
@@ -126,7 +127,7 @@ export function DiscoverPage() {
             <div style={{ display: "flex", gap: 10, overflowX: "auto", padding: "8px 0" }}>
               {list.books.map((book) => (
                 <button key={book.workId} onClick={() => add(book.workId, book.title)} style={{ width: 92, border: 0, background: "transparent", textAlign: "left" }}>
-                  {book.coverUrl && <img src={book.coverUrl} alt="" width={92} height={138} style={{ objectFit: "cover", borderRadius: 4 }} />}
+                  {book.coverUrl && <img src={shelfCoverSrc(book.coverUrl)} alt="" width={92} height={138} loading="lazy" decoding="async" style={{ objectFit: "cover", borderRadius: 4 }} />}
                   <div className="serif" style={{ fontSize: 13 }}>{book.title}</div>
                 </button>
               ))}

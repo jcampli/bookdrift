@@ -2,10 +2,25 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { api } from "./api";
 import { FirstRoomOnboarding } from "./FirstRoomOnboarding";
-import { writeAuthCache } from "./shelf-cache";
+import { invalidateShelfDataCache, readAuthCache, readOnboardingDone, writeAuthCache, writeOnboardingDone } from "./shelf-cache";
+
+type SessionUser = {
+  id: string;
+  username: string;
+  displayName: string;
+  onboardingComplete?: boolean;
+  hasRoom?: boolean;
+};
+
+function roomReady(user: SessionUser): boolean {
+  if (user.hasRoom === true) return true;
+  if (readOnboardingDone(user.id)) return true;
+  if (user.hasRoom === false) return false;
+  return user.onboardingComplete !== false;
+}
 
 const LINKS = [
   { href: "/", label: "Shelf", icon: "shelf" },
@@ -56,40 +71,106 @@ function NavIcon({ name }: { name: (typeof LINKS)[number]["icon"] }) {
   );
 }
 
-export function AppChrome({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
-  const router = useRouter();
-  const [ready, setReady] = useState(false);
-  const [onboarding, setOnboarding] = useState<{ displayName: string } | null>(null);
+function NoticeBell() {
+  const [open, setOpen] = useState(false);
+  const [unread, setUnread] = useState(0);
+  const [items, setItems] = useState<{ id: string; title: string; body: string; href: string; read: boolean }[]>([]);
 
   useEffect(() => {
-    api<{ user: { username: string; displayName: string; onboardingComplete?: boolean } | null }>("/api/auth/me")
+    api<{ notifications: { id: string; title: string; body: string; href: string; read: boolean }[]; unread: number }>("/api/notifications")
+      .then((data) => {
+        setItems(data.notifications);
+        setUnread(data.unread);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  return (
+    <div className="notice-bell">
+      <button className="quiet-btn" aria-label="Notifications" onClick={() => {
+        setOpen((value) => !value);
+        if (unread) {
+          void api("/api/notifications", { method: "POST", body: "{}" }).then(() => setUnread(0)).catch(() => undefined);
+        }
+      }}>Notes{unread ? <span className="notice-count">{unread}</span> : null}</button>
+      {open && (
+        <div className="card notice-panel">
+          {items.length === 0 && <p className="muted">No notes yet.</p>}
+          {items.map((item) => (
+            <Link key={item.id} href={item.href || "/discover"} className="more-row" onClick={() => setOpen(false)}>
+              <span><strong>{item.title}</strong><br /><span className="muted">{item.body}</span></span>
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function AppChrome({
+  children,
+  initialReady = false,
+  initialOnboarding = false,
+  initialDisplayName = "",
+  initialUserId = "",
+}: {
+  children: React.ReactNode;
+  initialReady?: boolean;
+  initialOnboarding?: boolean;
+  initialDisplayName?: string;
+  initialUserId?: string;
+}) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [ready, setReady] = useState(initialReady);
+  const [userId, setUserId] = useState(initialUserId);
+  const [onboarding, setOnboarding] = useState<{ displayName: string } | null>(
+    initialOnboarding ? { displayName: initialDisplayName } : null,
+  );
+
+  useLayoutEffect(() => {
+    if (readAuthCache()) setReady(true);
+    if (initialUserId && readOnboardingDone(initialUserId)) setOnboarding(null);
+  }, [initialUserId]);
+
+  useEffect(() => {
+    api<{ user: SessionUser | null }>("/api/auth/me", { cache: "no-store" })
       .then((data) => {
         if (!data.user) {
           writeAuthCache(false);
           router.replace("/login");
         } else {
           writeAuthCache(true);
-          if (data.user.onboardingComplete === false) {
-            setOnboarding({ displayName: data.user.displayName });
-          } else {
+          setUserId(data.user.id);
+          if (roomReady(data.user)) {
+            writeOnboardingDone(data.user.id);
             setOnboarding(null);
+          } else {
+            setOnboarding({ displayName: data.user.displayName });
           }
           setReady(true);
         }
       })
       .catch(() => {
+        if (initialUserId && readOnboardingDone(initialUserId)) {
+          setOnboarding(null);
+          setReady(true);
+          return;
+        }
         writeAuthCache(false);
         router.replace("/login");
       });
-  }, [router]);
+  }, [router, initialUserId]);
 
   if (ready && onboarding) {
     return (
       <FirstRoomOnboarding
         displayName={onboarding.displayName}
         onDone={() => {
-          window.location.assign("/");
+          if (userId) writeOnboardingDone(userId);
+          void invalidateShelfDataCache().finally(() => {
+            window.location.assign("/");
+          });
         }}
       />
     );
@@ -122,6 +203,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
       <div className="app-body">
         <header className="topbar">
           <div className="brand">Bookdrift</div>
+          <NoticeBell />
           <Link href="/you" className="topbar-account">Account</Link>
         </header>
         <main className="main">{children}</main>

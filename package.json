@@ -4,9 +4,10 @@
   "private": true,
   "scripts": {
     "dev": "next dev --port 3000",
-    "build": "next build && node scripts/migrate.mjs && node scripts/prepare-standalone.mjs",
+    "build": "next build && node scripts/build-closeup-worker.mjs && node scripts/migrate.mjs && node scripts/prepare-standalone.mjs",
     "start": "node .next/standalone/server.js",
     "typecheck": "tsc --noEmit",
+    "test:e2e": "node tests/shelf-smooth.spec.mjs",
     "seed": "tsx scripts/seed.ts",
     "cap:sync": "npx cap sync && node scripts/wire-native.mjs",
     "cap:ios": "npx cap sync ios && node scripts/wire-native.mjs && npx cap open ios",

@@ -5,6 +5,7 @@ import type { BookView } from "@/lib/library";
 import { TROPES } from "@/lib/flair";
 import { api } from "./api";
 import { haptic } from "@/lib/native";
+import { shelfCoverSrc } from "@/lib/cover-url";
 
 const SLIP_COLORS = ["#f3d2b8", "#d7e3d4", "#f0e2b8", "#e7cfc4", "#d5dde8", "#ead7c8"];
 
@@ -85,7 +86,7 @@ export function TbrJar({
         <button className="btn" onClick={draw} disabled={!eligible.length || drawing}>{drawing ? "Drawing…" : "Draw a Slip"}</button>
         {drawn && (
           <div className="card jar-reveal">
-            {drawn.coverUrl && <img src={drawn.coverUrl} alt="" width={64} height={96} />}
+            {drawn.coverUrl && <img src={shelfCoverSrc(drawn.coverUrl)} alt="" width={64} height={96} decoding="async" />}
             <div>
               <strong className="serif">{drawn.title}</strong>
               <div className="muted">{drawn.authors.join(", ")}</div>

@@ -1,10 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import dynamic from "next/dynamic";
 import { AppChrome } from "./AppChrome";
-import { BookDetailSheet } from "./BookDetailSheet";
 import { RoomScene } from "./RoomScene";
-import { ShareStudio } from "./ShareStudio";
+import { shelfCoverSrc } from "@/lib/cover-url";
+import { pauseCoverPrefetch, prefetchCoverBlobs, prefetchCoverCors, resumeCoverPrefetch } from "@/lib/cover-prefetch";
+import { InstantBookCloseup } from "./InstantBookCloseup";
+
+const BookDetailSheet = dynamic(() => import("./BookDetailSheet").then((mod) => mod.BookDetailSheet));
+const ShareStudio = dynamic(() => import("./ShareStudio").then((mod) => mod.ShareStudio));
+const AddBookSheet = dynamic(() => import("./AddBookSheet").then((mod) => mod.AddBookSheet));
+const DecorShop = dynamic(() => import("./DecorShop").then((mod) => mod.DecorShop));
+const PlusModal = dynamic(() => import("./PlusModal").then((mod) => mod.PlusModal));
+const SeriesPanel = dynamic(() => import("./SeriesPanel").then((mod) => mod.SeriesPanel));
+const ReadingBingo = dynamic(() => import("./ReadingBingo").then((mod) => mod.ReadingBingo));
 import { TROPES } from "@/lib/flair";
 import { LIGHTING } from "@/lib/rooms";
 import { lightingMode } from "@/lib/room-types";
@@ -17,18 +27,23 @@ import { ARTS, LAMPS, PLANTS, RUGS, SHELF_PLANTS, SHELVES, TEMPLATES, TRINKETS, 
 import { packIdForItem } from "@/lib/decor-packs";
 import { DISPLAY_MODES } from "@/lib/flair";
 import { SHELF_SHAPES } from "@/lib/shelf-geometry";
-import { AddBookSheet } from "./AddBookSheet";
 import { EREADER_CASES, EREADER_CASE_LABEL, EREADER_STICKERS, EREADER_STICKER_LABEL } from "@/lib/ereader";
 import { formatLabel } from "@/lib/book-format";
-import { DecorShop } from "./DecorShop";
-import { PlusModal, type BillingState } from "./PlusModal";
-import { SeriesPanel } from "./SeriesPanel";
-import { ReadingBingo } from "./ReadingBingo";
+import type { BillingState } from "./PlusModal";
 import Link from "next/link";
 import { haptic } from "@/lib/native";
 import { readShelfCache, writeShelfCache, type ShelfPayload } from "./shelf-cache";
+import { planShelfInsert } from "@/lib/shelf-insert";
 
 type TrinketState = { id: string; name: string; unlocked: boolean; unlock?: string; core: boolean };
+
+function sameJson(left: unknown, right: unknown): boolean {
+  try {
+    return JSON.stringify(left) === JSON.stringify(right);
+  } catch {
+    return false;
+  }
+}
 
 function applyRoomPatch(room: RoomView, patch: Record<string, unknown>): RoomView {
   return {
@@ -53,18 +68,32 @@ function applyRoomPatch(room: RoomView, patch: Record<string, unknown>): RoomVie
   };
 }
 
-export function RoomPage() {
-  const cached = readShelfCache();
-  const [rooms, setRooms] = useState<RoomView[]>(cached?.rooms ?? []);
-  const [books, setBooks] = useState<BookView[]>(cached?.books ?? []);
-  const [trinkets, setTrinkets] = useState<TrinketState[]>(cached?.trinkets ?? []);
-  const [roomId, setRoomId] = useState<string | null>(cached?.rooms[0]?.id ?? null);
+export function RoomPage({
+  initialShelf = null,
+  initialAuthed = false,
+  initialOnboarding = false,
+  initialDisplayName = "",
+  initialUserId = "",
+}: {
+  initialShelf?: (ShelfPayload & { billing: BillingState }) | null;
+  initialAuthed?: boolean;
+  initialOnboarding?: boolean;
+  initialDisplayName?: string;
+  initialUserId?: string;
+}) {
+  const [rooms, setRooms] = useState<RoomView[]>(initialShelf?.rooms ?? []);
+  const [books, setBooks] = useState<BookView[]>(initialShelf?.books ?? []);
+  const [trinkets, setTrinkets] = useState<TrinketState[]>(initialShelf?.trinkets ?? []);
+  const [roomId, setRoomId] = useState<string | null>(initialShelf?.rooms[0]?.id ?? null);
   const [moveMode, setMoveMode] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [detailMounted, setDetailMounted] = useState(false);
+  const [sheetReady, setSheetReady] = useState(false);
+  const sheetTimer = useRef(0);
   const [selectedDecorId, setSelectedDecorId] = useState<string | null>(null);
   const selectedRef = useRef<string | null>(null);
   const [panel, setPanel] = useState<"none" | "decor" | "unplaced" | "book" | "trinkets" | "new" | "share" | "add" | "shop" | "plus" | "series" | "rename" | "more" | "bingo">("none");
-  const [billing, setBilling] = useState<BillingState | null>((cached?.billing as BillingState | null) ?? null);
+  const [billing, setBilling] = useState<BillingState | null>(initialShelf?.billing ?? null);
   const [roomName, setRoomName] = useState("");
   const [renameValue, setRenameValue] = useState("");
   const [templateId, setTemplateId] = useState(TEMPLATES[0].id);
@@ -75,14 +104,18 @@ export function RoomPage() {
   const [formatFilter, setFormatFilter] = useState("");
   const [error, setError] = useState("");
   const [packPreview, setPackPreview] = useState<string | null>(null);
+  const [undoMove, setUndoMove] = useState<null | { books: BookView[]; decor?: { roomId: string; layout: DecorLayout } }>(null);
+  const [trayGhost, setTrayGhost] = useState<{ x: number; y: number; cover: string } | null>(null);
+  const trayDrag = useRef<{ id: string; x: number; y: number; cover: string; pending: boolean; armed: boolean; moved: boolean; holdTimer?: number; pointerId: number } | null>(null);
+  const trayMoved = useRef(false);
 
   const reload = useCallback(async () => {
     const data = await api<ShelfPayload & { billing: BillingState }>("/api/rooms");
     writeShelfCache(data);
-    setRooms(data.rooms);
-    setBooks(data.books);
-    setTrinkets(data.trinkets);
-    setBilling(data.billing);
+    setRooms((current) => (sameJson(current, data.rooms) ? current : data.rooms));
+    setBooks((current) => (sameJson(current, data.books) ? current : data.books));
+    setTrinkets((current) => (sameJson(current, data.trinkets) ? current : data.trinkets));
+    setBilling((current) => (sameJson(current, data.billing) ? current : data.billing));
     setRoomId((current) => {
       const next = current && data.rooms.some((room) => room.id === current) ? current : data.rooms[0]?.id ?? null;
       if (next && typeof window !== "undefined") window.sessionStorage.setItem("bookdrift-room", next);
@@ -90,9 +123,86 @@ export function RoomPage() {
     });
   }, []);
 
+  useLayoutEffect(() => {
+    const cached = readShelfCache();
+    if (cached) {
+      setRooms(cached.rooms);
+      setBooks(cached.books);
+      setTrinkets(cached.trinkets);
+      setBilling((cached.billing as BillingState | null) ?? null);
+      setRoomId(cached.rooms[0]?.id ?? null);
+      return;
+    }
+    if (initialShelf) writeShelfCache(initialShelf);
+  }, [initialShelf]);
+
   useEffect(() => {
     reload().catch((err: Error) => setError(err.message));
   }, [reload]);
+
+  useEffect(() => {
+    if (!rooms.length || typeof caches === "undefined") return;
+    const timer = window.setTimeout(() => {
+      void caches.open("bookdrift-shell-v14").then(async (cache) => {
+        if (await cache.match("/")) return;
+        const response = await fetch("/", { credentials: "same-origin" });
+        if (response.ok) await cache.put("/", response);
+      }).catch(() => undefined);
+    }, 1800);
+    return () => window.clearTimeout(timer);
+  }, [rooms.length]);
+
+  useEffect(() => {
+    if (!books.length) return;
+    const urls = books
+      .filter((book) => book.placement && (!roomId || book.placement.roomId === roomId))
+      .map((book) => book.customCoverImage || shelfCoverSrc(book.coverUrl || ""));
+    const timer = window.setTimeout(() => prefetchCoverBlobs(urls), 1600);
+    return () => window.clearTimeout(timer);
+  }, [books, roomId]);
+
+  useEffect(() => {
+    void import("./BookDetailSheet");
+    void import("./BookCloseupPhoto");
+  }, []);
+
+  useEffect(() => {
+    const warmWorker = () => {
+      void import("./BookCloseupPhoto").then((mod) => mod.warmCloseupWorker()).catch(() => undefined);
+    };
+    const warmPlates = () => {
+      for (const src of ["/realistic/closeup-edge-phone.webp", "/realistic/closeup-edge-phone-pages.png"]) {
+        const image = new Image();
+        image.decoding = "async";
+        image.src = src;
+      }
+    };
+    const workerTimer = window.setTimeout(warmWorker, 400);
+    const plateTimer = window.setTimeout(warmPlates, 700);
+    return () => {
+      window.clearTimeout(workerTimer);
+      window.clearTimeout(plateTimer);
+    };
+  }, []);
+
+  const closeBook = useCallback(() => {
+    window.clearTimeout(sheetTimer.current);
+    setDetailMounted(false);
+    setSheetReady(false);
+    setPanel("none");
+    resumeCoverPrefetch();
+  }, []);
+
+  useEffect(() => {
+    if (panel !== "book") {
+      window.clearTimeout(sheetTimer.current);
+      setDetailMounted(false);
+      setSheetReady(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSheetReady(true), 5000);
+    return () => window.clearTimeout(timer);
+  }, [panel, activeBook?.itemId]);
 
   const room = rooms.find((item) => item.id === roomId) ?? rooms[0];
   const shownRoom = previewRoom(room, packPreview);
@@ -134,42 +244,88 @@ export function RoomPage() {
   const drop = useCallback(async (shelfId: string, slotIndex: number) => {
     const itemId = selectedRef.current;
     if (!itemId || !room) return;
-    const faceOut = room.shelves.find((shelf) => shelf.id === shelfId)?.kind === "ledge";
+    const shelf = room.shelves.find((item) => item.id === shelfId);
+    const faceOut = shelf?.kind === "ledge";
     const moving = books.find((book) => book.itemId === itemId);
     const displayMode = moving?.placement?.displayMode ?? (faceOut ? "face" : "spine");
-    setBooks((current) => {
-      const movingBook = current.find((book) => book.itemId === itemId);
-      const occupant = current.find((book) => book.itemId !== itemId && book.placement?.shelfId === shelfId && book.placement.slotIndex === slotIndex);
-      return current.map((book) => {
-        if (book.itemId === itemId) {
-          return { ...book, placement: { shelfId, slotIndex, faceOut: displayMode === "face", displayMode, stacked: false, stackIds: [], roomId: room.id } };
-        }
-        if (occupant && book.itemId === occupant.itemId) {
-          if (!movingBook?.placement) return { ...book, placement: null };
-          return {
-            ...book,
-            placement: {
-              shelfId: movingBook.placement.shelfId,
-              slotIndex: movingBook.placement.slotIndex,
-              faceOut: occupant.placement?.faceOut ?? false,
-              displayMode: occupant.placement?.displayMode ?? "spine",
-              stacked: false,
-              stackIds: [],
-              roomId: room.id,
-            },
-          };
-        }
-        return book;
-      });
+    const occupied = books
+      .filter((book) => book.placement?.shelfId === shelfId)
+      .map((book) => ({ itemId: book.itemId, slotIndex: book.placement?.slotIndex ?? 0 }));
+    const moves = planShelfInsert({
+      slotCount: shelf?.slotCount ?? 0,
+      occupied,
+      movingId: itemId,
+      targetSlot: slotIndex,
     });
+    const before = books;
+    setUndoMove({ books: before });
+    setBooks((current) => current.map((book) => {
+      const move = moves.find((item) => item.itemId === book.itemId);
+      if (book.itemId === itemId) {
+        return { ...book, placement: { shelfId, slotIndex, faceOut: displayMode === "face", displayMode, stacked: false, stackIds: [], roomId: room.id } };
+      }
+      if (!move) return book;
+      if (move.slotIndex == null) return { ...book, placement: null };
+      if (!book.placement) return book;
+      return { ...book, placement: { ...book.placement, shelfId, slotIndex: move.slotIndex, roomId: room.id } };
+    }));
     selectBook(null);
     try {
       await api("/api/placements", { method: "POST", body: JSON.stringify({ itemId, shelfId, slotIndex, faceOut: displayMode === "face", displayMode }) });
+      const cachedShelf = readShelfCache();
+      if (cachedShelf) {
+        writeShelfCache({
+          ...cachedShelf,
+          books: cachedShelf.books.map((book) => {
+            const move = moves.find((item) => item.itemId === book.itemId);
+            if (book.itemId === itemId) {
+              return { ...book, placement: { shelfId, slotIndex, faceOut: displayMode === "face", displayMode, stacked: false, stackIds: [], roomId: room.id } };
+            }
+            if (!move) return book;
+            if (move.slotIndex == null) return { ...book, placement: null };
+            if (!book.placement) return book;
+            return { ...book, placement: { ...book.placement, shelfId, slotIndex: move.slotIndex, roomId: room.id } };
+          }),
+        });
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not place that book.");
+      setUndoMove(null);
       await reload();
     }
   }, [books, reload, room, selectBook]);
+
+  const undoLastMove = useCallback(async () => {
+    if (!undoMove) return;
+    const snapshot = undoMove;
+    setUndoMove(null);
+    setBooks(snapshot.books);
+    if (snapshot.decor) {
+      setRooms((current) => current.map((item) => item.id === snapshot.decor?.roomId ? { ...item, decorLayout: snapshot.decor.layout } : item));
+    }
+    try {
+      await api("/api/placements", {
+        method: "POST",
+        body: JSON.stringify({
+          restore: snapshot.books.filter((book) => book.owned || book.loved).map((book) => ({
+            itemId: book.itemId,
+            shelfId: book.placement?.shelfId ?? null,
+            slotIndex: book.placement?.slotIndex ?? null,
+            displayMode: book.placement?.displayMode ?? "spine",
+            stacked: Boolean(book.placement?.stacked),
+            stackIds: book.placement?.stackIds ?? [],
+          })),
+        }),
+      });
+      if (snapshot.decor) {
+        await api(`/api/rooms/${snapshot.decor.roomId}`, { method: "PATCH", body: JSON.stringify({ decorLayout: snapshot.decor.layout }) });
+      }
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not undo that move.");
+      await reload();
+    }
+  }, [reload, undoMove]);
 
   const patchRoom = useCallback(async (patch: Record<string, unknown>) => {
     if (!room) return;
@@ -187,6 +343,7 @@ export function RoomPage() {
 
   const moveDecor = useCallback(async (id: string, pos: DecorPos) => {
     if (!room) return;
+    setUndoMove({ books, decor: { roomId: room.id, layout: { ...(room.decorLayout ?? {}) } } });
     let next: DecorLayout = { ...(room.decorLayout ?? {}), [id]: pos };
     setRooms((current) => current.map((item) => {
       if (item.id !== room.id) return item;
@@ -206,18 +363,120 @@ export function RoomPage() {
       setError(err instanceof Error ? err.message : "Could not save that decor position.");
       await reload();
     }
-  }, [reload, room]);
+  }, [books, reload, room]);
 
   const onSelectBook = useCallback((book: BookView) => selectBook(book.itemId), [selectBook]);
   const onDropSlot = useCallback((shelfId: string, slotIndex: number) => {
     if (!selectedRef.current) return;
     void drop(shelfId, slotIndex);
   }, [drop]);
+  const cancelDrag = useCallback(() => selectBook(null), [selectBook]);
   const onBookTap = useCallback((book: BookView) => {
     void haptic("light");
+    pauseCoverPrefetch();
+    void prefetchCoverCors(book.customCoverImage || shelfCoverSrc(book.coverUrl || ""));
+    void import("./BookCloseupPhoto").then((mod) => mod.primeCloseupPhoto(book));
     setActiveBook(book);
     setPanel("book");
   }, []);
+  const markDetailMounted = useCallback(() => setDetailMounted(true), []);
+
+  const slotAtClient = useCallback((clientX: number, clientY: number) => {
+    const svg = document.querySelector(".room-stage svg");
+    if (!(svg instanceof SVGSVGElement)) return null;
+    const stage = svg.getBoundingClientRect();
+    if (clientX < stage.left || clientX > stage.right || clientY < stage.top || clientY > stage.bottom) return null;
+    let best: { shelfId: string; slotIndex: number; dist: number; dx: number } | null = null;
+    for (const slot of svg.querySelectorAll("[data-shelf][data-slot]")) {
+      const box = (slot.querySelector('rect[fill="transparent"]') ?? slot).getBoundingClientRect();
+      const dx = Math.abs(clientX - (box.left + box.width / 2));
+      const dist = Math.hypot(dx, clientY - (box.top + box.height / 2));
+      if (!best || dist < best.dist - 0.4 || (Math.abs(dist - best.dist) <= 0.4 && dx < best.dx)) {
+        best = { shelfId: slot.getAttribute("data-shelf") || "", slotIndex: Number(slot.getAttribute("data-slot")), dist, dx };
+      }
+    }
+    if (best && best.dist <= 42) return { shelfId: best.shelfId, slotIndex: best.slotIndex };
+    return null;
+  }, []);
+
+  const beginTrayDrag = useCallback((event: ReactPointerEvent<HTMLButtonElement>, book: BookView) => {
+    const touch = event.pointerType === "touch" || event.pointerType === "pen";
+    const button = event.currentTarget;
+    const pointerId = event.pointerId;
+    if (trayDrag.current?.holdTimer) window.clearTimeout(trayDrag.current.holdTimer);
+    trayMoved.current = false;
+    const next = {
+      id: book.itemId,
+      x: event.clientX,
+      y: event.clientY,
+      cover: book.customCoverImage || shelfCoverSrc(book.coverUrl || ""),
+      pending: touch,
+      armed: !touch,
+      moved: false,
+      pointerId,
+      holdTimer: undefined as number | undefined,
+    };
+    trayDrag.current = next;
+    const arm = () => {
+      if (trayDrag.current !== next) return;
+      next.pending = false;
+      next.armed = true;
+      button.setPointerCapture(pointerId);
+      button.classList.add("dragging");
+      selectBook(book.itemId);
+      setTrayGhost({ x: next.x, y: next.y, cover: next.cover });
+    };
+    if (touch) next.holdTimer = window.setTimeout(arm, 280);
+    else arm();
+  }, [selectBook]);
+
+  useEffect(() => {
+    const move = (event: PointerEvent) => {
+      const current = trayDrag.current;
+      if (!current || current.pointerId !== event.pointerId) return;
+      const dist = Math.hypot(event.clientX - current.x, event.clientY - current.y);
+      if (current.pending) {
+        if (dist > 10) {
+          if (current.holdTimer) window.clearTimeout(current.holdTimer);
+          trayDrag.current = null;
+        }
+        return;
+      }
+      if (!current.armed) return;
+      if (dist > 8) current.moved = true;
+      if (current.moved) {
+        trayMoved.current = true;
+        setTrayGhost({ x: event.clientX, y: event.clientY, cover: current.cover });
+      }
+    };
+    const finish = (event: PointerEvent) => {
+      const current = trayDrag.current;
+      if (!current || current.pointerId !== event.pointerId) return;
+      if (current.holdTimer) window.clearTimeout(current.holdTimer);
+      trayDrag.current = null;
+      setTrayGhost(null);
+      document.querySelectorAll(".tray-book.dragging").forEach((node) => node.classList.remove("dragging"));
+      if (event.type === "pointercancel" || !current.armed || !current.moved) {
+        if (current.moved) selectBook(null);
+        return;
+      }
+      const slot = slotAtClient(event.clientX, event.clientY);
+      if (!slot) {
+        selectBook(null);
+        return;
+      }
+      selectBook(current.id);
+      void drop(slot.shelfId, slot.slotIndex);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", finish);
+    window.addEventListener("pointercancel", finish);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", finish);
+    };
+  }, [drop, selectBook, slotAtClient]);
 
   const setShelfDisplay = useCallback(async (itemId: string, displayMode: "spine" | "face" | "edges") => {
     setBooks((current) => current.map((book) => book.itemId === itemId && book.placement
@@ -225,6 +484,15 @@ export function RoomPage() {
       : book));
     try {
       await api("/api/placements", { method: "POST", body: JSON.stringify({ itemId, displayMode }) });
+      const cachedShelf = readShelfCache();
+      if (cachedShelf) {
+        writeShelfCache({
+          ...cachedShelf,
+          books: cachedShelf.books.map((book) => book.itemId === itemId && book.placement
+            ? { ...book, placement: { ...book.placement, displayMode, faceOut: displayMode === "face", stacked: false, stackIds: [] } }
+            : book),
+        });
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not turn that book.");
       await reload();
@@ -249,9 +517,14 @@ export function RoomPage() {
   }, [reload]);
 
   return (
-    <AppChrome>
+    <AppChrome
+      initialReady={initialAuthed}
+      initialOnboarding={initialOnboarding}
+      initialDisplayName={initialDisplayName}
+      initialUserId={initialUserId}
+    >
       {error && <p>{error}</p>}
-      <div className="shelf-page">
+      <div className={`shelf-page${moveMode ? " editing" : ""}`}>
         <div className="shelf-toolbar">
           <div className="room-tabs" role="tablist" aria-label="Rooms">
             {rooms.map((item) => (
@@ -299,6 +572,7 @@ export function RoomPage() {
           </div>
         )}
 
+        {!shownRoom && <div className="shelf-skeleton" aria-hidden="true" />}
         {shownRoom && (
           <RoomScene
             room={shownRoom}
@@ -312,26 +586,52 @@ export function RoomPage() {
             ereaderCover={(() => {
               const reading = books.filter((book) => book.status === "reading");
               const current = reading.find((book) => book.format === "kindle") ?? reading[0];
-              return current?.customCoverImage || current?.coverUrl || "";
+              return current?.customCoverImage || shelfCoverSrc(current?.coverUrl || "");
             })()}
             onMoveDecor={moveDecor}
             onDropSlot={onDropSlot}
+            onCancelDrag={cancelDrag}
             onBookTap={onBookTap}
+            paused={panel === "book"}
           />
         )}
 
-        {moveMode && <p className="muted move-hint">Drag a piece, or tap it and then tap where it should go.</p>}
-        {moveMode && selectedId && room && (
-          <div className="chip-row" style={{ padding: "0 12px 8px" }}>
-            {DISPLAY_MODES.map((mode) => (
-              <button key={mode.id} className={`chip ${books.find((book) => book.itemId === selectedId)?.placement?.displayMode === mode.id && !books.find((book) => book.itemId === selectedId)?.placement?.stacked ? "on" : ""}`} onClick={() => { void setShelfDisplay(selectedId, mode.id); }}>{mode.name}</button>
-            ))}
-            <button className={`chip ${books.find((book) => book.itemId === selectedId)?.placement?.stacked ? "on" : ""}`} onClick={() => {
-              const book = books.find((item) => item.itemId === selectedId);
-              void setShelfStack(selectedId, !book?.placement?.stacked, book?.placement?.stackIds ?? []);
-            }}>{books.find((book) => book.itemId === selectedId)?.placement?.stacked ? "Stand up" : "Horizontal Stack"}</button>
+        {moveMode && (
+          <div className="move-dock">
+            <p className="muted move-hint">Hold, then drag. Pause to open a gap. Drop outside to cancel.</p>
+            <div className="chip-row move-tools">
+              <button className="chip" disabled={!undoMove} onClick={() => { void undoLastMove(); }}>Undo last move</button>
+            </div>
+            <div className="inventory-tray" aria-label="Inventory tray">
+              <span className="muted">Tray</span>
+              {unplaced.length ? unplaced.map((book) => (
+                <button
+                  key={book.itemId}
+                  type="button"
+                  className="tray-book"
+                  aria-label={book.title}
+                  onPointerDown={(event) => beginTrayDrag(event, book)}
+                  onClick={() => { if (!trayMoved.current) selectBook(book.itemId); }}
+                >
+                  {book.coverUrl ? <img src={shelfCoverSrc(book.coverUrl)} alt="" width={28} height={42} loading="lazy" decoding="async" draggable={false} /> : <span>{book.title.slice(0, 1)}</span>}
+                </button>
+              )) : <span className="muted">Books pushed off a full shelf land here.</span>}
+            </div>
+            {room && (
+              <div className="chip-row move-tools">
+                {DISPLAY_MODES.map((mode) => (
+                  <button key={mode.id} className={`chip ${selectedId && books.find((book) => book.itemId === selectedId)?.placement?.displayMode === mode.id && !books.find((book) => book.itemId === selectedId)?.placement?.stacked ? "on" : ""}`} disabled={!selectedId} onClick={() => { if (selectedId) void setShelfDisplay(selectedId, mode.id); }}>{mode.name}</button>
+                ))}
+                <button className={`chip ${selectedId && books.find((book) => book.itemId === selectedId)?.placement?.stacked ? "on" : ""}`} disabled={!selectedId} onClick={() => {
+                  const book = books.find((item) => item.itemId === selectedId);
+                  if (!selectedId || !book) return;
+                  void setShelfStack(selectedId, !book.placement?.stacked, book.placement?.stackIds ?? []);
+                }}>{selectedId && books.find((book) => book.itemId === selectedId)?.placement?.stacked ? "Stand up" : "Horizontal Stack"}</button>
+              </div>
+            )}
           </div>
         )}
+        {trayGhost && <div className="drag-ghost" style={{ opacity: 0.92, width: 42, height: 64, backgroundImage: trayGhost.cover ? `url("${trayGhost.cover}")` : "none", backgroundSize: "cover", transform: `translate3d(${trayGhost.x - 16}px, ${trayGhost.y - 40}px, 0)` }} />}
 
         <div className="action-dock">
           <button className="dock-btn primary" onClick={() => setPanel("add")}>+ Add Book</button>
@@ -583,7 +883,7 @@ export function RoomPage() {
                 setMoveMode(true);
                 setPanel("none");
               }}>
-                {book.coverUrl && <img src={book.coverUrl} alt="" width={36} height={54} decoding="async" style={{ objectFit: "cover" }} />}
+                {book.coverUrl && <img src={shelfCoverSrc(book.coverUrl)} alt="" width={36} height={54} loading="lazy" decoding="async" style={{ objectFit: "cover" }} />}
                 <span><strong className="serif">{book.title}</strong><br /><span className="muted">{book.authors.join(", ")} · {formatLabel(book.format)}</span></span>
               </button>
             ))}
@@ -605,7 +905,30 @@ export function RoomPage() {
       )}
 
       {panel === "book" && activeBook && (
-        <BookDetailSheet book={books.find((book) => book.itemId === activeBook.itemId) ?? activeBook} onClose={() => setPanel("none")} onChanged={reload} showUnplace companions={books.filter((book) => book.owned || book.loved)} />
+        <>
+          {!detailMounted && (
+            <InstantBookCloseup
+              book={books.find((book) => book.itemId === activeBook.itemId) ?? activeBook}
+              onClose={closeBook}
+              onPhoto={() => {
+                window.clearTimeout(sheetTimer.current);
+                sheetTimer.current = window.setTimeout(() => setSheetReady(true), 240);
+              }}
+            />
+          )}
+          {sheetReady && (
+            <Suspense fallback={null}>
+              <BookDetailSheet
+                book={books.find((book) => book.itemId === activeBook.itemId) ?? activeBook}
+                onClose={closeBook}
+                onChanged={reload}
+                onMounted={markDetailMounted}
+                showUnplace
+                companions={books.filter((book) => book.owned || book.loved)}
+              />
+            </Suspense>
+          )}
+        </>
       )}
 
       {panel === "bingo" && <ReadingBingo books={books} onClose={() => setPanel("none")} />}

@@ -15,12 +15,17 @@ export async function deleteAccount(userId: string): Promise<void> {
 
   const hosted = await query<{ id: string }>("SELECT id FROM buddy_reads WHERE host_id = ?", [userId]);
   for (const read of hosted) {
+    await query("DELETE FROM buddy_read_reactions WHERE note_id IN (SELECT id FROM buddy_read_notes WHERE buddy_read_id = ?)", [read.id]);
     await query("DELETE FROM buddy_read_notes WHERE buddy_read_id = ?", [read.id]);
     await query("DELETE FROM buddy_read_members WHERE buddy_read_id = ?", [read.id]);
+    await query("DELETE FROM buddy_read_invites WHERE buddy_read_id = ?", [read.id]);
   }
   await query("DELETE FROM buddy_reads WHERE host_id = ?", [userId]);
+  await query("DELETE FROM buddy_read_reactions WHERE user_id = ?", [userId]);
   await query("DELETE FROM buddy_read_notes WHERE user_id = ?", [userId]);
   await query("DELETE FROM buddy_read_members WHERE user_id = ?", [userId]);
+  await query("DELETE FROM buddy_read_invites WHERE inviter_id = ? OR invitee_id = ?", [userId, userId]);
+  await query("DELETE FROM app_notifications WHERE user_id = ?", [userId]);
 
   const rooms = await query<{ id: string }>("SELECT id FROM rooms WHERE user_id = ?", [userId]);
   for (const room of rooms) {

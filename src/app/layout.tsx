@@ -5,6 +5,7 @@ import { RegisterSW } from "@/components/RegisterSW";
 import { APP_NAME } from "@/lib/brand";
 import { AppErrorBoundary } from "@/components/AppErrorBoundary";
 import { NativeBoot } from "@/components/NativeBoot";
+import { ShortcutBoot } from "@/components/ShortcutBoot";
 import { BillingBoot } from "@/components/BillingBoot";
 import { OfflineBanner } from "@/components/OfflineBanner";
 
@@ -33,6 +34,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <head>
+        <link rel="preconnect" href="https://covers.openlibrary.org" />
+        <link rel="preconnect" href="https://archive.org" />
+        <link rel="dns-prefetch" href="https://books.google.com" />
+        <link rel="dns-prefetch" href="https://books.googleusercontent.com" />
         <meta property="og:title" content="Bookdrift" />
         <meta property="og:description" content="A gallery shelf for the books you keep, the releases you watch, and the rooms you arrange." />
         <meta property="og:image" content="/og.jpg" />
@@ -47,6 +52,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AppErrorBoundary>
           <OfflineBanner />
           <NativeBoot />
+          <ShortcutBoot />
           <BillingBoot />
           {children}
         </AppErrorBoundary>

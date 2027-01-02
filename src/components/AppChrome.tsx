@@ -71,6 +71,42 @@ function NavIcon({ name }: { name: (typeof LINKS)[number]["icon"] }) {
   );
 }
 
+function NoticeBell() {
+  const [open, setOpen] = useState(false);
+  const [unread, setUnread] = useState(0);
+  const [items, setItems] = useState<{ id: string; title: string; body: string; href: string; read: boolean }[]>([]);
+
+  useEffect(() => {
+    api<{ notifications: { id: string; title: string; body: string; href: string; read: boolean }[]; unread: number }>("/api/notifications")
+      .then((data) => {
+        setItems(data.notifications);
+        setUnread(data.unread);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  return (
+    <div className="notice-bell">
+      <button className="quiet-btn" aria-label="Notifications" onClick={() => {
+        setOpen((value) => !value);
+        if (unread) {
+          void api("/api/notifications", { method: "POST", body: "{}" }).then(() => setUnread(0)).catch(() => undefined);
+        }
+      }}>Notes{unread ? <span className="notice-count">{unread}</span> : null}</button>
+      {open && (
+        <div className="card notice-panel">
+          {items.length === 0 && <p className="muted">No notes yet.</p>}
+          {items.map((item) => (
+            <Link key={item.id} href={item.href || "/discover"} className="more-row" onClick={() => setOpen(false)}>
+              <span><strong>{item.title}</strong><br /><span className="muted">{item.body}</span></span>
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function AppChrome({
   children,
   initialReady = false,
@@ -167,6 +203,7 @@ export function AppChrome({
       <div className="app-body">
         <header className="topbar">
           <div className="brand">Bookdrift</div>
+          <NoticeBell />
           <Link href="/you" className="topbar-account">Account</Link>
         </header>
         <main className="main">{children}</main>

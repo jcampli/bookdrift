@@ -19,20 +19,22 @@ export function ProgressEditor({
   onSave,
 }: {
   book: BookView;
-  onSave: (patch: { progressPercent?: number; currentPage?: number | null; totalPages?: number | null }) => Promise<void>;
+  onSave: (patch: { progressPercent?: number; currentPage?: number | null; currentChapter?: number | null; totalPages?: number | null }) => Promise<void>;
 }) {
   const [percent, setPercent] = useState(book.progressPercent);
   const [page, setPage] = useState(book.currentPage?.toString() ?? "");
+  const [chapter, setChapter] = useState(book.currentChapter?.toString() ?? "");
   const [total, setTotal] = useState((book.totalPages ?? book.pageCount)?.toString() ?? "");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     setPercent(book.progressPercent);
     setPage(book.currentPage?.toString() ?? "");
+    setChapter(book.currentChapter?.toString() ?? "");
     setTotal((book.totalPages ?? book.pageCount)?.toString() ?? "");
-  }, [book.progressPercent, book.currentPage, book.totalPages, book.pageCount]);
+  }, [book.progressPercent, book.currentPage, book.currentChapter, book.totalPages, book.pageCount]);
 
-  async function save(next: { progressPercent?: number; currentPage?: number | null; totalPages?: number | null }) {
+  async function save(next: { progressPercent?: number; currentPage?: number | null; currentChapter?: number | null; totalPages?: number | null }) {
     setBusy(true);
     try {
       await onSave(next);
@@ -78,6 +80,13 @@ export function ProgressEditor({
           <input className="field" inputMode="numeric" value={page} onChange={(event) => setPage(event.target.value)} onBlur={() => {
             const currentPage = page.trim() === "" ? null : Number(page);
             save({ currentPage, totalPages: total ? Number(total) : null });
+          }} />
+        </label>
+        <label>
+          <span className="muted">Chapter</span>
+          <input className="field" inputMode="numeric" value={chapter} onChange={(event) => setChapter(event.target.value)} onBlur={() => {
+            const currentChapter = chapter.trim() === "" ? null : Number(chapter);
+            save({ currentChapter });
           }} />
         </label>
         <label>

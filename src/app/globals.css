@@ -806,6 +806,17 @@ a { color: inherit; }
 }
 
 .spoiler-note { color: transparent; background: #e7e0d4; border-radius: 6px; user-select: none; }
+.buddy-panel, .buddy-list, .buddy-members, .buddy-notes, .buddy-compose { display: grid; gap: 8px; }
+.buddy-panel { margin-top: 4px; }
+.buddy-card, .buddy-invite, .buddy-detail, .buddy-note { text-align: left; padding: 12px; }
+.buddy-start, .buddy-invite-row { display: grid; gap: 8px; margin-top: 8px; }
+.buddy-detail { margin-top: 12px; }
+.buddy-note.sealed, .buddy-reply.sealed { background: #f6efe4; }
+.sealed-note { margin-top: 4px; color: #6f675e; font-style: italic; }
+.buddy-reply { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.notice-bell { position: relative; }
+.notice-count { position: absolute; top: -4px; right: -6px; min-width: 16px; height: 16px; border-radius: 999px; background: #8c4a32; color: white; font-size: 10px; line-height: 16px; text-align: center; }
+.notice-panel { position: absolute; right: 12px; top: calc(52px + env(safe-area-inset-top)); z-index: 20; width: min(320px, calc(100vw - 24px)); display: grid; gap: 8px; padding: 10px; }
 .plus-hero { background: linear-gradient(180deg, #f7efe2, #fbf8f3); }
 .plus-benefits { margin: 10px 0 8px; padding: 0 0 0 18px; display: grid; gap: 6px; }
 .plus-benefits li { line-height: 1.35; }

@@ -33,6 +33,8 @@ function wireIos() {
   copy(path.join(root, "iphone-native/FocusActivity/FocusActivityAttributes.swift"), path.join(appDir, "FocusActivityAttributes.swift"));
   const widgetBridge = path.join(root, "iphone-native/App/WidgetBridgePlugin.swift");
   if (existsSync(widgetBridge)) copy(widgetBridge, path.join(appDir, "WidgetBridgePlugin.swift"));
+  copy(path.join(root, "iphone-native/App/BookdriftIntents.swift"), path.join(appDir, "BookdriftIntents.swift"));
+  copy(path.join(root, "iphone-native/App/ShortcutBridgePlugin.swift"), path.join(appDir, "ShortcutBridgePlugin.swift"));
   copy(path.join(root, "iphone-native/App.entitlements"), path.join(appDir, "App.entitlements"));
 
   const widgetDir = path.join(root, "ios", "App", "BookdriftWidget");
@@ -98,7 +100,7 @@ function wireIos() {
     }
   }
 
-  console.log("wire-native: copied iPhone Focus, widget, Live Activity, entitlements, and URL scheme.");
+  console.log("wire-native: copied iPhone Focus, widget, Live Activity, Siri shortcuts, entitlements, and URL scheme.");
 }
 
 wireIos();

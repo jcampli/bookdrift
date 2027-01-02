@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1BCDF154C92531FA7A6E69A5 /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7DC26B30D9D69B960D45BCFD /* AppIntents.framework */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		3F332991340BDF875EC82244 /* ActivityKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C88500588F2BC471EDAA63CC /* ActivityKit.framework */; };
 		483D3C12B5191A2E87DFFEC5 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5A82A6BC6C0D5156A9FD6062 /* WidgetKit.framework */; };
@@ -17,6 +18,7 @@
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
+		595C37EC65CB18CB78953B6F /* ShortcutBridgePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEDDA04B997084CF86D96939 /* ShortcutBridgePlugin.swift */; };
 		5E81E314DB8C00428F24BD61 /* BookdriftWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B8DA26D0B58F4A122026A43 /* BookdriftWidget.swift */; };
 		6353E5F80711E0624468F981 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 346FFA7DA2F9CECFB7EE2D0C /* Foundation.framework */; };
 		72F67E22EFB0E881B6CB87F1 /* FocusActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 224368155C2C0E165722E353 /* FocusActivityAttributes.swift */; };
@@ -30,6 +32,7 @@
 		D521A5B1D1FCB964C5E1C7E6 /* BookdriftWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9987E5B0C862E639313AEE28 /* BookdriftWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		D5310B5911932B94E5214BD7 /* FocusActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7458C32B19406E5FB963E6F0 /* FocusActivityAttributes.swift */; };
 		DF9C4CE846FC80108D8FE2C9 /* FocusLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7BD8C3176449BFC20BC9A01 /* FocusLiveActivity.swift */; };
+		E5CD146E6137BFB0AB75E4F4 /* BookdriftIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20FB57075D365B81F203A26 /* BookdriftIntents.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -59,9 +62,13 @@
 /* Begin PBXFileReference section */
 		1683DFC17137935D2D64E44B /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		224368155C2C0E165722E353 /* FocusActivityAttributes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FocusActivityAttributes.swift; sourceTree = "<group>"; };
+		25CA6B787CF80DF4CF51BA5F /* ActivityKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ActivityKit.framework; path = System/Library/Frameworks/ActivityKit.framework; sourceTree = SDKROOT; };
+		2D5C3E2B70D038DC08D04568 /* ActivityKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ActivityKit.framework; path = System/Library/Frameworks/ActivityKit.framework; sourceTree = SDKROOT; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		346FFA7DA2F9CECFB7EE2D0C /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
+		47C4541D26C550B60F5B1738 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		4B8DA26D0B58F4A122026A43 /* BookdriftWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BookdriftWidget.swift; sourceTree = "<group>"; };
+		4CAB138DA4A82644418B66F3 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -74,15 +81,21 @@
 		5A82A6BC6C0D5156A9FD6062 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		60D74DBDFBD8DBFE4965FD71 /* WidgetBridgePlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WidgetBridgePlugin.swift; sourceTree = "<group>"; };
 		7458C32B19406E5FB963E6F0 /* FocusActivityAttributes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FocusActivityAttributes.swift; sourceTree = "<group>"; };
+		7DC26B30D9D69B960D45BCFD /* AppIntents.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppIntents.framework; path = System/Library/Frameworks/AppIntents.framework; sourceTree = SDKROOT; };
 		9582B6822FE993A50072D4E8 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		9987E5B0C862E639313AEE28 /* BookdriftWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BookdriftWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A20FB57075D365B81F203A26 /* BookdriftIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BookdriftIntents.swift; sourceTree = "<group>"; };
 		B7BD8C3176449BFC20BC9A01 /* FocusLiveActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FocusLiveActivity.swift; sourceTree = "<group>"; };
+		B7E55D7C0E55FC00670F1FFB /* AppIntents.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppIntents.framework; path = System/Library/Frameworks/AppIntents.framework; sourceTree = SDKROOT; };
+		BBFE953728B695876B78A80C /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		C1E5D776BC3FDAE4DCA26553 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		C88500588F2BC471EDAA63CC /* ActivityKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ActivityKit.framework; path = System/Library/Frameworks/ActivityKit.framework; sourceTree = SDKROOT; };
+		D976290580A42F7ECC143606 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		E9EF000052AA3E28A392139E /* App.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		ED70918D233B3627033AB5F0 /* BookdriftWidget.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = BookdriftWidget.entitlements; sourceTree = "<group>"; };
 		F7378F5AA382F4D332419A6D /* FocusSessionPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FocusSessionPlugin.swift; sourceTree = "<group>"; };
+		FEDDA04B997084CF86D96939 /* ShortcutBridgePlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShortcutBridgePlugin.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -93,6 +106,7 @@
 				4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */,
 				B743D86CE1B3E45681236AE0 /* ActivityKit.framework in Frameworks */,
 				483D3C12B5191A2E87DFFEC5 /* WidgetKit.framework in Frameworks */,
+				1BCDF154C92531FA7A6E69A5 /* AppIntents.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -117,6 +131,14 @@
 				5A82A6BC6C0D5156A9FD6062 /* WidgetKit.framework */,
 				C1E5D776BC3FDAE4DCA26553 /* SwiftUI.framework */,
 				C88500588F2BC471EDAA63CC /* ActivityKit.framework */,
+				BBFE953728B695876B78A80C /* WidgetKit.framework */,
+				47C4541D26C550B60F5B1738 /* SwiftUI.framework */,
+				2D5C3E2B70D038DC08D04568 /* ActivityKit.framework */,
+				7DC26B30D9D69B960D45BCFD /* AppIntents.framework */,
+				D976290580A42F7ECC143606 /* WidgetKit.framework */,
+				4CAB138DA4A82644418B66F3 /* SwiftUI.framework */,
+				25CA6B787CF80DF4CF51BA5F /* ActivityKit.framework */,
+				B7E55D7C0E55FC00670F1FFB /* AppIntents.framework */,
 			);
 			name = iOS;
 			sourceTree = "<group>";
@@ -157,6 +179,8 @@
 				224368155C2C0E165722E353 /* FocusActivityAttributes.swift */,
 				60D74DBDFBD8DBFE4965FD71 /* WidgetBridgePlugin.swift */,
 				E9EF000052AA3E28A392139E /* App.entitlements */,
+				A20FB57075D365B81F203A26 /* BookdriftIntents.swift */,
+				FEDDA04B997084CF86D96939 /* ShortcutBridgePlugin.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -323,6 +347,8 @@
 				B98D5A45885A88728EE813FD /* FocusSessionPlugin.swift in Sources */,
 				72F67E22EFB0E881B6CB87F1 /* FocusActivityAttributes.swift in Sources */,
 				9F3989A655DBC052F3EA01F4 /* WidgetBridgePlugin.swift in Sources */,
+				E5CD146E6137BFB0AB75E4F4 /* BookdriftIntents.swift in Sources */,
+				595C37EC65CB18CB78953B6F /* ShortcutBridgePlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -22,6 +22,8 @@ APP_SOURCES = %w[
   FocusSessionPlugin.swift
   FocusActivityAttributes.swift
   WidgetBridgePlugin.swift
+  BookdriftIntents.swift
+  ShortcutBridgePlugin.swift
 ].freeze
 
 WIDGET_SOURCES = %w[
@@ -96,22 +98,48 @@ ensure_group_file(widget_group, 'BookdriftWidget.entitlements')
   end
 end
 
-begin
-  widget_target.add_system_frameworks(%w[WidgetKit SwiftUI ActivityKit])
-rescue StandardError
-  # Older xcodeproj versions expose add_system_framework instead.
-  %w[WidgetKit SwiftUI ActivityKit].each do |framework|
-    widget_target.add_system_framework(framework) if widget_target.respond_to?(:add_system_framework)
+def linked_framework_names(target)
+  target.frameworks_build_phase.files.filter_map do |build_file|
+    ref = build_file.file_ref
+    next unless ref
+    File.basename((ref.name || ref.path).to_s)
   end
 end
 
-begin
-  app_target.add_system_frameworks(%w[ActivityKit WidgetKit])
-rescue StandardError
-  %w[ActivityKit WidgetKit].each do |framework|
-    app_target.add_system_framework(framework) if app_target.respond_to?(:add_system_framework)
+def ensure_system_frameworks(target, names)
+  existing = linked_framework_names(target)
+  names.each do |framework|
+    basename = framework.end_with?('.framework') ? framework : "#{framework}.framework"
+    next if existing.include?(basename)
+    short_name = basename.sub(/\.framework\z/, '')
+    begin
+      target.add_system_framework(short_name)
+    rescue StandardError
+      target.add_system_frameworks([short_name]) if target.respond_to?(:add_system_frameworks)
+    end
+    existing << basename
   end
 end
+
+def dedupe_frameworks(target)
+  seen = {}
+  target.frameworks_build_phase.files.dup.each do |build_file|
+    ref = build_file.file_ref
+    next unless ref
+    name = File.basename((ref.name || ref.path).to_s)
+    next if name.empty?
+    if seen[name]
+      build_file.remove_from_project
+    else
+      seen[name] = true
+    end
+  end
+end
+
+ensure_system_frameworks(widget_target, %w[WidgetKit SwiftUI ActivityKit])
+ensure_system_frameworks(app_target, %w[ActivityKit WidgetKit AppIntents])
+dedupe_frameworks(widget_target)
+dedupe_frameworks(app_target)
 
 # xcodeproj on Linux writes absolute SDK paths such as iPhoneOS26.0.sdk.
 # Point every system framework at SDKROOT so CI can use whichever Xcode is selected.

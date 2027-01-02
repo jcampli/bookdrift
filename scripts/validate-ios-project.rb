@@ -21,9 +21,12 @@ end
 app_sources = source_names(app)
 widget_sources = source_names(widget)
 
-%w[FocusSessionPlugin.swift FocusActivityAttributes.swift WidgetBridgePlugin.swift AppDelegate.swift SceneDelegate.swift].each do |name|
+%w[FocusSessionPlugin.swift FocusActivityAttributes.swift WidgetBridgePlugin.swift BookdriftIntents.swift ShortcutBridgePlugin.swift AppDelegate.swift SceneDelegate.swift].each do |name|
   abort "App target missing #{name}" unless app_sources.include?(name)
 end
+
+abort 'Widget target must not compile BookdriftIntents.swift' if widget_sources.include?('BookdriftIntents.swift')
+abort 'Widget target must not compile ShortcutBridgePlugin.swift' if widget_sources.include?('ShortcutBridgePlugin.swift')
 
 %w[BookdriftWidget.swift BookdriftWidgetBundle.swift FocusLiveActivity.swift FocusActivityAttributes.swift].each do |name|
   abort "Widget target missing #{name}" unless widget_sources.include?(name)
@@ -52,4 +55,4 @@ abort 'shared App scheme missing' unless scheme.exist?
 embedded = app.copy_files_build_phases.any? { |phase| phase.files_references.include?(widget.product_reference) }
 abort 'widget is not embedded in the App target' unless embedded
 
-puts 'validate-ios-project: widget, Live Activity, entitlements, URL scheme, and scheme look correct'
+puts 'validate-ios-project: widget, Live Activity, Siri shortcuts, entitlements, URL scheme, and scheme look correct'

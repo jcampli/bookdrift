@@ -28,6 +28,9 @@ export function ReadingPage() {
   const [share, setShare] = useState(false);
   const [message, setMessage] = useState("");
   const [ratingScale, setRatingScale] = useState<RatingScale>("half");
+  const [logOpen, setLogOpen] = useState(false);
+  const [logPages, setLogPages] = useState("");
+  const [logBookId, setLogBookId] = useState("");
 
   async function reload() {
     const data = await api<{ books: BookView[] }>("/api/library");
@@ -49,6 +52,21 @@ export function ReadingPage() {
     if (!itemId || !books.length) return;
     const book = books.find((entry) => entry.itemId === itemId);
     if (book) setActive(book);
+  }, [books, params]);
+
+  useEffect(() => {
+    if (!books.length) return;
+    const readingNow = books.filter((book) => book.status === "reading");
+    if (params.get("focus") === "1" && readingNow[0]) setFocus(readingNow[0]);
+    if (params.get("log") === "1") {
+      const title = (params.get("book") ?? "").trim().toLowerCase();
+      const match = title
+        ? books.find((book) => book.title.toLowerCase().includes(title))
+        : readingNow[0] ?? books[0];
+      setLogBookId(match?.itemId ?? "");
+      setLogPages(params.get("pages") ?? "");
+      setLogOpen(true);
+    }
   }, [books, params]);
 
   const reading = books.filter((book) => book.status === "reading");
@@ -122,6 +140,32 @@ export function ReadingPage() {
       </div>
       {active && <BookDetailSheet book={active} onClose={() => setActive(null)} onChanged={reload} />}
       {cozy && <CozyRead book={cozy} onClose={() => setCozy(null)} onChanged={reload} />}
+      {logOpen && (
+        <>
+          <div className="backdrop" onClick={() => setLogOpen(false)} />
+          <div className="sheet">
+            <div className="sheet-head"><h2 className="serif">Log pages</h2><button className="chip" onClick={() => setLogOpen(false)}>Close</button></div>
+            <label className="muted">Book</label>
+            <select className="field" value={logBookId} onChange={(event) => setLogBookId(event.target.value)}>
+              {books.map((book) => <option key={book.itemId} value={book.itemId}>{book.title}</option>)}
+            </select>
+            <label className="muted">Pages read</label>
+            <input className="field" inputMode="numeric" value={logPages} onChange={(event) => setLogPages(event.target.value)} />
+            <button className="btn" style={{ width: "100%", marginTop: 12 }} onClick={async () => {
+              const book = books.find((item) => item.itemId === logBookId);
+              const pages = Number(logPages);
+              if (!book || !Number.isFinite(pages) || pages < 1) {
+                setMessage("Choose a book and a page count.");
+                return;
+              }
+              const nextPage = (book.currentPage ?? 0) + Math.round(pages);
+              await api(`/api/library/${book.itemId}`, { method: "PATCH", body: JSON.stringify({ currentPage: nextPage, status: "reading" }) });
+              setLogOpen(false);
+              await reload();
+            }}>Save pages</button>
+          </div>
+        </>
+      )}
       {focus && <FocusTimer book={focus} plus={Boolean(billing?.plus)} onClose={() => setFocus(null)} onChanged={reload} onUpgrade={() => setPlus(true)} />}
       {plus && billing && <PlusModal billing={billing} onClose={() => setPlus(false)} onChanged={reload} />}
       {share && <ShareStudio books={books} onClose={() => setShare(false)} />}

@@ -55,6 +55,7 @@ export function LibraryPage() {
 
   useEffect(() => {
     reload().catch((error: Error) => setMessage(error.message));
+    if (new URLSearchParams(window.location.search).get("scan") === "1") setScanner(true);
   }, []);
 
   async function search() {

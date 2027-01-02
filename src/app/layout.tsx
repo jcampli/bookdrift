@@ -5,6 +5,7 @@ import { RegisterSW } from "@/components/RegisterSW";
 import { APP_NAME } from "@/lib/brand";
 import { AppErrorBoundary } from "@/components/AppErrorBoundary";
 import { NativeBoot } from "@/components/NativeBoot";
+import { ShortcutBoot } from "@/components/ShortcutBoot";
 import { BillingBoot } from "@/components/BillingBoot";
 import { OfflineBanner } from "@/components/OfflineBanner";
 
@@ -51,6 +52,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AppErrorBoundary>
           <OfflineBanner />
           <NativeBoot />
+          <ShortcutBoot />
           <BillingBoot />
           {children}
         </AppErrorBoundary>

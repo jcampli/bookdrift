@@ -23,6 +23,7 @@ export type BookView = {
   progress: number;
   progressPercent: number;
   currentPage: number | null;
+  currentChapter: number | null;
   totalPages: number | null;
   startedAt: string | null;
   finishedAt: string | null;
@@ -72,6 +73,7 @@ type ItemRow = {
   rating: number | null;
   progress: number;
   current_page: number | null;
+  current_chapter: number | null;
   total_pages: number | null;
   started_at: string | null;
   finished_at: string | null;
@@ -118,7 +120,7 @@ type ItemRow = {
 const ITEM_SELECT = `
   SELECT library_items.id AS item_id, works.id AS work_id, library_items.edition_id,
     works.title, works.authors, works.subjects, works.description, works.first_publish_year,
-    library_items.status, library_items.rating, library_items.stars, library_items.progress, library_items.current_page, library_items.total_pages,
+    library_items.status, library_items.rating, library_items.stars, library_items.progress, library_items.current_page, library_items.current_chapter, library_items.total_pages,
     library_items.started_at, library_items.finished_at, library_items.owned, library_items.loved,
     library_items.sprayed_edge, library_items.sprayed_edge_color, library_items.edition_tag, library_items.page_tabs, library_items.favorite_seal, library_items.tropes, library_items.reflection,
     library_items.notes, library_items.custom_shelves, library_items.series_name, library_items.series_number, library_items.series_total,
@@ -142,6 +144,7 @@ export function publicBook(book: BookView): BookView {
     progress: 0,
     progressPercent: 0,
     currentPage: null,
+    currentChapter: null,
     totalPages: null,
     startedAt: null,
     finishedAt: null,
@@ -196,6 +199,7 @@ export function mapBook(row: ItemRow): BookView {
     progress: asInt(row.progress),
     progressPercent: asInt(row.progress),
     currentPage: row.current_page == null ? null : asInt(row.current_page),
+    currentChapter: row.current_chapter == null ? null : asInt(row.current_chapter),
     totalPages: row.total_pages == null ? (row.page_count == null ? null : asInt(row.page_count)) : asInt(row.total_pages),
     startedAt: row.started_at,
     finishedAt: row.finished_at,
@@ -370,6 +374,7 @@ export async function updateLibraryItem(
     progress?: number;
     progressPercent?: number;
     currentPage?: number | null;
+    currentChapter?: number | null;
     totalPages?: number | null;
     notes?: string;
     editionId?: string;
@@ -399,8 +404,10 @@ export async function updateLibraryItem(
     status: string;
     progress: number;
     current_page: number | null;
+    current_chapter: number | null;
     total_pages: number | null;
     started_at: string | null;
+    work_id: string;
     finished_at: string | null;
     owned: number;
     loved: number;
@@ -413,7 +420,7 @@ export async function updateLibraryItem(
     loaned_to: string | null;
     loaned_at: string | null;
   }>(
-    "SELECT id, status, progress, current_page, total_pages, started_at, finished_at, owned, loved, edition_id, format, dnf_page, dnf_reason, reread_count, reread_dates, loaned_to, loaned_at FROM library_items WHERE id = ? AND user_id = ?",
+    "SELECT id, work_id, status, progress, current_page, current_chapter, total_pages, started_at, finished_at, owned, loved, edition_id, format, dnf_page, dnf_reason, reread_count, reread_dates, loaned_to, loaned_at FROM library_items WHERE id = ? AND user_id = ?",
     [itemId, userId],
   );
   if (!current) {
@@ -495,6 +502,7 @@ export async function updateLibraryItem(
       reflection = COALESCE(?, reflection),
       progress = ?,
       current_page = ?,
+      current_chapter = ?,
       total_pages = ?,
       started_at = ?,
       owned = ?,
@@ -528,6 +536,7 @@ export async function updateLibraryItem(
       patch.reflection ?? null,
       synced.progressPercent,
       synced.currentPage,
+      patch.currentChapter === undefined ? current.current_chapter : patch.currentChapter == null ? null : Math.max(0, Math.round(patch.currentChapter)),
       synced.totalPages,
       startedAt,
       patch.owned === undefined ? asInt(current.owned) : patch.owned ? 1 : 0,
@@ -566,6 +575,10 @@ export async function updateLibraryItem(
   await refreshUnlocks(userId);
   const book = await getLibraryItem(userId, itemId);
   if (!book) throw new Error("Book not found");
+  if (status === "finished" && current.status !== "finished") {
+    const { notifyBuddyFinish } = await import("./buddy");
+    await notifyBuddyFinish(userId, current.work_id, book.title);
+  }
   return book;
 }
 

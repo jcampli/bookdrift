@@ -36,6 +36,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       progress?: number;
       progressPercent?: number;
       currentPage?: number | null;
+      currentChapter?: number | null;
       totalPages?: number | null;
       notes?: string;
       editionId?: string;
